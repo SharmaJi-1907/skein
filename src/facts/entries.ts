@@ -1,7 +1,7 @@
 import type { Fact } from "../domain/kinds.js";
 import type { FileRecord } from "../resolve/types.js";
 import type { RawReference } from "../adapters/contract.js";
-import { launchNodeCalls } from "../bridges/text.js";
+import { launchNodeCalls, launchXmlNodes, lineIndex, remapPairs, remappingsList, tagAttrValues } from "../bridges/text.js";
 
 /**
  * Entry and exit points beyond the basics in facts/index.ts (D10, PA-2, PA-3): console scripts, package bins, CLI
@@ -36,6 +36,7 @@ export function collectEntryExit(files: Map<string, FileRecord>, texts: Map<stri
   for (const [path, text] of texts) {
     const base = path.split("/").pop()!;
     const ls = text.split("\n");
+    const lineOf = lineIndex(text);
     if (base === "pyproject.toml") {
       let section = "";
       ls.forEach((l, i) => {
@@ -54,7 +55,7 @@ export function collectEntryExit(files: Map<string, FileRecord>, texts: Map<stri
         const m = inCs ? l.match(/^\s+([\w.-]+)\s*=\s*([\w.]+:[\w.]+)/) : null; if (m) consoleScript(path, i + 1, m[1]!, m[2]!, "console script (setup.cfg)");
       });
     }
-    if (base === "setup.py") for (const m of text.matchAll(/["']([\w.-]+)\s*=\s*([\w.]+:[\w.]+)["']/g)) consoleScript(path, lineOf(text, m.index!), m[1]!, m[2]!, "console script (setup.py)");
+    if (base === "setup.py") for (const m of text.matchAll(/["']([\w.-]+)\s*=\s*([\w.]+:[\w.]+)["']/g)) consoleScript(path, lineOf(m.index!), m[1]!, m[2]!, "console script (setup.py)");
     if (base === "package.json") {
       try {
         const j = JSON.parse(text) as { name?: string; bin?: string | Record<string, string>; main?: string };
@@ -78,33 +79,33 @@ export function collectEntryExit(files: Map<string, FileRecord>, texts: Map<stri
       });
     }
     if (/(^|\/)\.github\/workflows\/[^/]+\.ya?ml$/.test(path)) {
-      const name = text.match(/^name:\s*["']?(.+?)["']?\s*$/m)?.[1] ?? base;
+      const name = workflowName(text) ?? base;
       const on = text.match(/^on:\s*(.+)$/m)?.[1]?.trim() ?? (text.match(/^on:\s*$/m) ? [...text.matchAll(/^ {2}([\w_]+):/gm)].map((m) => m[1]).slice(0, 4).join(", ") : "");
       add("entry_points", "GitHub Actions workflow", `${name}${on ? ` (on ${on})` : ""}`, path, 1);
     }
     if (base === "AndroidManifest.xml") {
       // activities and services are listed by facts/index.ts; receivers and providers here, resolved to their class when parsed
-      for (const m of text.matchAll(/<(receiver|provider)\b[^>]*android:name="([^"]+)"/g)) {
-        const cls = m[2]!.split(".").pop()!;
+      for (const m of tagAttrValues(text, /<(receiver|provider)\b/g, 'android:name="')) {
+        const cls = m.value.split(".").pop()!;
         const hit = [...files.values()].flatMap((f) => f.result.nodes.filter((n) => n.kind === "class" && n.name === cls).map((n) => ({ f, n })));
         const t = hit.length === 1 ? hit[0]! : null;
-        add("entry_points", `android ${m[1]}`, m[2]!, t ? t.f.relPath : path, t ? t.n.startLine : lineOf(text, m.index!));
+        add("entry_points", `android ${m.tag}`, m.value, t ? t.f.relPath : path, t ? t.n.startLine : lineOf(m.index));
       }
     }
     // ROS launch files: the nodes they start, with literal remappings
     if (/\.launch$|\.launch\.xml$/.test(base) || (/\.xml$/.test(base) && /<launch\b/.test(text))) {
-      for (const m of text.matchAll(/<node\b([^>]*?)(\/>|>([\s\S]*?)<\/node>)/g)) {
-        const attr = (k: string) => m[1]!.match(new RegExp(`\\b${k}\\s*=\\s*"([^"]*)"`))?.[1];
+      for (const m of launchXmlNodes(text)) {
+        const attr = (k: string) => m.attrs.match(new RegExp(`\\b${k}\\s*=\\s*"([^"]*)"`))?.[1];
         const exe = attr("type") ?? attr("exec") ?? "?"; const pkg = attr("pkg") ?? "?";
-        const remaps = [...(m[3] ?? "").matchAll(/<remap\b[^>]*\bfrom\s*=\s*"([^"]+)"[^>]*\bto\s*=\s*"([^"]+)"/g)].map((r) => `${r[1]}→${r[2]}`);
-        add("entry_points", "ROS launch node", `${pkg}/${exe}${attr("name") ? ` as ${attr("name")}` : ""}${remaps.length ? `; remaps ${remaps.join(", ")}` : ""}`, path, lineOf(text, m.index!));
+        const remaps = remapPairs(m.body ?? "", false).map(([from, to]) => `${from}→${to}`);
+        add("entry_points", "ROS launch node", `${pkg}/${exe}${attr("name") ? ` as ${attr("name")}` : ""}${remaps.length ? `; remaps ${remaps.join(", ")}` : ""}`, path, lineOf(m.index));
       }
     }
     if (/\.launch\.py$|launch\.py$/.test(base) && /\bNode\(/.test(text)) {
       for (const [at, body] of launchNodeCalls(text)) {
         const kw = (k: string) => body.match(new RegExp(`\\b${k}\\s*=\\s*["']([^"']+)["']`))?.[1];
-        const remaps = [...(body.match(/remappings\s*=\s*\[([\s\S]*?)\]/)?.[1] ?? "").matchAll(/\(\s*["']([^"']+)["']\s*,\s*["']([^"']+)["']\s*\)/g)].map((r) => `${r[1]}→${r[2]}`);
-        add("entry_points", "ROS launch node", `${kw("package") ?? "?"}/${kw("executable") ?? kw("node_executable") ?? "?"}${kw("name") ? ` as ${kw("name")}` : ""}${remaps.length ? `; remaps ${remaps.join(", ")}` : ""}`, path, lineOf(text, at));
+        const remaps = [...remappingsList(body).matchAll(/\(\s*["']([^"']+)["']\s*,\s*["']([^"']+)["']\s*\)/g)].map((r) => `${r[1]}→${r[2]}`);
+        add("entry_points", "ROS launch node", `${kw("package") ?? "?"}/${kw("executable") ?? kw("node_executable") ?? "?"}${kw("name") ? ` as ${kw("name")}` : ""}${remaps.length ? `; remaps ${remaps.join(", ")}` : ""}`, path, lineOf(at));
       }
     }
   }
@@ -204,7 +205,32 @@ function unitLine(f: FileRecord, r: RawReference): number {
   const n = f.result.nodes.find((x) => x.qualifiedName === r.fromQualifiedName);
   return n && n.kind !== "module_code" ? n.startLine : r.line;
 }
-function lineOf(text: string, offset: number): number { let n = 1; for (let i = 0; i < offset && i < text.length; i++) if (text.charCodeAt(i) === 10) n++; return n; }
+
+/**
+ * The workflow name, as `/^name:\s*["']?(.+?)["']?\s*$/m` captures it, without that expression's cost: it tried the end of
+ * the line (`\s*$`) at every character of the name, which is quadratic on a long line of spaces. The capture is the rest of
+ * the line after `name:` and blanks (and one opening quote), without trailing blanks and one closing quote, at least one char.
+ */
+function workflowName(text: string): string | undefined {
+  const n = text.length;
+  const ws = (c: string | undefined) => c !== undefined && /\s/.test(c);
+  const term = (c: string | undefined) => c === "\n" || c === "\r" || c === "\u2028" || c === "\u2029";
+  const quote = (c: string | undefined) => c === '"' || c === "'";
+  for (const h of text.matchAll(/^name:/gm)) {
+    const base = h.index + 5;
+    let w = base; while (w < n && ws(text[w])) w++;
+    // `\s*` gives back blanks only when nothing (or only a quote) follows it: the end of the text
+    for (let s1 = w; s1 >= base; s1--) {
+      for (const c of quote(text[s1]) ? [s1 + 1, s1] : [s1]) {
+        if (c >= n || term(text[c])) continue;
+        let le = c; while (le < n && !term(text[le])) le++;
+        let e = le; while (e > c && ws(text[e - 1])) e--;
+        return text.slice(c, Math.max(c + 1, quote(text[e - 1]) ? e - 1 : e));
+      }
+    }
+  }
+  return undefined;
+}
 function normJoin(dir: string, rel: string): string {
   const out = dir ? dir.split("/") : [];
   for (const seg of rel.split("/")) { if (seg === "." || seg === "") continue; if (seg === "..") out.pop(); else out.push(seg); }
@@ -232,17 +258,7 @@ export function dockerEntryTarget(command: string, dockerPath: string, dockerTex
   }
   if (!argv.length) return no("empty command");
   const dir = dockerPath.split("/").slice(0, -1).join("/");
-  // WORKDIR and single-source COPY/ADD of the same Dockerfile (a later WORKDIR wins; COPY --from copies from another image)
-  let workdir: string | null = null; const copies: { src: string; dest: string }[] = [];
-  for (const raw of dockerText.split("\n")) {
-    const l = raw.trim();
-    const w = l.match(/^WORKDIR\s+(\S+)\s*$/i); if (w) workdir = w[1]!.startsWith("/") ? posixNorm(w[1]!) : workdir ? posixNorm(`${workdir}/${w[1]}`) : null;
-    const cp = l.match(/^(?:COPY|ADD)\s+(.+)$/i);
-    if (cp && !/--from\b/.test(cp[1]!)) {
-      const parts = cp[1]!.split(/\s+/).filter((p) => !p.startsWith("--"));
-      if (parts.length === 2 && !/[*?$]/.test(parts.join(" "))) { const dest = parts[1]!.startsWith("/") ? parts[1]! : workdir ? `${workdir}/${parts[1]}` : `/${parts[1]}`; copies.push({ src: parts[0]!, dest: posixNorm(dest) }); }
-    }
-  }
+  const { workdir, copies } = dockerLayout(dockerText);
   const exists = (p: string) => files.has(p) || texts.has(p);
   const projectPath = (p: string): string | null => {
     const container = p.startsWith("/") ? posixNorm(p) : workdir ? posixNorm(`${workdir}/${p}`) : null;
@@ -281,6 +297,27 @@ export function dockerEntryTarget(command: string, dockerPath: string, dockerTex
   if (prog === "java") return no("java runs a built archive or class; Skein does not map it back to source");
   if (!argv[0]!.includes("/")) return no(`${argv[0]} is a program on PATH, not a project file`);
   const p = projectPath(argv[0]!); return p ? { path: p, why: null } : no(`${argv[0]} is not a file Skein indexed in the project (missing, or in an ignored folder such as bin/ or dist/)`);
+}
+
+/**
+ * WORKDIR and single-source COPY/ADD of a Dockerfile (a later WORKDIR wins; COPY --from copies from another image). The
+ * same for every CMD/ENTRYPOINT line of the file, so it is read once per Dockerfile, not once per command line.
+ */
+let layoutCache: { text: string; layout: { workdir: string | null; copies: { src: string; dest: string }[] } } | null = null;
+function dockerLayout(dockerText: string): { workdir: string | null; copies: { src: string; dest: string }[] } {
+  if (layoutCache?.text === dockerText) return layoutCache.layout;
+  let workdir: string | null = null; const copies: { src: string; dest: string }[] = [];
+  for (const raw of dockerText.split("\n")) {
+    const l = raw.trim();
+    const w = l.match(/^WORKDIR\s+(\S+)\s*$/i); if (w) workdir = w[1]!.startsWith("/") ? posixNorm(w[1]!) : workdir ? posixNorm(`${workdir}/${w[1]}`) : null;
+    const cp = l.match(/^(?:COPY|ADD)\s+(.+)$/i);
+    if (cp && !/--from\b/.test(cp[1]!)) {
+      const parts = cp[1]!.split(/\s+/).filter((p) => !p.startsWith("--"));
+      if (parts.length === 2 && !/[*?$]/.test(parts.join(" "))) { const dest = parts[1]!.startsWith("/") ? parts[1]! : workdir ? `${workdir}/${parts[1]}` : `/${parts[1]}`; copies.push({ src: parts[0]!, dest: posixNorm(dest) }); }
+    }
+  }
+  layoutCache = { text: dockerText, layout: { workdir, copies } };
+  return layoutCache.layout;
 }
 
 /** `dist/x.js` → `src/x.ts` through tsconfig.json beside the Dockerfile, only when it sets both outDir and rootDir. */

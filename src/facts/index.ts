@@ -5,6 +5,10 @@ import type { WalkResult } from "../intake/walk.js";
 import type { Fact } from "../domain/kinds.js";
 import type { FileRecord } from "../resolve/types.js";
 import { dockerEntryTarget } from "./entries.js";
+import { tagAttrValues } from "../bridges/text.js";
+
+/** CMD/ENTRYPOINT lines of one Dockerfile traced into the project; later ones are listed without tracing (each trace walks the file's COPY lines). */
+const MAX_DOCKER_COMMANDS = 64;
 
 /**
  * Project facts (B1–B7, B9, T11, T12). Everything here is a parsing result about the analysed code.
@@ -85,9 +89,11 @@ export async function collectFacts(store: GraphStore, walk: WalkResult, files: M
     if (!text) continue;
     if (base === "pyproject.toml") {
       const rp = text.match(/requires-python\s*=\s*["']([^"']+)["']/); if (rp) add("languages", "python_version_required", rp[1]!, f.relPath);
-      const nm = text.match(/^\s*name\s*=\s*["']([^"']+)["']/m); if (nm) add("manifests", "project_name", nm[1]!, f.relPath);
-      const deps = text.match(/^dependencies\s*=\s*\[([\s\S]*?)\]/m);
-      if (deps) for (const d of deps[1]!.split(/[\n,]/).map((s) => s.trim().replace(/^["']|["'],?$/g, "")).filter(Boolean)) add("dependencies", d.split(/[<>=!~\[ ;]/)[0]!, d, f.relPath);
+      // `^\s*name` with `\s*` crossing blank lines retried every line start of a blank run against the whole run; only blanks
+      // on the name's own line are possible before it (any line terminator in between is itself a line start for `^`)
+      const nm = text.match(/^[^\S\n\r\u2028\u2029]*name\s*=\s*["']([^"']+)["']/m); if (nm) add("manifests", "project_name", nm[1]!, f.relPath);
+      const deps = dependencyList(text);
+      if (deps !== null) for (const d of deps.split(/[\n,]/).map((s) => s.trim().replace(/^["']|["'],?$/g, "")).filter(Boolean)) add("dependencies", d.split(/[<>=!~\[ ;]/)[0]!, d, f.relPath);
     }
     if (base.startsWith("requirements") && base.endsWith(".txt")) {
       for (const [i, raw] of text.split("\n").entries()) { const l = raw.trim(); if (!l || l.startsWith("#") || l.startsWith("-")) continue; add("dependencies", l.split(/[<>=!~\[ ;]/)[0]!, l, f.relPath, i + 1); }
@@ -102,13 +108,14 @@ export async function collectFacts(store: GraphStore, walk: WalkResult, files: M
       } catch { /* not valid JSON: the parse failure table has it */ }
     }
     if (base.startsWith("Dockerfile")) {
+      let commands = 0;
       for (const [i, raw] of text.split("\n").entries()) {
         const l = raw.trim();
         const from = l.match(/^FROM\s+(\S+)/i); if (from) add("docker", "base_image", from[1]!, f.relPath, i + 1);
         const cmd = l.match(/^(CMD|ENTRYPOINT)\s+(.+)$/i);
         if (cmd) {
           // on the project file the literal command runs, when provable; otherwise on the Dockerfile, saying why
-          const t = dockerEntryTarget(cmd[2]!, f.relPath, text, files, texts);
+          const t = ++commands > MAX_DOCKER_COMMANDS ? { path: null, why: `more than ${MAX_DOCKER_COMMANDS} CMD/ENTRYPOINT lines in this Dockerfile` } : dockerEntryTarget(cmd[2]!, f.relPath, text, files, texts);
           if (t.path) add("entry_points", `docker ${cmd[1]!.toUpperCase()}`, `${cmd[2]!} → ${t.path}  (${f.relPath}:${i + 1})`, t.path, null);
           else add("entry_points", `docker ${cmd[1]!.toUpperCase()}`, `${cmd[2]!}  (not traced into the project: ${t.why})`, f.relPath, i + 1);
         }
@@ -120,11 +127,11 @@ export async function collectFacts(store: GraphStore, walk: WalkResult, files: M
     }
     if (base === "package.xml") { const n = text.match(/<name>([^<]+)<\/name>/); if (n) add("manifests", "ros_package", n[1]!, f.relPath); }
     if (base === "AndroidManifest.xml") {
-      for (const m of text.matchAll(/<activity[^>]*android:name="([^"]+)"/g)) add("entry_points", "android activity", m[1]!, f.relPath);
-      for (const m of text.matchAll(/<service[^>]*android:name="([^"]+)"/g)) add("entry_points", "android service", m[1]!, f.relPath);
+      for (const m of tagAttrValues(text, /<activity/g, 'android:name="')) add("entry_points", "android activity", m.value, f.relPath);
+      for (const m of tagAttrValues(text, /<service/g, 'android:name="')) add("entry_points", "android service", m.value, f.relPath);
     }
     if (base === "CMakeLists.txt") { for (const m of text.matchAll(/add_executable\(\s*([A-Za-z0-9_.-]+)/g)) add("entry_points", "cmake executable", m[1]!, f.relPath); }
-    if (base === "platformio.ini") { for (const m of text.matchAll(/^\[env:([^\]]+)\]/gm)) add("build", "platformio_env", m[1]!, f.relPath); }
+    if (base === "platformio.ini") { for (const env of platformioEnvs(text)) add("build", "platformio_env", env, f.relPath); }
   }
 
   // --- environments (walls) ---
@@ -176,6 +183,25 @@ export async function collectFacts(store: GraphStore, walk: WalkResult, files: M
   }
 
   store.transaction(() => { for (const f of facts) store.addFact(f); });
+}
+
+/** pyproject `dependencies = [...]`, as `/^dependencies\s*=\s*\[([\s\S]*?)\]/m` captures it: a first head with no "]" after it means none. */
+function dependencyList(text: string): string | null {
+  const h = /^dependencies\s*=\s*\[/m.exec(text); if (!h) return null;
+  const a = h.index + h[0].length; const e = text.indexOf("]", a);
+  return e < 0 ? null : text.slice(a, e);
+}
+
+/** platformio.ini `[env:name]`, as `/^\[env:([^\]]+)\]/gm` finds them (`[^\]]+` crosses lines): no "]" after a head means no more. */
+function platformioEnvs(text: string): string[] {
+  const out: string[] = []; const head = /^\[env:/gm;
+  for (let pos = 0; ;) {
+    head.lastIndex = pos; const h = head.exec(text); if (!h) break;
+    const a = h.index + 5; const e = text.indexOf("]", a);
+    if (e < 0) break;
+    if (e > a) { out.push(text.slice(a, e)); pos = e + 1; } else pos = h.index + 1;
+  }
+  return out;
 }
 
 /**
