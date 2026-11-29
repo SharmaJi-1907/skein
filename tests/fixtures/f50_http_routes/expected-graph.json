@@ -1,0 +1,679 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "file",
+   "q": "backend/__init__.py",
+   "path": "backend/__init__.py"
+  },
+  {
+   "kind": "file",
+   "q": "backend/main.py",
+   "path": "backend/main.py"
+  },
+  {
+   "kind": "function",
+   "q": "health",
+   "path": "backend/main.py"
+  },
+  {
+   "kind": "global",
+   "q": "app",
+   "path": "backend/main.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "backend/main.py"
+  },
+  {
+   "kind": "file",
+   "q": "backend/routers/__init__.py",
+   "path": "backend/routers/__init__.py"
+  },
+  {
+   "kind": "file",
+   "q": "backend/routers/items.py",
+   "path": "backend/routers/items.py"
+  },
+  {
+   "kind": "function",
+   "q": "create_item",
+   "path": "backend/routers/items.py"
+  },
+  {
+   "kind": "function",
+   "q": "read_item",
+   "path": "backend/routers/items.py"
+  },
+  {
+   "kind": "global",
+   "q": "router",
+   "path": "backend/routers/items.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "backend/routers/items.py"
+  },
+  {
+   "kind": "file",
+   "q": "backend/routers/orphan.py",
+   "path": "backend/routers/orphan.py"
+  },
+  {
+   "kind": "function",
+   "q": "ping",
+   "path": "backend/routers/orphan.py"
+  },
+  {
+   "kind": "global",
+   "q": "router",
+   "path": "backend/routers/orphan.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "backend/routers/orphan.py"
+  },
+  {
+   "kind": "file",
+   "q": "backend/routers/users.py",
+   "path": "backend/routers/users.py"
+  },
+  {
+   "kind": "function",
+   "q": "me",
+   "path": "backend/routers/users.py"
+  },
+  {
+   "kind": "global",
+   "q": "router",
+   "path": "backend/routers/users.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "backend/routers/users.py"
+  },
+  {
+   "kind": "file",
+   "q": "client/app.py",
+   "path": "client/app.py"
+  },
+  {
+   "kind": "function",
+   "q": "load",
+   "path": "client/app.py"
+  },
+  {
+   "kind": "function",
+   "q": "with_session",
+   "path": "client/app.py"
+  },
+  {
+   "kind": "file",
+   "q": "client/dashboard.ts",
+   "path": "client/dashboard.ts"
+  },
+  {
+   "kind": "function",
+   "q": "show",
+   "path": "client/dashboard.ts"
+  },
+  {
+   "kind": "file",
+   "q": "flask_app/__init__.py",
+   "path": "flask_app/__init__.py"
+  },
+  {
+   "kind": "file",
+   "q": "flask_app/app.py",
+   "path": "flask_app/app.py"
+  },
+  {
+   "kind": "function",
+   "q": "legacy",
+   "path": "flask_app/app.py"
+  },
+  {
+   "kind": "global",
+   "q": "app",
+   "path": "flask_app/app.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "flask_app/app.py"
+  },
+  {
+   "kind": "file",
+   "q": "flask_app/views/__init__.py",
+   "path": "flask_app/views/__init__.py"
+  },
+  {
+   "kind": "file",
+   "q": "flask_app/views/admin.py",
+   "path": "flask_app/views/admin.py"
+  },
+  {
+   "kind": "function",
+   "q": "stats",
+   "path": "flask_app/views/admin.py"
+  },
+  {
+   "kind": "global",
+   "q": "admin_bp",
+   "path": "flask_app/views/admin.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "flask_app/views/admin.py"
+  },
+  {
+   "kind": "file",
+   "q": "flask_app/views/reports.py",
+   "path": "flask_app/views/reports.py"
+  },
+  {
+   "kind": "function",
+   "q": "daily",
+   "path": "flask_app/views/reports.py"
+  },
+  {
+   "kind": "function",
+   "q": "other_daily",
+   "path": "flask_app/views/reports.py"
+  },
+  {
+   "kind": "global",
+   "q": "bp",
+   "path": "flask_app/views/reports.py"
+  },
+  {
+   "kind": "global",
+   "q": "other",
+   "path": "flask_app/views/reports.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "flask_app/views/reports.py"
+  },
+  {
+   "kind": "class",
+   "q": "AccountsController",
+   "path": "web/accounts.controller.ts"
+  },
+  {
+   "kind": "file",
+   "q": "web/accounts.controller.ts",
+   "path": "web/accounts.controller.ts"
+  },
+  {
+   "kind": "method",
+   "q": "AccountsController.create",
+   "path": "web/accounts.controller.ts"
+  },
+  {
+   "kind": "method",
+   "q": "AccountsController.findOne",
+   "path": "web/accounts.controller.ts"
+  },
+  {
+   "kind": "file",
+   "q": "web/routes/users.js",
+   "path": "web/routes/users.js"
+  },
+  {
+   "kind": "function",
+   "q": "getUser",
+   "path": "web/routes/users.js"
+  },
+  {
+   "kind": "global",
+   "q": "router",
+   "path": "web/routes/users.js"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "web/routes/users.js"
+  },
+  {
+   "kind": "file",
+   "q": "web/server.js",
+   "path": "web/server.js"
+  },
+  {
+   "kind": "function",
+   "q": "status",
+   "path": "web/server.js"
+  },
+  {
+   "kind": "global",
+   "q": "app",
+   "path": "web/server.js"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "web/server.js"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "bridges_to",
+   "source": "load",
+   "target": "create_item",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "load",
+   "target": "daily",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "load",
+   "target": "legacy",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "load",
+   "target": "me",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "load",
+   "target": "read_item",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "load",
+   "target": "stats",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "show",
+   "target": "AccountsController.create",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "show",
+   "target": "AccountsController.findOne",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "show",
+   "target": "getUser",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "show",
+   "target": "status",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "with_session",
+   "target": "health",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?app.add_url_rule",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?app.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?app.include_router",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?app.include_router",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?app.register_blueprint",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?app.register_blueprint",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?app.use",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?router.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "getUser",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "legacy",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "status",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "AccountsController",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "AccountsController.create",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "AccountsController.findOne",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "create_item",
+   "target": "?router.post",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "daily",
+   "target": "?bp.route",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "getUser",
+   "target": "?res.json",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "health",
+   "target": "?app.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "load",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "load",
+   "target": "?cache.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "me",
+   "target": "?router.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "other_daily",
+   "target": "?other.route",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "ping",
+   "target": "?router.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "read_item",
+   "target": "?router.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "show",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "stats",
+   "target": "?admin_bp.route",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "status",
+   "target": "?res.send",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "with_session",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "with_session",
+   "target": "?s.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "imports",
+   "source": "backend/main.py",
+   "target": "backend/routers/__init__.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "backend/main.py",
+   "target": "backend/routers/items.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "backend/main.py",
+   "target": "backend/routers/users.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "flask_app/app.py",
+   "target": "flask_app/views/__init__.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "flask_app/app.py",
+   "target": "flask_app/views/admin.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "flask_app/app.py",
+   "target": "flask_app/views/reports.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "web/server.js",
+   "target": "web/routes/users.js",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "backend/main.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "backend/routers/items.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "backend/routers/orphan.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "backend/routers/users.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "client/app.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "client/dashboard.ts",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "flask_app/app.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "flask_app/views/admin.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "flask_app/views/reports.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "web/accounts.controller.ts",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "web/routes/users.js",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "web/server.js",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

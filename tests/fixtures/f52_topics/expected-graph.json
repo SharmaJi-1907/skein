@@ -1,0 +1,272 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "file",
+   "q": "dashboard/emitter.js",
+   "path": "dashboard/emitter.js"
+  },
+  {
+   "kind": "function",
+   "q": "relay",
+   "path": "dashboard/emitter.js"
+  },
+  {
+   "kind": "file",
+   "q": "dashboard/live.js",
+   "path": "dashboard/live.js"
+  },
+  {
+   "kind": "function",
+   "q": "follow",
+   "path": "dashboard/live.js"
+  },
+  {
+   "kind": "global",
+   "q": "c",
+   "path": "dashboard/live.js"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "dashboard/live.js"
+  },
+  {
+   "kind": "file",
+   "q": "fw/node.c",
+   "path": "fw/node.c"
+  },
+  {
+   "kind": "function",
+   "q": "on_connected",
+   "path": "fw/node.c"
+  },
+  {
+   "kind": "function",
+   "q": "report_state",
+   "path": "fw/node.c"
+  },
+  {
+   "kind": "global",
+   "q": "TOPIC_CMD",
+   "path": "fw/node.c"
+  },
+  {
+   "kind": "class",
+   "q": "Bus",
+   "path": "host/bus.py"
+  },
+  {
+   "kind": "file",
+   "q": "host/bus.py",
+   "path": "host/bus.py"
+  },
+  {
+   "kind": "function",
+   "q": "notify",
+   "path": "host/bus.py"
+  },
+  {
+   "kind": "method",
+   "q": "Bus.publish",
+   "path": "host/bus.py"
+  },
+  {
+   "kind": "file",
+   "q": "host/control.py",
+   "path": "host/control.py"
+  },
+  {
+   "kind": "function",
+   "q": "per_robot",
+   "path": "host/control.py"
+  },
+  {
+   "kind": "function",
+   "q": "send",
+   "path": "host/control.py"
+  },
+  {
+   "kind": "function",
+   "q": "watch",
+   "path": "host/control.py"
+  },
+  {
+   "kind": "global",
+   "q": "CMD",
+   "path": "host/control.py"
+  },
+  {
+   "kind": "global",
+   "q": "client",
+   "path": "host/control.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "host/control.py"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "bridges_to",
+   "source": "follow",
+   "target": "report_state",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "follow",
+   "target": "send",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "on_connected",
+   "target": "send",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "watch",
+   "target": "report_state",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "follow",
+   "target": "?c.subscribe",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "follow",
+   "target": "?c.subscribe",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "notify",
+   "target": "?bus.publish",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "notify",
+   "target": "Bus",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "on_connected",
+   "target": "?esp_mqtt_client_subscribe",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "per_robot",
+   "target": "?client.publish",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "relay",
+   "target": "?em.publish",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "report_state",
+   "target": "?esp_mqtt_client_publish",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "send",
+   "target": "?client.publish",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "watch",
+   "target": "?client.subscribe",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "imports",
+   "source": "fw/node.c",
+   "target": "?#include \"mqtt_client.h\"",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "reads_global",
+   "source": "follow",
+   "target": "c",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "follow",
+   "target": "c",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "on_connected",
+   "target": "TOPIC_CMD",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "per_robot",
+   "target": "client",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "send",
+   "target": "CMD",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "send",
+   "target": "client",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "watch",
+   "target": "client",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "dashboard/live.js",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "host/control.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

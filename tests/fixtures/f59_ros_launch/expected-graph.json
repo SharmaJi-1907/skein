@@ -1,0 +1,193 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "file",
+   "q": "bringup/launch/robot.launch.py",
+   "path": "bringup/launch/robot.launch.py"
+  },
+  {
+   "kind": "function",
+   "q": "generate_launch_description",
+   "path": "bringup/launch/robot.launch.py"
+  },
+  {
+   "kind": "file",
+   "q": "camera/CMakeLists.txt",
+   "path": "camera/CMakeLists.txt"
+  },
+  {
+   "kind": "file",
+   "q": "camera/package.xml",
+   "path": "camera/package.xml"
+  },
+  {
+   "kind": "class",
+   "q": "Cam",
+   "path": "camera/src/cam.cpp"
+  },
+  {
+   "kind": "file",
+   "q": "camera/src/cam.cpp",
+   "path": "camera/src/cam.cpp"
+  },
+  {
+   "kind": "method",
+   "q": "Cam.Cam",
+   "path": "camera/src/cam.cpp"
+  },
+  {
+   "kind": "file",
+   "q": "vision/package.xml",
+   "path": "vision/package.xml"
+  },
+  {
+   "kind": "file",
+   "q": "vision/setup.py",
+   "path": "vision/setup.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "vision/setup.py"
+  },
+  {
+   "kind": "file",
+   "q": "vision/vision/__init__.py",
+   "path": "vision/vision/__init__.py"
+  },
+  {
+   "kind": "class",
+   "q": "Detector",
+   "path": "vision/vision/detector.py"
+  },
+  {
+   "kind": "file",
+   "q": "vision/vision/detector.py",
+   "path": "vision/vision/detector.py"
+  },
+  {
+   "kind": "function",
+   "q": "main",
+   "path": "vision/vision/detector.py"
+  },
+  {
+   "kind": "method",
+   "q": "Detector.__init__",
+   "path": "vision/vision/detector.py"
+  },
+  {
+   "kind": "method",
+   "q": "Detector.on_image",
+   "path": "vision/vision/detector.py"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "bridges_to",
+   "source": "Detector.on_image",
+   "target": "Cam.Cam",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Cam.Cam",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Detector.__init__",
+   "target": "?self.create_subscription",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Detector.__init__",
+   "target": "?super().__init__",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Detector.__init__",
+   "target": "Detector.on_image",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "generate_launch_description",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "Detector",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "Cam",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "inherits",
+   "source": "Detector",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "bringup/launch/robot.launch.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "bringup/launch/robot.launch.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "camera/src/cam.cpp",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "vision/setup.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "vision/vision/detector.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "vision/vision/detector.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

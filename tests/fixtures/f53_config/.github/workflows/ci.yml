@@ -1,0 +1,9 @@
+name: ci
+on: [push]
+env:
+  CI_MODE: strict
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pytest

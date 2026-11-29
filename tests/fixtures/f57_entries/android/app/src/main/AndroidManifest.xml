@@ -1,0 +1,5 @@
+<manifest package="com.x">
+  <application>
+    <receiver android:name=".BootReceiver" />
+  </application>
+</manifest>

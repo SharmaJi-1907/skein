@@ -1,0 +1,10 @@
+services:
+  api:
+    build: ./api
+    environment:
+      - DATABASE_URL=postgres://db/app
+      - REDIS_HOST=redis
+  web:
+    image: web
+    environment:
+      NEXT_PUBLIC_API: http://api:8000

@@ -1,0 +1,174 @@
+{
+ "nodes": [
+  {
+   "kind": "file",
+   "q": ".env",
+   "path": ".env"
+  },
+  {
+   "kind": "file",
+   "q": ".github/workflows/ci.yml",
+   "path": ".github/workflows/ci.yml"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<go-stdlib>",
+   "path": "<go-stdlib>"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<python-stdlib>",
+   "path": "<python-stdlib>"
+  },
+  {
+   "kind": "file",
+   "q": "api/settings.py",
+   "path": "api/settings.py"
+  },
+  {
+   "kind": "function",
+   "q": "by_name",
+   "path": "api/settings.py"
+  },
+  {
+   "kind": "function",
+   "q": "secret",
+   "path": "api/settings.py"
+  },
+  {
+   "kind": "global",
+   "q": "DATABASE_URL",
+   "path": "api/settings.py"
+  },
+  {
+   "kind": "global",
+   "q": "REDIS_HOST",
+   "path": "api/settings.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "api/settings.py"
+  },
+  {
+   "kind": "file",
+   "q": "deploy/worker.yaml",
+   "path": "deploy/worker.yaml"
+  },
+  {
+   "kind": "file",
+   "q": "docker-compose.yml",
+   "path": "docker-compose.yml"
+  },
+  {
+   "kind": "file",
+   "q": "web/config.ts",
+   "path": "web/config.ts"
+  },
+  {
+   "kind": "function",
+   "q": "token",
+   "path": "web/config.ts"
+  },
+  {
+   "kind": "global",
+   "q": "api",
+   "path": "web/config.ts"
+  },
+  {
+   "kind": "file",
+   "q": "worker/main.go",
+   "path": "worker/main.go"
+  },
+  {
+   "kind": "function",
+   "q": "mode",
+   "path": "worker/main.go"
+  },
+  {
+   "kind": "function",
+   "q": "queue",
+   "path": "worker/main.go"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "bridges_to",
+   "source": "<module>",
+   "target": ".env",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "<module>",
+   "target": "docker-compose.yml",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "<module>",
+   "target": "docker-compose.yml",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "queue",
+   "target": "deploy/worker.yaml",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "token",
+   "target": ".env",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "web/config.ts",
+   "target": "docker-compose.yml",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "by_name",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "mode",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "queue",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "secret",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "api/settings.py",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "worker/main.go",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  }
+ ]
+}
