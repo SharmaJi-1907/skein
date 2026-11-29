@@ -180,15 +180,17 @@ export function tick(S) {
     }
     else { const g = 0.004 * alpha; vel[i * 3] -= x * g; vel[i * 3 + 1] -= y * g; vel[i * 3 + 2] -= z * g; }
   }
-  // integrate
+  // integrate (pinned nodes stay where the user put them)
+  const fixed = L.fixed; let anyFixed = false;
   let cx = 0, cy = 0, cz = 0;
   for (let i = 0; i < n; i++) {
+    if (fixed && fixed[i]) { vel[i * 3] = vel[i * 3 + 1] = vel[i * 3 + 2] = 0; anyFixed = true; cx += pos[i * 3]; cy += pos[i * 3 + 1]; cz += pos[i * 3 + 2]; continue; }
     for (let a = 0; a < 3; a++) { let v = vel[i * 3 + a] * 0.6; if (v > 80) v = 80; else if (v < -80) v = -80; vel[i * 3 + a] = v; pos[i * 3 + a] += v; }
     if (dims !== 3) pos[i * 3 + 2] = 0;
     cx += pos[i * 3]; cy += pos[i * 3 + 1]; cz += pos[i * 3 + 2];
   }
   cx /= n || 1; cy /= n || 1; cz /= n || 1;
-  for (let i = 0; i < n; i++) { pos[i * 3] -= cx; pos[i * 3 + 1] -= cy; pos[i * 3 + 2] -= cz; }
+  if (!anyFixed) for (let i = 0; i < n; i++) { pos[i * 3] -= cx; pos[i * 3 + 1] -= cy; pos[i * 3 + 2] -= cz; } // re-centre unless something is pinned
   S.ticks++;
   S.alpha += (0 - S.alpha) * L.alphaDecay;
   return S.alpha > L.alphaMin;

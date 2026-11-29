@@ -1,0 +1,715 @@
+{
+ "level": 3,
+ "focus": {
+  "id": "n_unit_clamp_speed",
+  "kind": "function",
+  "name": "clamp_speed",
+  "qualifiedName": "clamp_speed",
+  "language": "python",
+  "anchor": {
+   "path": "robot/control/driver.py",
+   "startLine": 10,
+   "endLine": 20
+  },
+  "parentId": "n_file_driver",
+  "isWall": false,
+  "isOwnCode": true,
+  "meta": {
+   "params": [
+    "value",
+    "limit"
+   ],
+   "recursive": "direct"
+  }
+ },
+ "nodes": [
+  {
+   "id": "p_value",
+   "kind": "parameter",
+   "name": "value",
+   "qualifiedName": "value",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 10,
+    "endLine": 10
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "position": 0,
+    "type": "float"
+   }
+  },
+  {
+   "id": "p_limit",
+   "kind": "parameter",
+   "name": "limit",
+   "qualifiedName": "limit",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 10,
+    "endLine": 10
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "position": 1,
+    "type": "int",
+    "default": "10"
+   }
+  },
+  {
+   "id": "l_i",
+   "kind": "local",
+   "name": "i",
+   "qualifiedName": "i",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 14,
+    "endLine": 14
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "form": "for",
+    "line": 14
+   }
+  },
+  {
+   "id": "l_handler",
+   "kind": "local",
+   "name": "handler",
+   "qualifiedName": "handler",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 18,
+    "endLine": 18
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "form": "assign",
+    "line": 18
+   }
+  },
+  {
+   "id": "b11",
+   "kind": "branch",
+   "name": "value > limit",
+   "qualifiedName": "value > limit",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 11,
+    "endLine": 13
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "form": "if",
+    "text": "if value > limit:"
+   }
+  },
+  {
+   "id": "s12",
+   "kind": "statement",
+   "name": "log(\"clamped\")",
+   "qualifiedName": "log(\"clamped\")",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 12,
+    "endLine": 12
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "text": "log(\"clamped\")"
+   }
+  },
+  {
+   "id": "s13",
+   "kind": "statement",
+   "name": "value = limit",
+   "qualifiedName": "value = limit",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 13,
+    "endLine": 13
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "text": "value = limit"
+   }
+  },
+  {
+   "id": "l14",
+   "kind": "loop",
+   "name": "for i in range(3)",
+   "qualifiedName": "for i in range(3)",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 14,
+    "endLine": 17
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "form": "for",
+    "text": "for i in range(3):"
+   }
+  },
+  {
+   "id": "s15",
+   "kind": "statement",
+   "name": "value = adjust(value, i)",
+   "qualifiedName": "value = adjust(value, i)",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 15,
+    "endLine": 15
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "text": "value = adjust(value, i)"
+   }
+  },
+  {
+   "id": "b16",
+   "kind": "branch",
+   "name": "value < 0",
+   "qualifiedName": "value < 0",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 16,
+    "endLine": 17
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "form": "if",
+    "text": "if value < 0:"
+   }
+  },
+  {
+   "id": "x17",
+   "kind": "exit",
+   "name": "break",
+   "qualifiedName": "break",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 17,
+    "endLine": 17
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "form": "break",
+    "text": "break"
+   }
+  },
+  {
+   "id": "s18",
+   "kind": "statement",
+   "name": "handler = REGISTRY.get(\"x\")",
+   "qualifiedName": "handler = REGISTRY.get(\"x\")",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 18,
+    "endLine": 18
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "text": "handler = REGISTRY.get(\"x\")"
+   }
+  },
+  {
+   "id": "s19",
+   "kind": "statement",
+   "name": "handler(value)",
+   "qualifiedName": "handler(value)",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 19,
+    "endLine": 19
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "text": "handler(value)"
+   }
+  },
+  {
+   "id": "x20",
+   "kind": "exit",
+   "name": "return clamp_speed(value - 1) if value > 99 else value",
+   "qualifiedName": "return clamp_speed(value - 1) if value > 99 else value",
+   "language": "python",
+   "anchor": {
+    "path": "robot/control/driver.py",
+    "startLine": 20,
+    "endLine": 20
+   },
+   "parentId": "n_unit_clamp_speed",
+   "isWall": false,
+   "isOwnCode": true,
+   "meta": {
+    "form": "return",
+    "text": "return clamp_speed(value - 1) if value > 99 else value"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "f0",
+   "kind": "flows_to",
+   "sourceId": "n_unit_clamp_speed",
+   "targetId": "b11",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "start"
+   }
+  },
+  {
+   "id": "f1",
+   "kind": "flows_to",
+   "sourceId": "b11",
+   "targetId": "s12",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "then"
+   }
+  },
+  {
+   "id": "f2",
+   "kind": "flows_to",
+   "sourceId": "s12",
+   "targetId": "s13",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "next"
+   }
+  },
+  {
+   "id": "f3",
+   "kind": "flows_to",
+   "sourceId": "s13",
+   "targetId": "l14",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "next"
+   }
+  },
+  {
+   "id": "f4",
+   "kind": "flows_to",
+   "sourceId": "b11",
+   "targetId": "l14",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "else"
+   }
+  },
+  {
+   "id": "f5",
+   "kind": "flows_to",
+   "sourceId": "l14",
+   "targetId": "s15",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "body"
+   }
+  },
+  {
+   "id": "f6",
+   "kind": "flows_to",
+   "sourceId": "s15",
+   "targetId": "b16",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "next"
+   }
+  },
+  {
+   "id": "f7",
+   "kind": "flows_to",
+   "sourceId": "b16",
+   "targetId": "x17",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "then"
+   }
+  },
+  {
+   "id": "f8",
+   "kind": "flows_to",
+   "sourceId": "b16",
+   "targetId": "l14",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "back"
+   }
+  },
+  {
+   "id": "f9",
+   "kind": "flows_to",
+   "sourceId": "x17",
+   "targetId": "s18",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "exit"
+   }
+  },
+  {
+   "id": "f10",
+   "kind": "flows_to",
+   "sourceId": "l14",
+   "targetId": "s18",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "exit"
+   }
+  },
+  {
+   "id": "f11",
+   "kind": "flows_to",
+   "sourceId": "s18",
+   "targetId": "s19",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "next"
+   }
+  },
+  {
+   "id": "f12",
+   "kind": "flows_to",
+   "sourceId": "s19",
+   "targetId": "x20",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "next"
+   }
+  },
+  {
+   "id": "f13",
+   "kind": "flows_to",
+   "sourceId": "x20",
+   "targetId": "n_unit_clamp_speed",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false,
+   "meta": {
+    "label": "exit"
+   }
+  },
+  {
+   "id": "r0",
+   "kind": "reads_local",
+   "sourceId": "b11",
+   "targetId": "p_value",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false
+  },
+  {
+   "id": "r1",
+   "kind": "reads_local",
+   "sourceId": "b11",
+   "targetId": "p_limit",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false
+  },
+  {
+   "id": "r2",
+   "kind": "writes_local",
+   "sourceId": "s13",
+   "targetId": "p_value",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false
+  },
+  {
+   "id": "r3",
+   "kind": "reads_local",
+   "sourceId": "s13",
+   "targetId": "p_limit",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false
+  },
+  {
+   "id": "r4",
+   "kind": "writes_local",
+   "sourceId": "l14",
+   "targetId": "l_i",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false
+  },
+  {
+   "id": "r5",
+   "kind": "reads_local",
+   "sourceId": "s15",
+   "targetId": "p_value",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false
+  },
+  {
+   "id": "r6",
+   "kind": "reads_local",
+   "sourceId": "s15",
+   "targetId": "l_i",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false
+  },
+  {
+   "id": "r7",
+   "kind": "writes_local",
+   "sourceId": "s15",
+   "targetId": "p_value",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false
+  },
+  {
+   "id": "r8",
+   "kind": "reads_local",
+   "sourceId": "b16",
+   "targetId": "p_value",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false
+  },
+  {
+   "id": "r9",
+   "kind": "writes_local",
+   "sourceId": "s18",
+   "targetId": "l_handler",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false
+  },
+  {
+   "id": "r10",
+   "kind": "reads_local",
+   "sourceId": "s19",
+   "targetId": "l_handler",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false
+  },
+  {
+   "id": "r11",
+   "kind": "reads_local",
+   "sourceId": "s19",
+   "targetId": "p_value",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false
+  },
+  {
+   "id": "r12",
+   "kind": "reads_local",
+   "sourceId": "x20",
+   "targetId": "p_value",
+   "rawTarget": null,
+   "confidence": "certain",
+   "authority": "static-syntax",
+   "reason": null,
+   "anchor": null,
+   "conditional": false
+  }
+ ],
+ "steps": {
+  "s12": {
+   "calls": [
+    {
+     "edgeId": "c1",
+     "rawTarget": "log",
+     "targetId": "n_log",
+     "confidence": "certain"
+    }
+   ]
+  },
+  "s15": {
+   "calls": [
+    {
+     "edgeId": "c2",
+     "rawTarget": "adjust",
+     "targetId": "n_adjust",
+     "confidence": "probable"
+    }
+   ]
+  },
+  "s18": {
+   "calls": [
+    {
+     "edgeId": "c3",
+     "rawTarget": "REGISTRY.get",
+     "targetId": null,
+     "confidence": "unknown"
+    }
+   ]
+  },
+  "s19": {
+   "calls": [
+    {
+     "edgeId": "c4",
+     "rawTarget": "handler",
+     "targetId": null,
+     "confidence": "unknown"
+    }
+   ]
+  },
+  "x20": {
+   "calls": [
+    {
+     "edgeId": "c5",
+     "rawTarget": "clamp_speed",
+     "targetId": "n_unit_clamp_speed",
+     "confidence": "certain"
+    }
+   ]
+  }
+ },
+ "coverage": {
+  "status": "partial",
+  "limitations": [
+   "2 call(s) in this unit could not be resolved; they may reach code not shown"
+  ]
+ }
+}

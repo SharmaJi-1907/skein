@@ -1,5 +1,22 @@
 // DOM helpers. Everything shown comes from the analysed project and is untrusted: text goes in through textContent and
 // attributes through setAttribute, never through innerHTML. No inline handlers.
+/**
+ * Node.append / prepend / replaceChildren / before / after turn null and undefined into the text "null" / "undefined".
+ * Optional sections are written as `cond ? el : null` throughout the viewer, so the viewer's own page skips empty values
+ * instead (false too). Installed once at start; harmless for every other caller since the skipped values are never wanted.
+ */
+export function installNullGuard(...protos) {
+  for (const P of protos) {
+    if (!P || P.__skeinNullGuard) continue;
+    for (const m of ["append", "prepend", "replaceChildren", "before", "after"]) {
+      const orig = P[m]; if (typeof orig !== "function") continue;
+      P[m] = function (...xs) { return orig.apply(this, xs.filter((x) => x !== null && x !== undefined && x !== false)); };
+    }
+    Object.defineProperty(P, "__skeinNullGuard", { value: true });
+  }
+}
+if (typeof Element !== "undefined") installNullGuard(Element.prototype, typeof DocumentFragment !== "undefined" ? DocumentFragment.prototype : null, typeof CharacterData !== "undefined" ? CharacterData.prototype : null);
+
 export const $ = (s, root = document) => root.querySelector(s);
 export const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 

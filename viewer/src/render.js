@@ -424,7 +424,8 @@ export class GraphScene {
     const tanX = tanY * Math.max(0.2, (this.w - inset) / this.h);
     const need = (list) => { let d = 10; for (const i of list) { v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).sub(target); const x = Math.abs(v.dot(right)) + S[i], y = Math.abs(v.dot(up)) + S[i], z = v.dot(dir); d = Math.max(d, z + x / tanX, z + y / tanY); } return d; };
     const dCore = need(base);
-    let d = base === ids ? dCore : Math.min(need(ids), dCore * 1.3);
+    // small graphs: everything in frame; large ones: distant library walls may sit at the edge (up to 1.6× the core frame)
+    let d = base === ids ? dCore : ids.length < 400 ? need(ids) : Math.min(need(ids), dCore * 1.6);
     d *= only && ids.length < 50 ? 1.25 : 1.04;
     this.flyTo(target, target.clone().add(dir.multiplyScalar(d)), animate ? 650 : 0);
   }
@@ -439,6 +440,15 @@ export class GraphScene {
     if (!ms) { this.controls.target.copy(target); this.camera.position.copy(position); this.controls.update(); this.projDirty = true; this.labelsDirty = true; this.invalidate(); return; }
     this.anim = { t0: performance.now(), ms, fromT: this.controls.target.clone(), toT: target.clone(), fromP: this.camera.position.clone(), toP: position.clone() };
     this.invalidate();
+  }
+  /** Where the pointer (stage px) meets the plane through p facing the camera: the drop point while dragging a node. */
+  dragPoint(px, py, p) {
+    const ndc = new THREE.Vector2(px / this.w * 2 - 1, -(py / this.h) * 2 + 1);
+    const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, this.camera);
+    const normal = this.camera.getWorldDirection(new THREE.Vector3());
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, new THREE.Vector3(p[0], p[1], p[2]));
+    const hit = ray.ray.intersectPlane(plane, new THREE.Vector3());
+    return hit ? [hit.x, hit.y, hit.z] : null;
   }
   isOnScreen(i, margin = 40) {
     this.project(); const x = this.proj[i * 3], y = this.proj[i * 3 + 1];
@@ -519,7 +529,8 @@ export class GraphScene {
     if (!this.G) return;
     this.project();
     const G = this.G, pr = this.proj, w = this.w, h = this.h;
-    const maxLabels = moving ? 24 : Math.min(80, Math.max(30, Math.round(w * h / 14000)));
+    // fewer labels on small graphs (they would cover the shapes), more on big screens
+    const maxLabels = moving ? 24 : Math.min(80, Math.max(12, Math.round(w * h / 14000)), Math.max(12, Math.round(G.n * 0.4)));
     const placed = [];
     const used = new Set();
     let li = 0;
@@ -531,7 +542,8 @@ export class GraphScene {
       const tw = Math.min(280, text.length * 7.1 + 12), th = 17, gap = 4; // a small gap keeps neighbouring labels apart
       const rr = Math.max(pr[i * 3 + 2], 2);
       // below, above, then right of the node: the first spot that does not overlap a placed label
-      const spots = [[x - tw / 2, y + rr + 3], [x - tw / 2, y - rr - 3 - th], [x + rr + 4, y - th / 2]];
+      // unresolved markers read best to the side of the marker (away from their source's label below)
+      const spots = G.flags[i] & FLAG_GHOST ? [[x + rr + 4, y - th / 2], [x - rr - 4 - tw, y - th / 2], [x - tw / 2, y - rr - 3 - th]] : [[x - tw / 2, y + rr + 3], [x - tw / 2, y - rr - 3 - th], [x + rr + 4, y - th / 2]];
       let lx = 0, ly = 0, ok = false;
       for (const [sx, sy] of spots) { if (placed.every((r) => !(sx - gap < r[0] + r[2] && sx + tw + gap > r[0] && sy - gap < r[1] + r[3] && sy + th + gap > r[1]))) { lx = sx; ly = sy; ok = true; break; } }
       if (!ok) return;
