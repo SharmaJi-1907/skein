@@ -5,6 +5,7 @@ import * as path from "node:path";
 import { GraphStore, DEFAULT_BUDGET, type CompactSlice, type ImpactResult } from "../graph/store.js";
 import { LEVEL3_EDGE_KINDS, type Confidence, type Fact, type GraphEdge, type GraphNode } from "../domain/kinds.js";
 import { atLeast } from "../domain/confidence.js";
+import { contentHash } from "../domain/ids.js";
 import { indexPathFor } from "./paths.js";
 
 /** Read side. Every function here shapes store results into the contracts in src/contracts. */
@@ -92,6 +93,11 @@ function bridgeLimitations(store: GraphStore, node: GraphNode, direction: "backw
 const TYPE_WRAPPERS = new Set(["Optional", "List", "list", "Sequence", "Iterable", "Set", "set", "FrozenSet", "Tuple", "tuple", "Array", "ReadonlyArray", "Vec", "VecDeque", "Option", "Box", "Rc", "Arc", "RefCell", "Cell", "Promise", "Future", "Mono", "Flux", "Lazy", "Ref", "Final", "ClassVar", "Annotated", "std::vector", "std::shared_ptr", "std::unique_ptr", "std::optional", "vector", "shared_ptr", "unique_ptr", "optional", "IEnumerable", "ICollection", "IList", "Collection", "Iterator"]);
 /** The class name a declared type refers to, or null for primitives and unreadable types. Text only: no resolution. */
 export function typeName(t: string): string | null {
+  // `X | None`, `X | null`: the one type besides the null type (a top-level union of several types names no one class)
+  let depth = 0; const parts: string[] = []; let cur = "";
+  for (const ch of t) { if ("<[(".includes(ch)) depth++; else if (">])".includes(ch)) depth--; if (ch === "|" && depth === 0) { parts.push(cur); cur = ""; } else cur += ch; }
+  parts.push(cur);
+  if (parts.length > 1) { const real = parts.map((p) => p.trim()).filter((p) => !/^(None|null|undefined|nil|void)$/.test(p)); if (real.length !== 1) return null; t = real[0]!; }
   let x = t.trim().replace(/^(const|readonly|final|mut|volatile)\s+/, "").replace(/[*&?]+$|^[*&]+|\[\]$/g, "").trim();
   for (let k = 0; k < 4; k++) {
     const m = x.match(/^([A-Za-z_][\w.:]*)\s*[<[](.*)[>\]]$/s);
@@ -337,17 +343,24 @@ export async function level3Slice(store: GraphStore, root: string, unitId: strin
   const { adapterFor } = await import("./index.js");
   const adapter = adapterFor(unit.language);
   let text: string | null = null;
-  if (adapter?.parseUnit) { await adapter.init(); text = await readWorkspaceFile(root, unit.anchor.path); }
-  const st = store.ensureLevel3(unit, () => (adapter?.parseUnit && text !== null ? adapter.parseUnit(unit.anchor!.path, text, unit.anchor!.startLine, unit.anchor!.endLine, unit.qualifiedName) : null));
+  if (adapter?.parseUnit) { await adapter.init(); text = await readWorkspaceFile(root, unit.anchor.path); if (text !== null) text = text.replace(/^\uFEFF/, ""); }
+  // the unit's lines come from the index: parsing an edited file with them would chart (and cache) the wrong code
+  const indexed = store.getFileHash(unit.anchor.path);
+  const stale = text !== null && indexed !== null && contentHash(text) !== indexed;
+  if (stale) limitations.push("the file changed since it was indexed; re-index to see its current inside");
+  const st = store.ensureLevel3(unit, stale ? null : () => (adapter?.parseUnit && text !== null ? adapter.parseUnit(unit.anchor!.path, text, unit.anchor!.startLine, unit.anchor!.endLine, unit.qualifiedName) : null));
   let { nodes, edges } = store.level3Rows(unit.id);
   if (!st.supported) {
-    limitations.push(!adapter?.parseUnit ? `Level 3 is not available for ${unit.language} yet; only the parameters are listed` : text === null ? "the source file could not be read; only the parameters are listed" : unit.meta?.macro ? "a macro has no statements to chart; only its parameters are listed" : "the unit could not be located in its file; only the parameters are listed");
+    if (!stale) limitations.push(!adapter?.parseUnit ? `Level 3 is not available for ${unit.language} yet; only the parameters are listed` : text === null ? "the source file could not be read; only the parameters are listed" : unit.meta?.macro ? "a macro has no statements to chart; only its parameters are listed" : "the unit could not be located in its file; only the parameters are listed");
     const params = (unit.meta?.params as string[] | undefined) ?? [];
     nodes = params.map((name, i) => ({ id: `${unit.id}#p${i}`, kind: "parameter" as const, name, qualifiedName: `${unit.qualifiedName}#parameter:${i}`, language: unit.language,
       anchor: { path: unit.anchor!.path, startLine: unit.anchor!.startLine, endLine: unit.anchor!.startLine }, parentId: unit.id, isWall: false, isOwnCode: true, meta: { position: i } }));
     edges = [];
   }
   limitations.push(...st.limitations);
+  // one node for several definitions of one name (overloads, #[cfg] copies): only the one at the node's lines is charted
+  const overloads = Number(unit.meta?.overloads ?? 0);
+  if (overloads > 1) limitations.push(`this node stands for ${overloads} definitions of the same name; only one of them is charted`);
   if (nodes.length > LEVEL3_MAX_NODES) {
     const keep = new Set(nodes.slice(0, LEVEL3_MAX_NODES).map((n) => n.id));
     limitations.push(`the unit has ${nodes.length} Level-3 nodes; only the first ${LEVEL3_MAX_NODES} are returned`);
@@ -361,6 +374,8 @@ export async function level3Slice(store: GraphStore, root: string, unitId: strin
   let ambiguous = 0; let unplaced = 0;
   for (const e of store.edgesFrom(unit.id)) {
     if (e.kind !== "calls" || !e.anchor) continue;
+    // a dispatch edge anchored in another file (an override's call site) has no step here: never match it by line alone
+    if (e.anchor.path !== unit.anchor.path) { unplaced++; continue; }
     const line = e.anchor.startLine;
     const cands = stepNodes.filter((n) => n.anchor!.startLine <= line && n.anchor!.endLine >= line);
     if (!cands.length) { unplaced++; continue; }
