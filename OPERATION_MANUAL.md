@@ -72,6 +72,7 @@ skein index /path/to/project --json      # machine-readable report
 - To keep indexes out of the project, set `SKEIN_INDEX_DIR=/some/folder` before running.
 - Indexing again is incremental. Unchanged files are reused, changed files are re-parsed.
 - The report lists files that could not be parsed and why. Nothing is skipped silently.
+- Zip input: the archive is extracted into a private temp folder (`<tmp>/skein-<uid>/zip-<hash of the zip path>`, mode 0700) for the index run and that folder is removed when the run ends, whether it succeeded or failed. The index itself is kept outside the project (`$SKEIN_INDEX_DIR`, or `~/.skein/indexes`). When a later command needs source text (a symbol's source, Level 3), the zip is extracted again into the same folder; the next index run of that zip removes it.
 
 ### 3.2 Ask what breaks
 
@@ -165,6 +166,7 @@ skein uninstall --yes              # removes exactly what setup added
 - Before writing, it saves a backup next to each config file as `<file>.skein.backup`.
 - It also copies the skill folder for agents that read skills from disk.
 - It never installs or upgrades anything else.
+- Uninstall lists every file it modifies, creates or deletes. A config file that setup created and that holds nothing but Skein's entry afterwards is deleted. It makes a dated backup (`<file>.skein.backup-<time>`) only when the file holds something besides Skein's entry and differs from the first backup; `<file>.skein.backup` (the state before Skein) is never overwritten or removed.
 - **Restart the agent afterwards.** Doctor cannot tell whether a running agent has reconnected.
 
 Supported client ids:
