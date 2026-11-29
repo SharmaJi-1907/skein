@@ -218,6 +218,9 @@ export function findHeader(from: string, mod: string, ctx: ResolveContext, local
   const tryPath = (base: string) => { const p = (base ? `${base}/${mod}` : mod).replace(/\/\.\//g, "/").split("/").reduce<string[]>((acc, seg) => { if (seg === "..") acc.pop(); else if (seg !== ".") acc.push(seg); return acc; }, []).join("/"); return ctx.filePaths.has(p) ? p : null; };
   if (localFirst) { const p = tryPath(dir); if (p) return p; }
   for (const d of dirs) { const p = tryPath(d); if (p) return p; }
-  const hits = byBase.get(mod.split("/").pop()!) ?? [];
+  // Last resort: the one project file with that name. An include that names directories (`sensor_msgs/msg/imu.hpp`) must
+  // match them too: a project header `turtlebot3_node/sensors/imu.hpp` sharing only the file name is another header.
+  const tail = mod.replace(/^(\.\.?\/)+/, "");
+  const hits = (byBase.get(mod.split("/").pop()!) ?? []).filter((h) => !tail.includes("/") || h === tail || h.endsWith("/" + tail));
   return hits.length === 1 ? hits[0]! : null;
 }
