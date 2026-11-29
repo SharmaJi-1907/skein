@@ -7,6 +7,9 @@ import { contentHash } from "../domain/ids.js";
 /**
  * Zip intake (IN-1, INV-7..11). Extracts into a private temp folder with path-safety checks and size limits.
  * The CLI keeps this for sharing a project without a checkout; the primary input is a folder.
+ * Lifetime (decided: clean up, not reuse): the folder is named by the zip's path, so a re-run reuses the same index; the
+ * index run removes it when it finishes (indexWorkspace), and source views extract again on demand (sourceRoot).
+ * Reuse by content hash was rejected: extraction folders would accumulate with every changed or renamed archive.
  */
 
 export interface ZipExtraction {
