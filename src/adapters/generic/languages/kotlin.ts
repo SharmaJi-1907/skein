@@ -92,7 +92,7 @@ function signature(n: SyntaxNode): string | null {
 /** `fun String.shout()`: the type before the name. */
 function receiverType(n: SyntaxNode): string | null {
   const name = n.childForFieldName("name");
-  for (const c of n.namedChildren) { if (c === name || c.startIndex >= (name?.startIndex ?? 0)) break; if (TYPE_NODES.has(c.type)) return kotlinTypeName(c); }
+  for (const c of n.namedChildren) { if (c.id === name?.id || c.startIndex >= (name?.startIndex ?? 0)) break; if (TYPE_NODES.has(c.type)) return kotlinTypeName(c); }
   return null;
 }
 
@@ -146,7 +146,7 @@ function importHook(n: SyntaxNode, h: SpecHelpers): HookResult {
   const module = q.text.replace(/\s+/g, "");
   const star = n.text.replace(/\s+/g, "").endsWith(".*");
   if (star) { h.addImport({ module, names: ["*"], style: "star", node: n }); return "handled"; }
-  const alias = n.namedChildren.filter((c) => c.type === "identifier").find((c) => c !== q) ?? null;
+  const alias = n.namedChildren.filter((c) => c.type === "identifier").find((c) => c.id !== q?.id) ?? null;
   const last = module.split(".").pop()!;
   h.addImport({ module, names: [last], aliases: alias ? { [alias.text]: last } : {}, style: "from", node: n });
   return "handled";

@@ -52,10 +52,10 @@ export async function viewerApi(abs: string, p: string, q: (k: string) => string
         return saveViewLayout(store, b.level, b.positions as [string, number, number, number][]);
       }
       case "impact": return impactReport(store, q("node") ?? "", (q("direction") as "backward" | "forward") ?? "backward", Number(q("depth") ?? 12));
-      case "node": return await nodeDetail(store, abs, q("id") ?? "", q("source") === "1");
+      case "node": return await nodeDetail(store, await sourceRoot(store, abs), q("id") ?? "", q("source") === "1");
       case "find": return findSymbol(store, q("q") ?? "", (q("kind") || undefined) as never, Math.min(200, num("limit") ?? 50));
       case "facts": return { facts: groupedFacts(store), failures: store.listFailures() };
-      case "facts.md": return { markdown: factsMarkdown(store, abs) };
+      case "facts.md": return { markdown: factsMarkdown(store, abs, { humanNumbers: true }) };
       default: throw new ApiError("unknown_api", `unknown api ${p}`, 404);
     }
   } finally { store.close(); }

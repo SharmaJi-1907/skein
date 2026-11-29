@@ -494,7 +494,11 @@ class FileContext {
             this.out.references.push(ref);
             if (argsNode) this.valueRefs(argsNode, owner, ownerClass, locals, cond);
           }
-          for (const c of n.namedChildren) if (c !== fn) visit(c, cond);
+          // The callee is visited on purpose and first (source order): it is the only place a call nested inside the callee
+          // (`a.b().c()`, `get()()`) is found, and where a global object the callee starts from is read (`CONFIG.get()`).
+          // Nodes are compared by id: web-tree-sitter returns a new wrapper object on every access, so `!==` was always true.
+          if (fn) visit(fn, cond);
+          for (const c of n.namedChildren) if (!fn || c.id !== fn.id) visit(c, cond);
           return;
         }
         case "assignment": case "augmented_assignment": {
@@ -505,7 +509,9 @@ class FileContext {
             }
           }
           // attribute targets like self.x are reads of self; still walk for calls
-          for (const c of n.namedChildren) if (c !== left || (left && left.type !== "identifier")) visit(c, cond);
+          // A plain `x = …` only writes x; `x += …` also reads it. Compared by id: wrappers are new objects on every access.
+          const skipLeft = n.type === "assignment" && left && left.type === "identifier" ? left.id : null;
+          for (const c of n.namedChildren) if (c.id !== skipLeft) visit(c, cond);
           return;
         }
         case "identifier": {

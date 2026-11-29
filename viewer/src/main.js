@@ -6,7 +6,7 @@ import { GraphScene, nextFrame } from "./render.js";
 import { decodeSlice, buildLayoutInput, expandPositions, neighbourhood, isSymbolKind, clusterRadius, FLAG_WALL, FLAG_STUB, FLAG_COLLAPSED, FLAG_GHOST } from "./model.js";
 import { icon, kindIcon, hydrateIcons } from "./icons.js";
 import { api, onHost, inWebview, postOpen, postReady, prefs } from "./api.js";
-import { h, $, $$, clear, lineSample, fmtInt, shorten } from "./dom.js";
+import { h, $, $$, clear, lineSample, fmtInt, fmtText, shorten } from "./dom.js";
 import { readTheme, rgb, languageColor, applyThemeClass } from "./theme.js";
 import { runLayout } from "./layout-run.js";
 import { initialPlacement } from "./layout-core.js";
@@ -109,7 +109,7 @@ function showUnit(resp) {
     h("div.fl-title", null, h("span.tag", null, kindIcon(resp.focus?.kind ?? "function", kindColor(resp.focus?.kind ?? "function"), 14), kindLabel(resp.focus?.kind ?? "function")), h("h2", null, resp.focus?.qualifiedName ?? resp.focus?.name ?? ""),
       flow.recursive ? h("span.tag.warn", { title: flow.recursive === "direct" ? "calls itself" : "on a cycle of calls through other functions" }, `recursive (${flow.recursive})`) : null),
     h("div.fl-stats.muted", null, `${flow.params.length} parameter(s) · ${flow.locals.length} local(s) · ${flow.rows.length} step(s) · ${flow.rows.reduce((n, r) => n + r.calls.length, 0)} call(s)`));
-  const limits = flow.coverage?.limitations?.length ? h("div.limits", null, ...flow.coverage.limitations.map((l) => h("div", null, l))) : null;
+  const limits = flow.coverage?.limitations?.length ? h("div.limits", null, ...flow.coverage.limitations.map((l) => h("div", null, fmtText(l)))) : null;
   clear(host).append(head, limits ?? "", h("div.fl-scroll"));
   renderFlow(host.querySelector(".fl-scroll"), flow, {
     select: (node, row) => renderStepPanel(node, row, flow),
@@ -869,7 +869,7 @@ function updateBanner() {
     const tail = H.kind === "deps" ? " depends on" : H.kind === "impact" ? " changes" : "";
     const offView = G.scope === "file" ? r.hops.filter((hp) => indexFor(hp.node.id, hp.node.anchor?.path) < 0).length : 0;
     b.append(h("span.txt", null, `${what} ${r.origin.qualifiedName}${tail}: ${countText(r, (H.direction ?? (H.kind === "deps" ? "forward" : "backward")) === "backward")}${offView ? ` · ${fmtInt(offView)} outside this file (listed in the side panel)` : ""}`), h("button", { onclick: clearHighlight, title: "Esc" }, "Clear highlight"));
-  } else if (G.notice) { b.classList.add("warn"); b.append(h("span.txt", null, G.notice)); if (S.scope === "symbols" && G.scope !== "symbols") b.append(h("button", { onclick: () => setScope("overview") }, "OK")); }
+  } else if (G.notice) { b.classList.add("warn"); b.append(h("span.txt", null, fmtText(G.notice))); if (S.scope === "symbols" && G.scope !== "symbols") b.append(h("button", { onclick: () => setScope("overview") }, "OK")); }
   else { b.hidden = true; return; }
   b.hidden = false;
 }
@@ -1067,13 +1067,13 @@ async function renderNodeTab() {
       out.push(row);
       if (e.reason && e.confidence !== "certain") out.push(h("div.reason", null, e.reason));
     }
-    if (list.length > 300) out.push(h("div.note", null, `${list.length - 300} more not shown`));
+    if (list.length > 300) out.push(h("div.note", null, `${fmtInt(list.length - 300)} more not shown`));
     return out;
   };
   const unk = d.outgoing.filter((x) => x.edge.confidence === "unknown").length;
-  B.append(h("h3", null, "Uses ", h("span.n", null, `(${d.outgoing.length}${unk ? `, ${unk} unknown` : ""})`)), ...edgeRows(d.outgoing, "out"));
-  B.append(h("h3", null, "Used by ", h("span.n", null, `(${d.incoming.length})`)), ...edgeRows(d.incoming, "in"));
-  if (d.children.length) B.append(h("h3", null, "Contains ", h("span.n", null, `(${d.children.length})`)), ...d.children.slice(0, 150).map((c) => h("div.row-item", { onclick: () => focusNode(c.id) }, h("span.k", null, KIND_LABEL[c.kind] ?? c.kind), h("span.t", null, c.name), c.line ? h("span.r", null, "line " + c.line) : null)));
+  B.append(h("h3", null, "Uses ", h("span.n", null, `(${fmtInt(d.outgoing.length)}${unk ? `, ${fmtInt(unk)} unknown` : ""})`)), ...edgeRows(d.outgoing, "out"));
+  B.append(h("h3", null, "Used by ", h("span.n", null, `(${fmtInt(d.incoming.length)})`)), ...edgeRows(d.incoming, "in"));
+  if (d.children.length) B.append(h("h3", null, "Contains ", h("span.n", null, `(${fmtInt(d.children.length)})`)), ...d.children.slice(0, 150).map((c) => h("div.row-item", { onclick: () => focusNode(c.id) }, h("span.k", null, KIND_LABEL[c.kind] ?? c.kind), h("span.t", null, c.name), c.line ? h("span.r", null, "line " + c.line) : null)));
   if (d.source) {
     const pre = h("pre.src"); const lines = d.source.text.split("\n").slice(0, 600);
     lines.forEach((l, k) => pre.append(h("span.ln", { "data-n": String(d.source.startLine + k) }, l || " ")));
@@ -1106,10 +1106,10 @@ function renderImpactTab(extra) {
   B.append(h("div.actions", null,
     h("div.seg", null, h("button" + (back ? ".on" : ""), { onclick: () => runImpact(r.origin.id, "backward", { depth: H.depth }) }, "What breaks"), h("button" + (!back ? ".on" : ""), { onclick: () => runImpact(r.origin.id, "forward", { depth: H.depth }) }, "Depends on")),
     depthSel, h("button", { onclick: clearHighlight, title: "Esc" }, "Clear highlight")));
-  if (r.coverage.limitations.length) B.append(h("div.limits", null, ...r.coverage.limitations.map((l) => h("div", null, l))));
+  if (r.coverage.limitations.length) B.append(h("div.limits", null, ...r.coverage.limitations.map((l) => h("div", null, fmtText(l)))));
   B.append(h("div.keyline", null, h("span", null, lineSample("certain", 20), "certain path"), h("span", null, lineSample("probable", 20), "via a probable link"), h("span", null, lineSample("unknown", 20), "unknown frontier")));
   B.append(frontierBlock(r));
-  B.append(h("h3", null, "By file ", h("span.n", null, `(${r.byFile.length})`)));
+  B.append(h("h3", null, "By file ", h("span.n", null, `(${fmtInt(r.byFile.length)})`)));
   B.append(...hopsByFile(r));
 }
 /** "7 dependents (5 certain, 2 probable) in 4 files · 1 unknown": the CLI's wording. */
@@ -1123,11 +1123,11 @@ function countText(r, back) {
 function tailPath(p) { const parts = String(p).split("/"); return parts.length > 2 ? "…/" + parts.slice(-2).join("/") : String(p); }
 function frontierBlock(r) {
   const wrap = h("div");
-  wrap.append(h("h3", null, "Unknown frontier ", h("span.n", null, `(${r.frontier.length}) may hide more`)));
+  wrap.append(h("h3", null, "Unknown frontier ", h("span.n", null, `(${fmtInt(r.frontier.length)}) may hide more`)));
   if (!r.frontier.length) { wrap.append(h("div.empty", null, "none: every link on the way was resolved")); return wrap; }
   const rows = r.frontier.map((f) => [h("div.row-item", { onclick: () => focusNode(f.sourceId), title: "Go to the code that makes this call" }, lineSample("unknown", 22), h("span.k", null, f.kind), h("span.t", { title: f.rawTarget ?? "" }, f.rawTarget ?? "?"), h("span.r", { title: `${f.anchor?.path ?? ""}${f.anchor?.startLine ? ":" + f.anchor.startLine : ""}` }, `${tailPath(f.anchor?.path ?? "")}${f.anchor?.startLine ? ":" + f.anchor.startLine : ""}`)), f.reason ? h("div.reason", null, f.reason) : null]);
   wrap.append(...rows.slice(0, 40).flat());
-  if (rows.length > 40) { const more = h("button.link", { onclick: () => { more.replaceWith(...rows.slice(40).flat()); } }, `show ${rows.length - 40} more`); wrap.append(more); }
+  if (rows.length > 40) { const more = h("button.link", { onclick: () => { more.replaceWith(...rows.slice(40).flat()); } }, `show ${fmtInt(rows.length - 40)} more`); wrap.append(more); }
   return wrap;
 }
 function hopsByFile(r) {
@@ -1139,7 +1139,7 @@ function hopsByFile(r) {
     const g = h("div.group");
     g.append(h("div.gh", { onclick: () => { const i = indexFor(null, f.path); if (i >= 0) select(i, { fly: true, tab: false }); } }, lineSample(f.weakest, 20), h("span", null, f.path), h("span.r", null, fmtInt(f.count))));
     for (const hp of list.sort((a, b) => a.depth - b.depth).slice(0, 200)) g.append(h("div.row-item", { onclick: () => focusNode(hp.node.id, { tab: false }), title: `${hp.via.kind} via ${hp.via.confidence} link` }, h("span.depth", null, String(hp.depth)), lineSample(hp.pathConfidence, 20), h("span.t", null, hp.node.qualifiedName), h("span.r", null, hp.node.anchor?.startLine ? "line " + hp.node.anchor.startLine : "")));
-    if (list.length > 200) g.append(h("div.note", null, `${list.length - 200} more`));
+    if (list.length > 200) g.append(h("div.note", null, `${fmtInt(list.length - 200)} more`));
     out.push(g);
   }
   if (!out.length) out.push(h("div.empty", null, "nothing found"));
@@ -1193,13 +1193,13 @@ function traceBlock(r, e) {
   const fwd = e.category !== "exit_points";
   const t = h("div.trace");
   t.append(h("div.note", null, fwd ? `Triggers ${countText(r, false)}.` : `Reached from ${countText(r, true)}.`, " ", h("button.link", { onclick: clearHighlight }, "clear")));
-  if (r.coverage.limitations.length) t.append(h("div.limits", null, ...r.coverage.limitations.map((l) => h("div", null, l))));
+  if (r.coverage.limitations.length) t.append(h("div.limits", null, ...r.coverage.limitations.map((l) => h("div", null, fmtText(l)))));
   t.append(h("h3", null, "Files touched"));
   for (const f of r.byFile) t.append(h("div.row-item", { onclick: () => { const i = indexFor(null, f.path); if (i >= 0) select(i, { fly: true, tab: false }); } }, lineSample(f.weakest, 20), h("span.t", null, f.path), h("span.r", null, fmtInt(f.count))));
   if (!r.byFile.length) t.append(h("div.empty", null, "none"));
   t.append(h("h3", null, fwd ? "Step by step (by depth)" : "Callers (by depth)"));
   for (const hp of r.hops.slice(0, 150)) t.append(h("div.row-item", { onclick: () => focusNode(hp.node.id, { tab: false }) }, h("span.depth", null, String(hp.depth)), lineSample(hp.pathConfidence, 20), h("span.t", null, hp.node.qualifiedName), h("span.r", null, hp.node.anchor?.path?.split("/").pop() ?? "")));
-  if (r.hops.length > 150) t.append(h("div.note", null, `${r.hops.length - 150} more in the graph`));
+  if (r.hops.length > 150) t.append(h("div.note", null, `${fmtInt(r.hops.length - 150)} more in the graph`));
   t.append(frontierBlock(r));
   return t;
 }

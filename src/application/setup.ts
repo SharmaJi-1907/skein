@@ -170,15 +170,24 @@ export async function runDoctor(opts: { client?: string | undefined; json: boole
   return healthy ? 0 : 1;
 }
 
+/** One file (or folder) uninstall changed, created or removed; every one is printed, so nothing happens unannounced. */
+interface FileChange { path: string; change: "modified" | "deleted" | "created" | "removed folder"; why: string }
+
+const exists = (p: string) => fs.stat(p).then(() => true, () => false);
+
 export async function runUninstall(opts: { client?: string | undefined; yes: boolean; json: boolean }, out: (s: string) => void): Promise<number> {
   const ctx = pathContext();
   const clients = await installedClients(ctx, opts.client);
   const actions: string[] = [];
+  const files: FileChange[] = [];
   for (const c of clients) {
     const p = c.configPath(ctx);
     const current = await fs.readFile(p, "utf8").catch(() => null);
     if (current !== null) {
-      let next = current;
+      // No first backup means setup found no file here and created it: everything in it besides the user's later
+      // additions is Skein's (the entry and its container key).
+      const createdBySkein = !(await exists(`${p}.skein.backup`));
+      let next = current; let onlyScaffolding = false;
       if (c.format === "toml-codex") {
         const lines = current.split("\n"); const start = lines.findIndex((ln) => ln.trim() === `[mcp_servers.${SERVER_KEY}]`);
         if (start >= 0) {
@@ -187,37 +196,93 @@ export async function runUninstall(opts: { client?: string | undefined; yes: boo
           const kept: string[] = []; let skipping = false;
           for (const ln of lines) { if (/^\s*\[/.test(ln)) skipping = own(ln); if (!skipping) kept.push(ln); }
           next = kept.join("\n");
+          onlyScaffolding = next.trim() === "";
         }
       } else {
-        try { const o = JSON.parse(current) as Record<string, Record<string, unknown>>; const k = c.format === "json-servers" ? "servers" : c.format === "json-opencode" ? "mcp" : "mcpServers"; if (o[k]?.[SERVER_KEY]) { delete o[k]![SERVER_KEY]; next = JSON.stringify(o, null, 2) + "\n"; } } catch { /* leave */ }
+        try {
+          const o = JSON.parse(current) as Record<string, Record<string, unknown>>; const k = c.format === "json-servers" ? "servers" : c.format === "json-opencode" ? "mcp" : "mcpServers";
+          if (o[k]?.[SERVER_KEY]) {
+            delete o[k]![SERVER_KEY];
+            // The container key goes too when it is now empty and the state before Skein did not have it.
+            if (Object.keys(o[k]!).length === 0 && !(await keyBeforeSkein(p, k, createdBySkein))) delete o[k];
+            onlyScaffolding = Object.keys(o).length === 0;
+            next = JSON.stringify(o, null, 2) + "\n";
+          }
+        } catch { /* leave */ }
       }
-      if (next !== current) { actions.push(`${c.id}: remove ${SERVER_KEY} from ${p}`); if (opts.yes) { await backup(p); await fs.writeFile(p, next); } }
+      // Removing the entry gave back exactly the state before Skein: write that state's own bytes (its formatting), and
+      // no new backup is needed because `<file>.skein.backup` already holds it.
+      const before = createdBySkein || next === current ? null : await fs.readFile(`${p}.skein.backup`, "utf8").catch(() => null);
+      let restored = false;
+      if (before !== null) {
+        if (c.format === "toml-codex") restored = next.trimEnd() === before.trimEnd();
+        else { try { restored = JSON.stringify(JSON.parse(next)) === JSON.stringify(JSON.parse(before)); } catch { restored = false; } }
+        if (restored) next = before;
+      }
+      if (next !== current) {
+        actions.push(`${c.id}: remove ${SERVER_KEY} from ${p}`);
+        if (onlyScaffolding && createdBySkein) {
+          files.push({ path: p, change: "deleted", why: "Skein created this file and nothing else is in it" });
+          if (opts.yes) await fs.rm(p, { force: true });
+        } else {
+          // A backup is made only when the file holds something besides Skein's own entry. It is always a dated copy:
+          // `<file>.skein.backup` stays reserved for the state before Skein.
+          if (!onlyScaffolding && !restored) {
+            const b = opts.yes ? await backup(p, { dated: true }) : `${p}.skein.backup-<timestamp>`;
+            files.push({ path: b, change: "created", why: "backup of the file before this change" });
+          }
+          files.push({ path: p, change: "modified", why: restored ? `removed the ${SERVER_KEY} entry; now identical to ${p}.skein.backup, the state before Skein` : `removed the ${SERVER_KEY} entry` });
+          if (opts.yes) await fs.writeFile(p, next);
+        }
+      }
     }
     if (c.skillsDir) {
       const dir = path.join(c.skillsDir(ctx), SKILL_NAME);
-      if (await fs.stat(dir).then(() => true).catch(() => false)) {
+      if (await exists(dir)) {
         // Only what Skein put there: files whose content is still what setup wrote. A same-named skill of the user's own,
         // or files the user added or edited, stay.
         const mine = await skeinFiles(dir);
         if (!mine.length) actions.push(`${c.id}: skill folder ${dir} was not installed by Skein; left in place`);
         else {
           actions.push(`${c.id}: remove skill files ${mine.join(", ")} from ${dir}`);
-          if (opts.yes) { for (const f of mine) await fs.rm(path.join(dir, f), { force: true }); await removeEmptyDirs(dir); }
+          for (const f of mine) files.push({ path: path.join(dir, f), change: "deleted", why: "skill file installed by Skein, unchanged since" });
+          if (opts.yes) {
+            for (const f of mine) await fs.rm(path.join(dir, f), { force: true });
+            for (const d of await removeEmptyDirs(dir)) files.push({ path: d, change: "removed folder", why: "empty after removing Skein's files" });
+          }
         }
       }
     }
   }
-  if (opts.json) out(JSON.stringify({ applied: opts.yes, actions }, null, 2));
-  else { out(opts.yes ? "Removed:" : "Would remove (add --yes to apply):"); for (const a of actions) out("  " + a); if (!actions.length) out("  nothing registered"); }
+  if (opts.json) out(JSON.stringify({ applied: opts.yes, actions, files }, null, 2));
+  else {
+    out(opts.yes ? "Removed:" : "Would remove (add --yes to apply):"); for (const a of actions) out("  " + a); if (!actions.length) out("  nothing registered");
+    if (files.length) { out(opts.yes ? "Files changed:" : "Files that would change:"); for (const f of files) out(`  ${f.change.padEnd(14)} ${f.path}  (${f.why})`); }
+  }
   return 0;
 }
 
-/** Back up a file before changing it. The first backup is never overwritten (it holds the state before Skein); later ones are dated. */
-async function backup(file: string): Promise<void> {
-  try { await fs.copyFile(file, `${file}.skein.backup`, fsc.COPYFILE_EXCL); }
-  catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-    await fs.copyFile(file, `${file}.skein.backup-${new Date().toISOString().replace(/[:.]/g, "-")}`);
+/** Whether the state before Skein (the first backup) already had this top-level key. A file Skein created had nothing. */
+async function keyBeforeSkein(file: string, key: string, createdBySkein: boolean): Promise<boolean> {
+  if (createdBySkein) return false;
+  try { const o = JSON.parse(await fs.readFile(`${file}.skein.backup`, "utf8")) as Record<string, unknown>; return typeof o === "object" && o !== null && key in o; }
+  catch { return true; } // unreadable backup: keep the key rather than guess
+}
+
+/**
+ * Back up a file before changing it and return the backup's path. The first backup is never overwritten (it holds the
+ * state before Skein); later ones, and all of uninstall's (`dated`), are dated and never overwrite either.
+ */
+async function backup(file: string, opts: { dated?: boolean } = {}): Promise<string> {
+  if (!opts.dated) {
+    try { await fs.copyFile(file, `${file}.skein.backup`, fsc.COPYFILE_EXCL); return `${file}.skein.backup`; }
+    catch (e) { if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e; }
+  }
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  for (let i = 0; ; i++) {
+    const b = `${file}.skein.backup-${stamp}${i ? "-" + i : ""}`;
+    try { await fs.copyFile(file, b, fsc.COPYFILE_EXCL); return b; }
+    catch (e) { if ((e as NodeJS.ErrnoException).code !== "EEXIST" || i > 100) throw e; }
   }
 }
 
@@ -255,9 +320,12 @@ async function skeinFiles(dir: string): Promise<string[]> {
   return out;
 }
 
-async function removeEmptyDirs(dir: string): Promise<void> {
-  for (const ent of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) if (ent.isDirectory()) await removeEmptyDirs(path.join(dir, ent.name));
-  await fs.rmdir(dir).catch(() => { /* not empty: the user's files stay */ });
+/** Remove empty folders under (and including) dir; returns the folders removed. */
+async function removeEmptyDirs(dir: string): Promise<string[]> {
+  const removed: string[] = [];
+  for (const ent of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) if (ent.isDirectory()) removed.push(...await removeEmptyDirs(path.join(dir, ent.name)));
+  await fs.rmdir(dir).then(() => removed.push(dir), () => { /* not empty: the user's files stay */ });
+  return removed;
 }
 
 /** Install the skill. A file that exists with content Skein did not write is backed up first; a manifest records what was written. */

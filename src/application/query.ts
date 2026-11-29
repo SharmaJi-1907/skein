@@ -1,3 +1,5 @@
+import { fmtInt } from "../domain/format.js";
+import { extractZip } from "../intake/zip.js";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { GraphStore, DEFAULT_BUDGET, type CompactSlice, type ImpactResult } from "../graph/store.js";
@@ -49,13 +51,41 @@ export function impactReport(store: GraphStore, nodeId: string, direction: "back
   if (hops.some((h) => h.pathConfidence === "probable")) limitations.push("some paths pass through a probable edge; treat those results as likely, not certain");
   if (direction === "backward" && node.language === "python" && (node.kind === "function" || node.kind === "method" || node.kind === "class"))
     limitations.push("code that keeps this in a variable, list or dict and calls it later is not tracked; calls, decorators, inheritance and passing it directly as an argument (a callback, a Django urls.py view) are");
+  const bridgeNotes = bridgeLimitations(store, node, direction);
+  limitations.push(...bridgeNotes);
   return {
     origin: node, direction, hops,
     byDepth: [...byDepth.entries()].sort((a, b) => a[0] - b[0]).map(([depth, count]) => ({ depth, count })),
     byFile: [...byFile.entries()].sort((a, b) => b[1].count - a[1].count).map(([p, e]) => ({ path: p, count: e.count, weakest: e.weakest })),
     frontier: r.frontier, depthLimitReached: r.depthLimitReached, maxDepth,
-    coverage: { status: (r.frontier.length || r.depthLimitReached ? "partial" : "complete") as Coverage["status"], limitations },
+    coverage: { status: (r.frontier.length || r.depthLimitReached || bridgeNotes.length ? "partial" : "complete") as Coverage["status"], limitations },
   };
+}
+
+/**
+ * Bridge sides of this node whose partner could not be matched by literal identifier (QA 2026-11-29: a route with an
+ * unknown router prefix showed "0 dependents" with no word that its HTTP callers were never matched). A route with an
+ * unknown prefix hides dependents (its callers); an identifier built at runtime hides dependents on a provider side and
+ * dependencies on a consumer side. Read from the facts the bridge stage wrote; the node is the unit at the fact's line,
+ * or the unit the fact names, or the file holding it.
+ */
+function bridgeLimitations(store: GraphStore, node: GraphNode, direction: "backward" | "forward"): string[] {
+  const path = node.anchor?.path; if (!path) return [];
+  const here = (f: Fact, unit: string | undefined) => f.path === path && (node.kind === "file" || unit === node.qualifiedName || (f.line !== null && store.unitAt(f.path, f.line)?.id === node.id));
+  const out: string[] = [];
+  if (direction === "backward") {
+    const routes = store.listFacts("entry_points").map((f) => ({ f, m: f.value.match(/^(.*?)  \((.+?)\)  \[prefix unknown: (.*)\]$/) })).filter((x) => x.m && here(x.f, x.m[2]));
+    const shown = routes.slice(0, 5).map(({ f, m }) => { const method = f.key.replace(/^http route\s*/, ""); return `${method ? method + " " : ""}${m![1]} (${m![3]}; ${f.path}:${f.line})`; });
+    if (routes.length) out.push(`HTTP callers are not counted: the full path of ${routes.length === 1 ? "this route" : `${routes.length} routes here`} is not known because a router prefix is not a literal, so calls to it could not be matched: ${shown.join("; ")}${routes.length > 5 ? `; … ${routes.length - 5} more` : ""}`);
+  }
+  const role = direction === "backward" ? "provider" : "consumer";
+  const dyn = store.listFacts("dynamic_identifiers").map((f) => ({ f, m: f.value.match(/^([\s\S]*)  \((.+?)\)$/), k: f.key.match(/^(\w+) (provider|consumer)\b/) })).filter((x) => x.k?.[2] === role && here(x.f, x.m?.[2]));
+  if (dyn.length) {
+    const kinds = [...new Set(dyn.map((x) => x.k![1]))].join(", ");
+    const shown = dyn.slice(0, 5).map(({ f, m }) => `\`${m ? m[1] : f.value}\` (${f.path}:${f.line})`);
+    out.push(`${direction === "backward" ? "dependents" : "dependencies"} across ${kinds} links are not listed: ${dyn.length === 1 ? "an identifier" : `${dyn.length} identifiers`} here ${dyn.length === 1 ? "is" : "are"} built at runtime and could not be matched: ${shown.join("; ")}${dyn.length > 5 ? `; … ${dyn.length - 5} more` : ""}`);
+  }
+  return out;
 }
 
 /** Wrapper types whose first type argument is the interesting one (Optional[Foo] → Foo, Vec<Foo> → Foo). */
@@ -140,7 +170,12 @@ export async function nodeDetail(store: GraphStore, root: string, nodeId: string
 export async function sourceRoot(store: GraphStore, root: string): Promise<string> {
   const abs = path.resolve(root);
   const st = await fs.stat(abs).catch(() => null);
-  return st?.isFile() ? (store.getMeta("root") ?? abs) : abs;
+  if (!st?.isFile()) return abs;
+  // The index run removes its extraction folder when it finishes, so the zip is extracted again on demand (into the
+  // same private, path-derived folder) when source text is needed. That folder is removed by the next index run.
+  const stored = store.getMeta("root");
+  if (stored && await fs.stat(stored).then((s) => s.isDirectory(), () => false)) return stored;
+  try { return (await extractZip(abs)).root; } catch { return stored ?? abs; }
 }
 
 export function explainEdge(store: GraphStore, edgeId: string) {
@@ -210,15 +245,17 @@ export function groupedFacts(store: GraphStore): Record<string, Fact[]> {
   return out;
 }
 
-export function factsMarkdown(store: GraphStore, root: string): string {
+/** `humanNumbers` adds thousands separators to counts (CLI and viewer); MCP keeps the default plain digits. */
+export function factsMarkdown(store: GraphStore, root: string, opts: { humanNumbers?: boolean } = {}): string {
   const g = groupedFacts(store);
+  const n = (v: number | string): string => (opts.humanNumbers && /^\d+$/.test(String(v)) ? fmtInt(Number(v)) : String(v));
   const lines: string[] = [`# Skein project facts`, ``, `Workspace: \`${root}\`  `, `Indexed: ${store.getMeta("indexed_at") ?? "unknown"}`, ``];
   const section = (title: string, cat: string, fmt: (f: Fact) => string) => {
     const rows = g[cat]; if (!rows || rows.length === 0) { lines.push(`## ${title}`, ``, `_Nothing found._`, ``); return; }
     lines.push(`## ${title}`, ``); for (const f of rows) lines.push(fmt(f)); lines.push(``);
   };
-  section("Size", "size", (f) => `- ${f.key.replace(/_/g, " ")}: ${f.value}`);
-  section("Languages", "languages", (f) => { try { const v = JSON.parse(f.value) as { files: number; lines: number; share: number }; return `- **${f.key}**: ${v.files} files, ${v.lines} lines (${v.share}% of bytes)`; } catch { return `- ${f.key}: ${f.value}`; } });
+  section("Size", "size", (f) => `- ${f.key.replace(/_/g, " ")}: ${n(f.value)}`);
+  section("Languages", "languages", (f) => { try { const v = JSON.parse(f.value) as { files: number; lines: number; share: number }; return `- **${f.key}**: ${n(v.files)} files, ${n(v.lines)} lines (${v.share}% of bytes)`; } catch { return `- ${f.key}: ${f.value}`; } });
   section("Manifests", "manifests", (f) => `- \`${f.key}\` — ${f.value}`);
   section("Dependencies declared", "dependencies", (f) => `- ${f.value}${f.path ? ` (${f.path})` : ""}`);
   section("Build and configuration", "build", (f) => `- \`${f.key}\` — ${f.value}`);
@@ -232,7 +269,13 @@ export function factsMarkdown(store: GraphStore, root: string): string {
   section("Dynamic identifiers (built at runtime; links through them could not be checked)", "dynamic_identifiers", (f) => `- ${f.key}: \`${f.value}\`${f.path && f.line ? ` (${f.path}:${f.line})` : ""}`);
   section("AI usage detected in the analysed code", "ai_usage", (f) => `- ${f.key} (${f.value}) at ${f.path}:${f.line}`);
   section("Library walls", "walls", (f) => `- \`${f.key}\` — ${f.value}`);
-  section("Resolution coverage", "coverage", (f) => { try { const v = JSON.parse(f.value) as Record<string, number>; return f.key === "bridges" ? `- bridges: ${v.edges} matched, ${v.providers} providers, ${v.consumers} consumers, ${v.unmatched} unmatched` : `- ${f.key}: ${v.edges} edges, ${v.certain} certain, ${v.probable} probable, ${v.unknown} unknown (${v.unknownShare}%)`; } catch { return `- ${f.key}: ${f.value}`; } });
+  section("Resolution coverage", "coverage", (f) => { try { const v = JSON.parse(f.value) as Record<string, number>; return f.key === "bridges" ? `- bridges: ${n(v.edges!)} matched, ${n(v.providers!)} providers, ${n(v.consumers!)} consumers, ${n(v.unmatched!)} unmatched` : `- ${f.key}: ${n(v.edges!)} edges, ${n(v.certain!)} certain, ${n(v.probable!)} probable, ${n(v.unknown!)} unknown (${v.unknownShare}%)`; } catch { return `- ${f.key}: ${f.value}`; } });
+  // Notes, not failures: text decoded with a declared encoding or with replaced bytes, and binary data files (collapsed).
+  if (g.text_decoding?.length) { lines.push(`## Text decoding notes`, ``); for (const f of g.text_decoding) lines.push(`- \`${f.key}\` — ${f.value}`); lines.push(``); }
+  const binary = g.binary_files_skipped ?? [];
+  if (binary.length) {
+    lines.push(`## Binary files skipped`, ``, `${binary.length} binary data file(s) that are not source code were not read (for example ${binary.slice(0, 10).map((f) => `\`${f.key}\``).join(", ")}${binary.length > 10 ? ", …" : ""}).`, ``);
+  }
   const failures = store.listFailures();
   lines.push(`## Files not fully analysed`, ``);
   if (!failures.length) lines.push(`_None._`, ``);

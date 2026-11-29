@@ -10,7 +10,7 @@ import { GenericAdapter } from "../adapters/generic/index.js";
 import { GENERIC_LANGUAGES } from "../adapters/generic/languages/index.js";
 import type { Adapter } from "../adapters/contract.js";
 import { resolveAll, type FileRecord, type ResolveStats } from "../resolve/index.js";
-import { collectFacts } from "../facts/index.js";
+import { collectFacts, libraryWallCounts } from "../facts/index.js";
 import { detectBridges, type BridgeStats } from "../bridges/index.js";
 import { collectEntryExit } from "../facts/entries.js";
 import { contentHash } from "../domain/ids.js";
@@ -27,7 +27,8 @@ export interface IndexReport {
   root: string;
   indexFile: string;
   durationMs: number;
-  counts: { folders: number; files: number; walls: number; nodes: number; edges: number; parsed: number; reused: number; failures: number };
+  /** walls: every library wall node (folders on disk + standard library / external packages), as the viewer and facts count them; wallFolders: those found on disk. */
+  counts: { folders: number; files: number; walls: number; wallFolders: number; nodes: number; edges: number; parsed: number; reused: number; failures: number };
   resolution: Record<string, ResolveStats>;
   bridges: { edges: number; providers: number; consumers: number; unmatched: number };
   failures: ParseFailure[];
@@ -51,6 +52,13 @@ export function adapterFor(language: string): Adapter | null { const make = adap
  * Re-running on an unchanged workspace rewrites nothing; changed files are cleared and re-inserted.
  */
 export async function indexWorkspace(input: string, opts: IndexOptions = {}): Promise<IndexReport> {
+  // A zip is extracted into a private temp folder for the run and removed when the run ends, whether it succeeded or
+  // not; the index stays. Source views re-extract on demand (sourceRoot in query.ts). See OPERATION_MANUAL.md "Zip input".
+  const extracted: { cleanup?: () => Promise<void> } = {};
+  try { return await indexWorkspaceRun(input, opts, extracted); } finally { await extracted.cleanup?.().catch(() => {}); }
+}
+
+async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: { cleanup?: () => Promise<void> }): Promise<IndexReport> {
   const started = performance.now();
   const progress = opts.onProgress ?? (() => {});
   let root = path.resolve(input);
@@ -62,6 +70,7 @@ export async function indexWorkspace(input: string, opts: IndexOptions = {}): Pr
     if (!/\.zip$/i.test(root)) throw new Error("input must be a folder or a .zip file");
     progress("extracting zip");
     const z = await extractZip(root);
+    extracted.cleanup = z.cleanup;
     extractedFrom = root; root = z.root;
     for (const r of z.rejected) limitations.push(`zip entry rejected: ${r.name} (${r.reason})`);
   }
@@ -95,10 +104,19 @@ export async function indexWorkspace(input: string, opts: IndexOptions = {}): Pr
     const live: Record<string, Adapter> = {};
     let parsed = 0; let reused = 0;
     const seenPaths = new Set<string>();
+    const binarySkipped: string[] = [];
+    const decodeNotes: { path: string; note: string }[] = [];
     store.transaction(() => { /* no-op: keeps WAL warm */ });
     for (const f of walk.files) {
       seenPaths.add(f.relPath);
       const read = await readText(f.absPath);
+      if ("skip" in read && read.binary && !CODE_LANGUAGES.has(f.language)) {
+        // A data file (gettext .mo, compressed test data…) was never source code to analyse: not a failure (QA bug 2).
+        store.clearFileContents(f.relPath);
+        store.upsertFile(f.relPath, "skipped", f.language, f.size, 0);
+        binarySkipped.push(f.relPath);
+        continue;
+      }
       if ("skip" in read) {
         store.clearFileContents(f.relPath);
         store.addFailure({ path: f.relPath, severity: "skipped", reason: read.skip, line: null });
@@ -106,6 +124,7 @@ export async function indexWorkspace(input: string, opts: IndexOptions = {}): Pr
         continue;
       }
       const text = read.text;
+      if (read.note) decodeNotes.push({ path: f.relPath, note: read.note });
       texts.set(f.relPath, text);
       const hash = contentHash(text);
       const previous = store.getFileHash(f.relPath);
@@ -173,7 +192,12 @@ export async function indexWorkspace(input: string, opts: IndexOptions = {}): Pr
       // keys read but defined in no .env / compose / Kubernetes / CI / Dockerfile of the project: required from outside
       for (const c of bridges.unmatchedConsumers) if (c.kind === "config") store.addFact({ category: "config_undefined", key: `${c.identifier}`, value: `read by ${c.unit} (${c.framework}); defined nowhere in the project`, path: c.file, line: c.line });
       for (const c of bridges.unmatchedConsumers) if (c.kind === "db") store.addFact({ category: "database_tables", key: `${c.identifier}`, value: `used by ${c.unit} (${c.framework}); no definition found in the project`, path: c.file, line: c.line });
-      for (const c of bridges.unmatchedConsumers) if (c.kind !== "config" && c.kind !== "db") store.addFact({ category: "exit_points", key: c.kind === "http" ? `http call${c.method ? " " + c.method : ""}` : `${c.kind} ${c.method ?? "consumer"}`, value: `${c.identifier}  (${c.unit})`, path: c.file, line: c.line });
+      for (const c of bridges.unmatchedConsumers) if (c.kind !== "config" && c.kind !== "db") store.addFact(c.outbound
+        ? { category: "exit_points", key: `outbound HTTP to ${c.outbound}`, value: `${c.method ? c.method + " " : ""}${c.url ?? c.identifier}  (${c.unit})`, path: c.file, line: c.line }
+        : { category: "exit_points", key: c.kind === "http" ? `http call${c.method ? " " + c.method : ""}` : `${c.kind} ${c.method ?? "consumer"}`, value: `${c.identifier}  (${c.unit})`, path: c.file, line: c.line });
+      // Binary data files are listed (one collapsed category), never as files not fully analysed; decoding notes are non-fatal.
+      for (const p of binarySkipped) store.addFact({ category: "binary_files_skipped", key: p, value: "binary data, not source code", path: p, line: null });
+      for (const d of decodeNotes) store.addFact({ category: "text_decoding", key: d.path, value: d.note, path: d.path, line: null });
       store.clearFacts("coverage");
       store.addFact({ category: "coverage", key: "bridges", value: JSON.stringify({ edges: bridges.edges, providers: bridges.providers, consumers: bridges.consumers, unmatched: bridges.unmatchedProviders.length + bridges.unmatchedConsumers.length }), path: null, line: null });
       for (const [lang, s] of Object.entries(resolution)) {
@@ -187,13 +211,16 @@ export async function indexWorkspace(input: string, opts: IndexOptions = {}): Pr
     const failures = store.listFailures();
     const unknownTotal = Object.values(resolution).reduce((a, s) => a + s.unknown, 0);
     if (bridges.ambiguous > 0) limitations.push(`${bridges.ambiguous} cross-boundary reference(s) (an HTTP path, a table name or a ROS service name) match several definitions in the project; they are recorded as unknown bridges naming the candidates`);
+    if (binarySkipped.length) limitations.push(`${binarySkipped.length} binary data file(s) skipped (not source code, e.g. ${binarySkipped.slice(0, 3).join(", ")}${binarySkipped.length > 3 ? ", …" : ""}); skein facts lists them`);
+    for (const d of decodeNotes.slice(0, 20)) limitations.push(`${d.path}: ${d.note}`);
+    if (decodeNotes.length > 20) limitations.push(`${decodeNotes.length - 20} more file(s) had text decoding notes; skein facts lists them`);
     if (unknownTotal > 0) limitations.push(`${unknownTotal} references could not be resolved from source and are recorded as unknown edges`);
     // Only source languages count as unanalysed code; config and documents (toml, yaml, markdown…) never had an adapter to miss.
     const unsupported = [...new Set(walk.files.filter((f) => !adapters[f.language] && CODE_LANGUAGES.has(f.language)).map((f) => f.language))];
     if (unsupported.length) limitations.push(`no adapter yet for: ${unsupported.join(", ")}; those files appear as file nodes only`);
     const report: IndexReport = {
       root, indexFile, durationMs: Math.round(performance.now() - started),
-      counts: { folders: walk.stats.folders, files: walk.stats.files, walls: walk.stats.walls, nodes: store.countNodes(), edges: store.countEdges(), parsed, reused, failures: failures.length },
+      counts: { folders: walk.stats.folders, files: walk.stats.files, walls: libraryWallCounts(store).total, wallFolders: walk.stats.walls, nodes: store.countNodes(), edges: store.countEdges(), parsed, reused, failures: failures.length },
       resolution, bridges: { edges: bridges.edges, providers: bridges.providers, consumers: bridges.consumers, unmatched: bridges.unmatchedProviders.length + bridges.unmatchedConsumers.length }, failures,
       coverage: { status: failures.some((f) => f.severity === "failed") || unsupported.length ? "partial" : "complete", limitations },
     };

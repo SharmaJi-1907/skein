@@ -57,7 +57,7 @@ const isPath = (s: string) => s.includes("/") && !s.startsWith("/") && !s.starts
 function commandHook(n: SyntaxNode, h: SpecHelpers): HookResult {
   const nameNode = h.field(n, "name");
   const args = n.childrenForFieldName("argument").filter((a): a is SyntaxNode => !!a);
-  const walkAll = () => { for (const c of n.namedChildren) if (c !== nameNode) h.walk(c); if (nameNode) for (const c of nameNode.namedChildren) if (c.namedChildCount) h.walk(c); };
+  const walkAll = () => { for (const c of n.namedChildren) if (c.id !== nameNode?.id) h.walk(c); if (nameNode) for (const c of nameNode.namedChildren) if (c.namedChildCount) h.walk(c); };
   if (h.owner === "<module>") h.markEntryPoint("shell script");
   if (!nameNode) { walkAll(); return "handled"; }
   const first = nameNode.namedChildren[0];
