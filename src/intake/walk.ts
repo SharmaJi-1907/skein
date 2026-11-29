@@ -163,8 +163,15 @@ function join(a: string, b: string): string {
   return a === "" ? b : `${a}/${b}`;
 }
 
-/** Read a file as text. Returns null with a reason when it is not text (EC-15, EC-17, EC-19). */
-export async function readText(absPath: string): Promise<{ text: string; bom: boolean } | { skip: string }> {
+/**
+ * Read a file as text, or say why it is not text (EC-15, EC-17, EC-19).
+ * - Binary content (null bytes, or many control bytes) is skipped with `binary: true`, so the caller can tell data
+ *   files apart from source files it failed to read.
+ * - Text that is not valid UTF-8 is still read, never skipped for a few bytes: a declared encoding (Python/Ruby/Emacs
+ *   `coding:` comment on line 1 or 2) is used when the decoder knows it; otherwise the bad bytes become U+FFFD.
+ *   Either way `note` says what was done, so the caller can record it as a non-fatal note.
+ */
+export async function readText(absPath: string): Promise<{ text: string; bom: boolean; note?: string } | { skip: string; binary?: true }> {
   let buf: Buffer;
   try {
     buf = await fs.readFile(absPath);
@@ -175,13 +182,44 @@ export async function readText(absPath: string): Promise<{ text: string; bom: bo
   }
   if (buf.length === 0) return { text: "", bom: false };
   const probe = buf.subarray(0, Math.min(buf.length, 8192));
-  if (probe.includes(0)) return { skip: "not text: contains null bytes" };
+  if (probe.includes(0)) return { skip: "not text: contains null bytes", binary: true };
+  // Control bytes other than tab, newline, vertical tab, form feed, carriage return and escape do not occur in text in
+  // any encoding Skein reads; compressed or packed data has them throughout (about one byte in ten).
+  let control = 0;
+  for (const b of probe) if ((b < 0x20 && b !== 0x09 && b !== 0x0a && b !== 0x0b && b !== 0x0c && b !== 0x0d && b !== 0x1b) || b === 0x7f) control++;
+  if (control > 0 && control >= probe.length / 50) return { skip: "not text: binary content (control bytes)", binary: true };
   let bom = false;
   let start = 0;
   if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) { bom = true; start = 3; }
-  const text = buf.subarray(start).toString("utf8");
-  // Replacement characters in bulk mean this was not UTF-8.
+  const body = buf.subarray(start);
+  try {
+    return { text: new TextDecoder("utf-8", { fatal: true }).decode(body), bom };
+  } catch { /* not valid UTF-8: decided below */ }
+  const declared = declaredEncoding(body);
+  if (declared) {
+    try {
+      const dec = new TextDecoder(declared.label);
+      if (dec.encoding !== "utf-8") return { text: dec.decode(body), bom, note: `decoded as ${dec.encoding} (declared \`coding: ${declared.raw}\`)` };
+    } catch { /* the decoder does not know this encoding: fall through to replacement */ }
+  }
+  const text = body.toString("utf8");
   const bad = (text.match(/�/g) ?? []).length;
-  if (bad > 0 && bad > text.length / 200) return { skip: "not UTF-8 text (decoding produced many replacement characters)" };
-  return { text, bom };
+  return { text, bom, note: `${bad} byte sequence(s) are not valid UTF-8${declared ? ` (declared encoding '${declared.raw}' is not supported)` : ""}; they were replaced with U+FFFD and the rest of the file was analysed` };
+}
+
+/** PEP 263-style `coding:` / `coding=` declaration on the first two lines (also Ruby `encoding:` and Emacs `-*- coding: x -*-`). */
+function declaredEncoding(buf: Buffer): { raw: string; label: string } | null {
+  const head = buf.subarray(0, Math.min(buf.length, 512)).toString("latin1").split(/\r?\n/).slice(0, 2);
+  for (const line of head) {
+    const m = /^[ \t\f]*(?:#|\/\/|\/\*|--|;).*?coding[:=][ \t]*([-\w.]+)/.exec(line);
+    if (m) {
+      const raw = m[1]!;
+      // Python codec names (latin-1, latin_1, cp1252, iso8859-15) → WHATWG decoder labels.
+      let label = raw.toLowerCase().replace(/_/g, "-");
+      if (/^(latin-?1|l1|iso-?8859-?1|8859)$/.test(label)) label = "latin1";
+      else label = label.replace(/^iso-?8859-?(\d+)$/, "iso-8859-$1").replace(/^latin-(\d+)$/, "latin$1");
+      return { raw, label };
+    }
+  }
+  return null;
 }
