@@ -115,13 +115,13 @@ export function planApi(root: string, p: ApiPath, q: Record<string, string>, bod
     }
     case "impact": {
       if (!q.node) return { kind: "error", message: "node is required", code: "bad_request" };
-      return { kind: "tool", tool: q.direction === "forward" ? "depends_on" : "impact_of", args: { root, nodeId: q.node, maxDepth: num(q.depth, 1, 30) ?? 12 } };
+      return { kind: "tool", tool: q.direction === "forward" ? "depends_on" : "impact_of", args: { root, nodeId: q.node, maxDepth: num(q.depth, 1, 30) ?? 12, limit: 100000 } };
     }
     case "node": {
       if (!q.id) return { kind: "error", message: "id is required", code: "bad_request" };
-      return { kind: "tool", tool: "get_node", args: { root, nodeId: q.id, includeSource: q.source === "1" } };
+      return { kind: "tool", tool: "get_node", args: { root, nodeId: q.id, includeSource: q.source === "1", limit: 100000 } };
     }
-    case "facts": return { kind: "tool", tool: "get_project_facts", args: { root } };
+    case "facts": return { kind: "tool", tool: "get_project_facts", args: { root, limit: 100000 } };
     case "facts.md": return { kind: "tool", tool: "export_facts_markdown", args: { root } };
   }
 }

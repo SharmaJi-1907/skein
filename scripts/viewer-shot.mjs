@@ -14,6 +14,7 @@ const W = Number(opt.w ?? 1400), H = Number(opt.h ?? 900);
 const prof = mkdtempSync(join(tmpdir(), "skein-shot-"));
 const port = 9300 + Math.floor(Math.random() * 600);
 const chrome = spawn("google-chrome", ["--headless=new", "--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", `--user-data-dir=${prof}`, `--remote-debugging-port=${port}`, `--window-size=${W},${H}`, "--hide-scrollbars", ...(opt.flags ? String(opt.flags).split(" ") : []), "about:blank"], { stdio: "ignore" });
+chrome.on("error", (e) => { console.error(e.code === "ENOENT" ? "viewer-shot needs google-chrome on PATH (it drives headless Chrome over the DevTools protocol)" : `could not start google-chrome: ${e.message}`); rmSync(prof, { recursive: true, force: true }); process.exit(1); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ws, id = 0; const pend = new Map(); const logs = [];
 try {

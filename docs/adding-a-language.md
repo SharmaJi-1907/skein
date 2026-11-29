@@ -9,8 +9,12 @@ Adding a language changes nothing else except:
 3. its fixture, tripwire and tests,
 4. only if its import strategy is not implemented yet: that strategy in `src/resolve/generic-imports.ts`.
 
-Grammars for all 14 languages are already vendored (`grammars/`, `grammars/manifest.json`). File extensions are
-already mapped in `src/domain/classify.ts`. Do not touch `package.json`.
+All 14 languages in the table below are implemented; with Python and C (hand-written tiers) Skein parses 16. For
+those 14 the grammars are vendored (`grammars/`, `grammars/manifest.json`) and the extensions mapped in
+`src/domain/classify.ts`. A language that is **not** in the table also needs: its grammar package as an exact-version
+devDependency in `package.json` and a row in `scripts/copy-grammars.mjs` (then `npm run build` regenerates the manifest
+and `THIRD_PARTY_NOTICES.md`), its id in `LANGUAGES` (`src/domain/kinds.ts`), and its extensions in
+`src/domain/classify.ts` (and in `CODE_LANGUAGES` in `src/application/index.ts`, so a project using it before the spec exists is told "no adapter yet").
 
 | Language (id in `Language`) | Grammar name for `spec.grammar` | Extensions | Import strategy |
 |---|---|---|---|
@@ -192,7 +196,9 @@ A strategy never emits edges and never decides confidence: the resolver does (im
 | `module-path` | done (Rust, Zig); Ruby/PHP/Lua use their own strategies (`src/resolve/dynamic/`) | `src/resolve/strategies/rust-modules.ts`. Rust: Cargo.toml packages and targets are crate roots; `mod x;` (`x.rs`, `x/mod.rs`, `#[path]`) builds the module tree; `use` paths are followed segment by segment (`crate::`, `self::`, `super::`, `pub use` chains, globs); a dependency is a project crate only with `path =` (directly or via `[workspace.dependencies]`), otherwise an external wall; std/core/alloc → stdlib wall. Zig: `@import("x.zig")` relative to the importing file, `"std"`/`"builtin"` → stdlib wall, a name listed in the nearest `build.zig.zon` `.dependencies` → certain wall, any other name → probable wall. Scope extension `rustScope` (Rust) dispatches Zig to `zig-scope.ts` |
 | `include` | done (C++) | `src/resolve/strategies/include.ts`, header lookup shared with `src/resolve/c.ts` (`findHeader`). Its scope extension does C++ name lookup: enclosing class (implicit `this`), enclosing namespaces, `using namespace`, then definitions project-wide in C and C++ files. `.h` files are C unless their own text shows C++ (`headerLanguage` in `src/domain/classify.ts`) |
 
-Replace the `notImplemented(...)` entry in `STRATEGIES` with the implementation. The interface is fixed.
+Every strategy id in `STRATEGIES` is implemented (`notImplemented(...)` is kept only as a placeholder for a future id).
+A language whose imports fit none of them gets its own import strategy and reference resolver keyed by language in
+`DYNAMIC_LANGUAGES` (`src/resolve/dynamic/index.ts`), as Ruby, PHP, Lua and shell do. The `ImportStrategy` interface is fixed.
 
 ### Go, Rust, Zig: what the scope extensions decide
 
@@ -271,12 +277,30 @@ walls are labelled by namespace (`Illuminate\Support`), not by composer package 
 
 `src/resolve/strategies/index.ts` maps a strategy to a `ScopeExtension` that the generic resolver asks first
 (`resolve`, `typedMember`, `resolveClass`, `adjust`); `null` falls back to the default rules. Used by C++ (`include`),
-Java (`package-directory`), Go (`directory-package`), Rust and Zig (`module-path`). Overload sets (FunctionRule `signature` → meta.overloads) and preprocessor-conditional
+Java, Kotlin, Scala and C# (`package-directory`), Go (`directory-package`), Rust and Zig (`module-path`). Overload sets (FunctionRule `signature` → meta.overloads) and preprocessor-conditional
 code are lowered from certain to probable in `adjust`.
 
 Further opt-in spec fields added for C++/Java (absent = previous behaviour): `namespaces`, `filePackage`, `preprocessor`,
 `transparentFields`, `scopedNames`, `markClosures`, `prepareText`, `functionValueBody` (Kotlin lambdas: statements are direct children), FunctionRule `meta` / `signature` / `also`, ClassRule
 `meta`, DeclarationRule `alsoLocal`, FieldRef for `members` and CallRule `args` / `block`. See `spec.ts` for each.
+
+### Dispatch edges (D25, `src/resolve/dispatch.ts`)
+
+After resolution, one pass over the whole graph adds `calls` edges from a base method to each method that overrides it
+(`meta.dispatch = "override"`, always `probable`, never into or out of a wall). Nothing is written per language; a new
+language gets them when its spec reports:
+
+- heritage (`classes[..].heritage`), so the class has `inherits` edges to project classes, and `classKind`
+  (`interface`, `trait`, `class`, ...) so the reason says "implements" or "extends";
+- methods as children of their class (or, when declared outside the class body, with the class's qualified name as owner);
+- `meta.static` on static methods and `meta.macro` on macros (they never dispatch); constructors are recognised by name
+  (`constructor`, `__init__`, `initialize`, `__construct`, `init`, `new`) or by matching the class name;
+- for languages where only virtual methods dispatch (today C++ and C#), `meta.virtual` / `meta.override` /
+  `meta.abstract`; to opt in, add the language to `needsVirtual` in `dispatch.ts`;
+- `meta.overloads` for overload sets (the edge reason then says the signatures were not matched).
+
+Rust trait methods dispatch only from `impl Trait for T` (`meta.traitImpl`); Go uses method-set matching against project
+interfaces. Tests: `tests/workflows/dispatch.test.ts`.
 
 ## 4. Confidence rules (fixed product rules — the resolver applies them; your spec only reports syntax)
 

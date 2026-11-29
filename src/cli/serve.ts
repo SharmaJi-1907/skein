@@ -21,7 +21,7 @@ export async function viewerApi(abs: string, p: string, q: (k: string) => string
   if (p === "reindex") return indexWorkspace(abs, {});
   let store;
   try { store = await openIndex(abs); }
-  catch (e) { const msg = (e as Error).message; throw /^no index for/.test(msg) ? new ApiError("no_index", msg, 404) : new ApiError("store_error", `could not open the index: ${msg}`, 500); }
+  catch (e) { const msg = (e as Error).message; throw /^(no index for|path not found)/.test(msg) ? new ApiError("no_index", msg, 404) : new ApiError("store_error", `could not open the index: ${msg}`, 500); }
   try {
     const num = (k: string) => { const v = q(k); const n = v === undefined ? NaN : Number(v); return Number.isFinite(n) && n > 0 ? n : undefined; };
     switch (p) {

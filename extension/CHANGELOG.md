@@ -5,7 +5,6 @@
 - Tested inside VS Code 1.147, Cursor 3.22.7 and Antigravity 1.107 (isolated profiles, packaged extension).
 - The graph panel is restored after a window reload; without WebGL the graph explains why it cannot draw.
 - Impact and Re-index act on the code editor you were in even when focus is in the Output panel; "Show Log" no longer takes keyboard focus.
-
 - The engine ships as one bundled file (plus the tree-sitter runtime and grammars) instead of about 2,600 copied files.
 - Zero-setup runtime: uses the editor's own runtime when it supports `node:sqlite`, else finds Node.js 22.5+ on PATH or in common version managers, else says exactly what to install.
 - The engine is restarted after a crash; indexing shows progress, can be cancelled and is incremental on save. Multi-root workspaces: one index per folder.

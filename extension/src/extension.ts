@@ -86,7 +86,7 @@ export function activate(ctx: vscode.ExtensionContext): SkeinTestApi {
   const renderStatus = () => {
     if (lastError) { status.text = "$(warning) Skein"; status.tooltip = `Skein: ${lastError}\nClick to show the log.`; status.command = "skein.showOutput"; return; }
     status.command = "skein.openGraph";
-    if (busy.size) { status.text = `$(sync~spin) Skein: ${[...busy.values()][0]}`; status.tooltip = `${[...busy.entries()].map(([r, w]) => `${path.basename(r)}: ${w}`).join("\n")}\nRun "Skein: Cancel" to stop.`; return; }
+    if (busy.size) { status.text = `$(sync~spin) Skein: ${[...busy.values()][0]}`; status.tooltip = `${[...busy.entries()].map(([r, w]) => `${path.basename(r)}: ${w}`).join("\n")}\nRun "Skein: Cancel Indexing" to stop.`; return; }
     const all = fs_.all().filter((f) => f.counts);
     const nodes = all.reduce((a, f) => a + (f.counts?.nodes ?? 0), 0);
     const unknown = all.reduce((a, f) => a + Object.values(f.report?.resolution ?? {}).reduce((b, r) => b + r.unknown, 0), 0);

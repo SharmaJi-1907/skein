@@ -38,12 +38,25 @@ the user did not ask you to analyse.
 
 1. `index_workspace { root: "<absolute path>" }` once per workspace, and again after you edit
    files. It is incremental; unchanged files are reused. Read `coverage.limitations` and
-   `failures`: a file that could not be parsed is reported, never silently skipped.
-2. `find_symbol { root, query: "name or path fragment" }` to get node ids.
-3. `impact_of { root, nodeId }`. Read in this order: `coverage.limitations`, `frontier`,
-   `byFile`, then `hops`. `pathConfidence` on a hop is the weakest edge on the way there.
+   `failures`: a file that could not be parsed is reported, never silently skipped. A very
+   large project takes minutes; if your client gives up waiting, the run still finishes, and
+   other tools answer `index_busy` until it has.
+2. `find_symbol { root, query }` to get node ids. The query is a name, `Class.method`, a module
+   path (`pkg.module.func`) or a file path, matched by substring (exact names first), not fuzzy.
+3. `impact_of { root, nodeId }`. `nodeId` is an id from step 2, or a name that matches exactly
+   one symbol; several matches come back as an `ambiguous` error listing the ids, and Skein
+   never picks one for you. Read in this order: `coverage.limitations`, `frontier`, `byFile`,
+   then `hops`. `pathConfidence` on a hop is the weakest edge on the way there. Lists are
+   capped at `limit` (default 100, nearest first); `totals` always has the full counts and
+   `truncated` says whether anything was left out.
 4. `get_node { root, nodeId, includeSource: true }` when you need the code and its edges.
 5. `explain_edge { root, edgeId }` when the user asks why Skein believes a link exists.
+
+Every result carries `coverage { status, limitations }`. Errors carry `error { code, message,
+remediation }`: `no_index` (call `index_workspace`), `index_busy` (an index run is still
+writing; wait and retry), `not_found` and `ambiguous` (use `find_symbol` or one of the listed
+ids), `refused` (impact of a library wall). `get_project_facts` is capped per category
+(default 50 rows, `counts` has the totals); ask for one `category` when you need a full list.
 
 ## How to report results
 
@@ -51,7 +64,8 @@ the user did not ask you to analyse.
   this function may hide more."
 - Separate certain from probable. Never present a probable hop as a fact.
 - When `frontier` is non-empty, name the unresolved call sites (path:line and the raw target).
-- When `depthLimitReached` is true, say the walk was cut off.
+- When `depthLimitReached` is true, say the walk was cut off. When `truncated` is true, give
+  the total from `totals` and say you listed the nearest ones.
 - Library walls (`library_wall` nodes) have no internals. Impact stops at a wall by design.
 
 ## If the tools are missing

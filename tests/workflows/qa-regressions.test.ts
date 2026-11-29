@@ -243,7 +243,7 @@ describe("QA: intake and CLI on bad input (synthetic awkward workspace)", () => 
       const bad = await capture(["impact", "only", dir, "--depth", "abc"]);
       expect(bad.code).toBe(2); expect(bad.err).toMatch(/--depth must be a whole number/);
       const ok = await capture(["impact", "only", dir]);
-      expect(ok.code).toBe(0); expect(ok.out).toMatch(/what depends on function only .* 1 dependents \(0 certain, 1 probable\)/);
+      expect(ok.code).toBe(0); expect(ok.out).toMatch(/what depends on function only .* 1 dependent \(0 certain, 1 probable\)/);
       const br = await capture(["bridges", dir]);
       expect(br.out).toMatch(/probable +http +\/only\/3 +test_only/);
       expect(br.out).toMatch(/unknown +http +\/ +test_root .*matches 2 routes/);
