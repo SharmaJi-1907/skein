@@ -1,0 +1,531 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<go-stdlib>",
+   "path": "<go-stdlib>"
+  },
+  {
+   "kind": "file",
+   "q": "cmd/server/main.go",
+   "path": "cmd/server/main.go"
+  },
+  {
+   "kind": "function",
+   "q": "init",
+   "path": "cmd/server/main.go"
+  },
+  {
+   "kind": "function",
+   "q": "main",
+   "path": "cmd/server/main.go"
+  },
+  {
+   "kind": "file",
+   "q": "go.mod",
+   "path": "go.mod"
+  },
+  {
+   "kind": "file",
+   "q": "go.work",
+   "path": "go.work"
+  },
+  {
+   "kind": "file",
+   "q": "internal/server/handlers.go",
+   "path": "internal/server/handlers.go"
+  },
+  {
+   "kind": "method",
+   "q": "Server.listItems",
+   "path": "internal/server/handlers.go"
+  },
+  {
+   "kind": "method",
+   "q": "Server.register",
+   "path": "internal/server/handlers.go"
+  },
+  {
+   "kind": "class",
+   "q": "Server",
+   "path": "internal/server/server.go"
+  },
+  {
+   "kind": "file",
+   "q": "internal/server/server.go",
+   "path": "internal/server/server.go"
+  },
+  {
+   "kind": "function",
+   "q": "New",
+   "path": "internal/server/server.go"
+  },
+  {
+   "kind": "function",
+   "q": "health",
+   "path": "internal/server/server.go"
+  },
+  {
+   "kind": "method",
+   "q": "Server.Run",
+   "path": "internal/server/server.go"
+  },
+  {
+   "kind": "method",
+   "q": "Server.close",
+   "path": "internal/server/server.go"
+  },
+  {
+   "kind": "method",
+   "q": "Server.routes",
+   "path": "internal/server/server.go"
+  },
+  {
+   "kind": "method",
+   "q": "Server.worker",
+   "path": "internal/server/server.go"
+  },
+  {
+   "kind": "file",
+   "q": "internal/server/server_linux.go",
+   "path": "internal/server/server_linux.go"
+  },
+  {
+   "kind": "function",
+   "q": "platformInit",
+   "path": "internal/server/server_linux.go"
+  },
+  {
+   "kind": "function",
+   "q": "tune",
+   "path": "internal/server/server_linux.go"
+  },
+  {
+   "kind": "file",
+   "q": "internal/server/server_test.go",
+   "path": "internal/server/server_test.go"
+  },
+  {
+   "kind": "function",
+   "q": "TestRun",
+   "path": "internal/server/server_test.go"
+  },
+  {
+   "kind": "class",
+   "q": "Memory",
+   "path": "internal/store/memory.go"
+  },
+  {
+   "kind": "file",
+   "q": "internal/store/memory.go",
+   "path": "internal/store/memory.go"
+  },
+  {
+   "kind": "function",
+   "q": "Fresh",
+   "path": "internal/store/memory.go"
+  },
+  {
+   "kind": "function",
+   "q": "NewMemory",
+   "path": "internal/store/memory.go"
+  },
+  {
+   "kind": "method",
+   "q": "Memory.Get",
+   "path": "internal/store/memory.go"
+  },
+  {
+   "kind": "method",
+   "q": "Memory.Put",
+   "path": "internal/store/memory.go"
+  },
+  {
+   "kind": "method",
+   "q": "Memory.init",
+   "path": "internal/store/memory.go"
+  },
+  {
+   "kind": "method",
+   "q": "Memory.touch",
+   "path": "internal/store/memory.go"
+  },
+  {
+   "kind": "class",
+   "q": "Base",
+   "path": "internal/store/store.go"
+  },
+  {
+   "kind": "class",
+   "q": "DB",
+   "path": "internal/store/store.go"
+  },
+  {
+   "kind": "file",
+   "q": "internal/store/store.go",
+   "path": "internal/store/store.go"
+  },
+  {
+   "kind": "function",
+   "q": "Open",
+   "path": "internal/store/store.go"
+  },
+  {
+   "kind": "function",
+   "q": "helper",
+   "path": "internal/store/store.go"
+  },
+  {
+   "kind": "method",
+   "q": "Base.Name",
+   "path": "internal/store/store.go"
+  },
+  {
+   "kind": "method",
+   "q": "DB.Get",
+   "path": "internal/store/store.go"
+  },
+  {
+   "kind": "method",
+   "q": "DB.Put",
+   "path": "internal/store/store.go"
+  },
+  {
+   "kind": "file",
+   "q": "legacy/go.mod",
+   "path": "legacy/go.mod"
+  },
+  {
+   "kind": "file",
+   "q": "legacy/old/old.go",
+   "path": "legacy/old/old.go"
+  },
+  {
+   "kind": "function",
+   "q": "Legacy",
+   "path": "legacy/old/old.go"
+  },
+  {
+   "kind": "file",
+   "q": "tools/fmtx/fmtx.go",
+   "path": "tools/fmtx/fmtx.go"
+  },
+  {
+   "kind": "function",
+   "q": "Pretty",
+   "path": "tools/fmtx/fmtx.go"
+  },
+  {
+   "kind": "file",
+   "q": "tools/go.mod",
+   "path": "tools/go.mod"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "DB.Get",
+   "target": "Memory.Get",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "DB.Put",
+   "target": "Memory.Put",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Fresh",
+   "target": "Memory.touch",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Memory.Get",
+   "target": "Memory.touch",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Memory.Put",
+   "target": "helper",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Memory.init",
+   "target": "Base.Name",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "New",
+   "target": "Server",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "New",
+   "target": "Server.routes",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "NewMemory",
+   "target": "Base",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "NewMemory",
+   "target": "Memory",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "NewMemory",
+   "target": "Memory.init",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Open",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Open",
+   "target": "NewMemory",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Pretty",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.Run",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.Run",
+   "target": "DB.Get",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.Run",
+   "target": "Pretty",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.Run",
+   "target": "Server.close",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.Run",
+   "target": "Server.worker",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.listItems",
+   "target": "DB.Put",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.routes",
+   "target": "<external-packages>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.routes",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.routes",
+   "target": "Server.listItems",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.routes",
+   "target": "Server.listItems",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.routes",
+   "target": "Server.register",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.routes",
+   "target": "health",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.worker",
+   "target": "<external-packages>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Server.worker",
+   "target": "platformInit",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "TestRun",
+   "target": "New",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "TestRun",
+   "target": "Server.Run",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "init",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "New",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "Open",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "Server.Run",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "platformInit",
+   "target": "tune",
+   "confidence": "probable"
+  },
+  {
+   "kind": "imports",
+   "source": "cmd/server/main.go",
+   "target": "internal/server",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "cmd/server/main.go",
+   "target": "internal/store",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "internal/server/server.go",
+   "target": "internal/store",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "internal/server/server.go",
+   "target": "tools/fmtx",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "Memory",
+   "target": "Base",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "cmd/server/main.go",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "internal/server/handlers.go",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "internal/server/server.go",
+   "target": "<external-packages>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "internal/server/server.go",
+   "target": "<external-packages>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "internal/server/server.go",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "internal/server/server.go",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "internal/server/server_test.go",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "internal/store/store.go",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "tools/fmtx/fmtx.go",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  }
+ ]
+}

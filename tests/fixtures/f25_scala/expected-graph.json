@@ -1,0 +1,293 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<jvm-stdlib>",
+   "path": "<jvm-stdlib>"
+  },
+  {
+   "kind": "class",
+   "q": "Item",
+   "path": "src/main/scala/com/shop/model/Item.scala"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/scala/com/shop/model/Item.scala",
+   "path": "src/main/scala/com/shop/model/Item.scala"
+  },
+  {
+   "kind": "method",
+   "q": "Item.discounted",
+   "path": "src/main/scala/com/shop/model/Item.scala"
+  },
+  {
+   "kind": "method",
+   "q": "Item.free",
+   "path": "src/main/scala/com/shop/model/Item.scala"
+  },
+  {
+   "kind": "class",
+   "q": "Audit",
+   "path": "src/main/scala/com/shop/service/Cart.scala"
+  },
+  {
+   "kind": "class",
+   "q": "Cart",
+   "path": "src/main/scala/com/shop/service/Cart.scala"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/scala/com/shop/service/Cart.scala",
+   "path": "src/main/scala/com/shop/service/Cart.scala"
+  },
+  {
+   "kind": "method",
+   "q": "Audit.record",
+   "path": "src/main/scala/com/shop/service/Cart.scala"
+  },
+  {
+   "kind": "method",
+   "q": "Cart.add",
+   "path": "src/main/scala/com/shop/service/Cart.scala"
+  },
+  {
+   "kind": "method",
+   "q": "Cart.checkout",
+   "path": "src/main/scala/com/shop/service/Cart.scala"
+  },
+  {
+   "kind": "method",
+   "q": "Cart.log",
+   "path": "src/main/scala/com/shop/service/Cart.scala"
+  },
+  {
+   "kind": "method",
+   "q": "Cart.total",
+   "path": "src/main/scala/com/shop/service/Cart.scala"
+  },
+  {
+   "kind": "method",
+   "q": "Cart.touch",
+   "path": "src/main/scala/com/shop/service/Cart.scala"
+  },
+  {
+   "kind": "class",
+   "q": "Pricing",
+   "path": "src/main/scala/com/shop/service/Pricing.scala"
+  },
+  {
+   "kind": "class",
+   "q": "Tax",
+   "path": "src/main/scala/com/shop/service/Pricing.scala"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/scala/com/shop/service/Pricing.scala",
+   "path": "src/main/scala/com/shop/service/Pricing.scala"
+  },
+  {
+   "kind": "method",
+   "q": "Pricing.describe",
+   "path": "src/main/scala/com/shop/service/Pricing.scala"
+  },
+  {
+   "kind": "method",
+   "q": "Pricing.total",
+   "path": "src/main/scala/com/shop/service/Pricing.scala"
+  },
+  {
+   "kind": "method",
+   "q": "Tax.apply",
+   "path": "src/main/scala/com/shop/service/Pricing.scala"
+  },
+  {
+   "kind": "class",
+   "q": "Main",
+   "path": "src/main/scala/com/shop/web/Routes.scala"
+  },
+  {
+   "kind": "class",
+   "q": "Routes",
+   "path": "src/main/scala/com/shop/web/Routes.scala"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/scala/com/shop/web/Routes.scala",
+   "path": "src/main/scala/com/shop/web/Routes.scala"
+  },
+  {
+   "kind": "method",
+   "q": "Main.main",
+   "path": "src/main/scala/com/shop/web/Routes.scala"
+  },
+  {
+   "kind": "method",
+   "q": "Routes.total",
+   "path": "src/main/scala/com/shop/web/Routes.scala"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "Cart",
+   "target": "<jvm-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.add",
+   "target": "Audit.record",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.add",
+   "target": "Cart.touch",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.checkout",
+   "target": "?items.foreach",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.checkout",
+   "target": "?items.map",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.checkout",
+   "target": "Cart.add",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.checkout",
+   "target": "Cart.log",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.checkout",
+   "target": "Cart.total",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.checkout",
+   "target": "Item.free",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.total",
+   "target": "Tax",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Item.discounted",
+   "target": "?copy",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Item.free",
+   "target": "Item",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Main.main",
+   "target": "Routes",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Main.main",
+   "target": "Routes.total",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Pricing.total",
+   "target": "Cart.total",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Routes",
+   "target": "<jvm-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Routes",
+   "target": "Audit",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Routes",
+   "target": "Cart",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Routes.total",
+   "target": "<jvm-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Routes.total",
+   "target": "Cart.checkout",
+   "confidence": "probable"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/scala/com/shop/service/Cart.scala",
+   "target": "src/main/scala/com/shop/model",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/scala/com/shop/web/Routes.scala",
+   "target": "src/main/scala/com/shop/service/Cart.scala",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/scala/com/shop/web/Routes.scala",
+   "target": "src/main/scala/com/shop/service/Cart.scala",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "Cart",
+   "target": "Pricing",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main/scala/com/shop/service/Cart.scala",
+   "target": "<jvm-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main/scala/com/shop/web/Routes.scala",
+   "target": "<jvm-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main/scala/com/shop/web/Routes.scala",
+   "target": "<jvm-stdlib>",
+   "confidence": "certain"
+  }
+ ]
+}

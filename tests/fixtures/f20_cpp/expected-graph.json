@@ -1,0 +1,458 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<cpp-stdlib>",
+   "path": "<cpp-stdlib>"
+  },
+  {
+   "kind": "class",
+   "q": "geo.Circle",
+   "path": "include/geometry.hpp"
+  },
+  {
+   "kind": "class",
+   "q": "geo.Point",
+   "path": "include/geometry.hpp"
+  },
+  {
+   "kind": "class",
+   "q": "geo.Shape",
+   "path": "include/geometry.hpp"
+  },
+  {
+   "kind": "file",
+   "q": "include/geometry.hpp",
+   "path": "include/geometry.hpp"
+  },
+  {
+   "kind": "method",
+   "q": "geo.Circle.Circle",
+   "path": "include/geometry.hpp"
+  },
+  {
+   "kind": "method",
+   "q": "geo.Circle.area",
+   "path": "include/geometry.hpp"
+  },
+  {
+   "kind": "method",
+   "q": "geo.Circle.operator+",
+   "path": "include/geometry.hpp"
+  },
+  {
+   "kind": "method",
+   "q": "geo.Shape.area",
+   "path": "include/geometry.hpp"
+  },
+  {
+   "kind": "method",
+   "q": "geo.Shape.describe",
+   "path": "include/geometry.hpp"
+  },
+  {
+   "kind": "method",
+   "q": "geo.Shape.~Shape",
+   "path": "include/geometry.hpp"
+  },
+  {
+   "kind": "file",
+   "q": "include/util.h",
+   "path": "include/util.h"
+  },
+  {
+   "kind": "function",
+   "q": "SQUARE",
+   "path": "include/util.h"
+  },
+  {
+   "kind": "class",
+   "q": "app.Reporter",
+   "path": "src/app.cpp"
+  },
+  {
+   "kind": "file",
+   "q": "src/app.cpp",
+   "path": "src/app.cpp"
+  },
+  {
+   "kind": "function",
+   "q": "every",
+   "path": "src/app.cpp"
+  },
+  {
+   "kind": "function",
+   "q": "main",
+   "path": "src/app.cpp"
+  },
+  {
+   "kind": "function",
+   "q": "on_tick",
+   "path": "src/app.cpp"
+  },
+  {
+   "kind": "method",
+   "q": "app.Reporter.emit",
+   "path": "src/app.cpp"
+  },
+  {
+   "kind": "method",
+   "q": "app.Reporter.report",
+   "path": "src/app.cpp"
+  },
+  {
+   "kind": "method",
+   "q": "app.Reporter.run",
+   "path": "src/app.cpp"
+  },
+  {
+   "kind": "file",
+   "q": "src/geometry.cpp",
+   "path": "src/geometry.cpp"
+  },
+  {
+   "kind": "function",
+   "q": "geo.distance",
+   "path": "src/geometry.cpp"
+  },
+  {
+   "kind": "function",
+   "q": "geo.total_area",
+   "path": "src/geometry.cpp"
+  },
+  {
+   "kind": "method",
+   "q": "geo.Circle.Circle",
+   "path": "src/geometry.cpp"
+  },
+  {
+   "kind": "method",
+   "q": "geo.Circle.area",
+   "path": "src/geometry.cpp"
+  },
+  {
+   "kind": "method",
+   "q": "geo.Circle.operator+",
+   "path": "src/geometry.cpp"
+  },
+  {
+   "kind": "method",
+   "q": "geo.Shape.describe",
+   "path": "src/geometry.cpp"
+  },
+  {
+   "kind": "file",
+   "q": "src/scale.cpp",
+   "path": "src/scale.cpp"
+  },
+  {
+   "kind": "function",
+   "q": "clamp_value",
+   "path": "src/scale.cpp"
+  },
+  {
+   "kind": "function",
+   "q": "scale",
+   "path": "src/scale.cpp"
+  },
+  {
+   "kind": "function",
+   "q": "scaled_distance",
+   "path": "src/scale.cpp"
+  },
+  {
+   "kind": "file",
+   "q": "src/util.cpp",
+   "path": "src/util.cpp"
+  },
+  {
+   "kind": "function",
+   "q": "log_value",
+   "path": "src/util.cpp"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "app.Reporter.emit",
+   "target": "log_value",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "app.Reporter.report",
+   "target": "SQUARE",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "app.Reporter.report",
+   "target": "app.Reporter.emit",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "app.Reporter.report",
+   "target": "app.Reporter.emit",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "app.Reporter.report",
+   "target": "geo.Shape.area",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "app.Reporter.run",
+   "target": "?cb",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "app.Reporter.run",
+   "target": "app.Reporter.emit",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "app.Reporter.run",
+   "target": "app.Reporter.report",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "every",
+   "target": "?fn",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "geo.Circle.operator+",
+   "target": "geo.Circle",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "geo.Shape.area",
+   "target": "geo.Circle.area",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "geo.Shape.area",
+   "target": "geo.Circle.area",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "geo.Shape.describe",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "geo.Shape.describe",
+   "target": "geo.Shape.area",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "geo.distance",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "geo.total_area",
+   "target": "geo.Shape.area",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "?shape.area",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "app.Reporter.run",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "every",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "every",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "geo.Circle",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "geo.Point",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "geo.distance",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "on_tick",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "on_tick",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "on_tick",
+   "target": "log_value",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "scale",
+   "target": "scale",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "scaled_distance",
+   "target": "clamp_value",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "scaled_distance",
+   "target": "geo.distance",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "scaled_distance",
+   "target": "log_value",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "scaled_distance",
+   "target": "scale",
+   "confidence": "probable"
+  },
+  {
+   "kind": "imports",
+   "source": "src/app.cpp",
+   "target": "include/geometry.hpp",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/app.cpp",
+   "target": "include/util.h",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/geometry.cpp",
+   "target": "include/geometry.hpp",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/scale.cpp",
+   "target": "include/geometry.hpp",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/scale.cpp",
+   "target": "include/geometry.hpp",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/scale.cpp",
+   "target": "include/util.h",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/util.cpp",
+   "target": "include/util.h",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "geo.Circle",
+   "target": "geo.Shape",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "include/geometry.hpp",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "include/geometry.hpp",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "include/util.h",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/app.cpp",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/app.cpp",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/geometry.cpp",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/util.cpp",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  }
+ ]
+}

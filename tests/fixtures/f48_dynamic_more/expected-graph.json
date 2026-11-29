@@ -1,0 +1,382 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "file",
+   "q": "Gemfile",
+   "path": "Gemfile"
+  },
+  {
+   "kind": "file",
+   "q": "lua/mod.lua",
+   "path": "lua/mod.lua"
+  },
+  {
+   "kind": "function",
+   "q": "a",
+   "path": "lua/mod.lua"
+  },
+  {
+   "kind": "function",
+   "q": "b",
+   "path": "lua/mod.lua"
+  },
+  {
+   "kind": "global",
+   "q": "M",
+   "path": "lua/mod.lua"
+  },
+  {
+   "kind": "method",
+   "q": "M.go",
+   "path": "lua/mod.lua"
+  },
+  {
+   "kind": "method",
+   "q": "M.patched",
+   "path": "lua/mod.lua"
+  },
+  {
+   "kind": "method",
+   "q": "M.run",
+   "path": "lua/mod.lua"
+  },
+  {
+   "kind": "method",
+   "q": "M.step",
+   "path": "lua/mod.lua"
+  },
+  {
+   "kind": "method",
+   "q": "M.swap",
+   "path": "lua/mod.lua"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "lua/mod.lua"
+  },
+  {
+   "kind": "class",
+   "q": "Billing\\Invoice",
+   "path": "php/multi.php"
+  },
+  {
+   "kind": "class",
+   "q": "Shipping\\Invoice",
+   "path": "php/multi.php"
+  },
+  {
+   "kind": "file",
+   "q": "php/multi.php",
+   "path": "php/multi.php"
+  },
+  {
+   "kind": "function",
+   "q": "Shipping\\make",
+   "path": "php/multi.php"
+  },
+  {
+   "kind": "method",
+   "q": "Billing\\Invoice.sum",
+   "path": "php/multi.php"
+  },
+  {
+   "kind": "method",
+   "q": "Billing\\Invoice.total",
+   "path": "php/multi.php"
+  },
+  {
+   "kind": "method",
+   "q": "Shipping\\Invoice.total",
+   "path": "php/multi.php"
+  },
+  {
+   "kind": "method",
+   "q": "Shipping\\Invoice.weight",
+   "path": "php/multi.php"
+  },
+  {
+   "kind": "class",
+   "q": "Account",
+   "path": "rb/app.rb"
+  },
+  {
+   "kind": "file",
+   "q": "rb/app.rb",
+   "path": "rb/app.rb"
+  },
+  {
+   "kind": "function",
+   "q": "current_user",
+   "path": "rb/app.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Account.bad",
+   "path": "rb/app.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Account.hello",
+   "path": "rb/app.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Account.lookup",
+   "path": "rb/app.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Account.top_level",
+   "path": "rb/app.rb"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "rb/app.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Account2",
+   "path": "rb/mixins.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Account2.Finders",
+   "path": "rb/mixins.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Account2.Probe",
+   "path": "rb/mixins.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Finders",
+   "path": "rb/mixins.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Greeting",
+   "path": "rb/mixins.rb"
+  },
+  {
+   "kind": "file",
+   "q": "rb/mixins.rb",
+   "path": "rb/mixins.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Account2.Finders.version",
+   "path": "rb/mixins.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Account2.Probe.check",
+   "path": "rb/mixins.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Finders.find_current",
+   "path": "rb/mixins.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Finders.version",
+   "path": "rb/mixins.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Greeting.greet",
+   "path": "rb/mixins.rb"
+  },
+  {
+   "kind": "file",
+   "q": "sh/tool.sh",
+   "path": "sh/tool.sh"
+  },
+  {
+   "kind": "function",
+   "q": "early",
+   "path": "sh/tool.sh"
+  },
+  {
+   "kind": "function",
+   "q": "main",
+   "path": "sh/tool.sh"
+  },
+  {
+   "kind": "function",
+   "q": "twice",
+   "path": "sh/tool.sh"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "sh/tool.sh"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?early",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "current_user",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "main",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Account.bad",
+   "target": "?find_current",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Account.hello",
+   "target": "Greeting.greet",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Account.lookup",
+   "target": "Finders.find_current",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Account.top_level",
+   "target": "Finders.version",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Account2.Probe.check",
+   "target": "Account2.Finders.version",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Account2.Probe.check",
+   "target": "Finders.version",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Billing\\Invoice.total",
+   "target": "Billing\\Invoice.sum",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "M.go",
+   "target": "M.patched",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "M.run",
+   "target": "M.step",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "M.swap",
+   "target": "?a",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Shipping\\Invoice.total",
+   "target": "Shipping\\Invoice.weight",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Shipping\\make",
+   "target": "Shipping\\Invoice",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "current_user",
+   "target": "Finders.find_current",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "early",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "twice",
+   "confidence": "probable"
+  },
+  {
+   "kind": "imports",
+   "source": "rb/app.rb",
+   "target": "rb/mixins.rb",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "Account",
+   "target": "Finders",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "Account",
+   "target": "Greeting",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "M.go",
+   "target": "M",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "M.run",
+   "target": "M",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "rb/app.rb",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "rb/app.rb",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

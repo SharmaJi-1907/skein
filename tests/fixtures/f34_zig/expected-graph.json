@@ -1,0 +1,274 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<zig-stdlib>",
+   "path": "<zig-stdlib>"
+  },
+  {
+   "kind": "file",
+   "q": "build.zig",
+   "path": "build.zig"
+  },
+  {
+   "kind": "function",
+   "q": "build",
+   "path": "build.zig"
+  },
+  {
+   "kind": "file",
+   "q": "build.zig.zon",
+   "path": "build.zig.zon"
+  },
+  {
+   "kind": "file",
+   "q": "src/main.zig",
+   "path": "src/main.zig"
+  },
+  {
+   "kind": "function",
+   "q": "apply",
+   "path": "src/main.zig"
+  },
+  {
+   "kind": "function",
+   "q": "helper",
+   "path": "src/main.zig"
+  },
+  {
+   "kind": "function",
+   "q": "main",
+   "path": "src/main.zig"
+  },
+  {
+   "kind": "function",
+   "q": "puts",
+   "path": "src/main.zig"
+  },
+  {
+   "kind": "function",
+   "q": "test \"vec adds\"",
+   "path": "src/main.zig"
+  },
+  {
+   "kind": "class",
+   "q": "Counter",
+   "path": "src/vec.zig"
+  },
+  {
+   "kind": "class",
+   "q": "Vec",
+   "path": "src/vec.zig"
+  },
+  {
+   "kind": "file",
+   "q": "src/vec.zig",
+   "path": "src/vec.zig"
+  },
+  {
+   "kind": "function",
+   "q": "dot",
+   "path": "src/vec.zig"
+  },
+  {
+   "kind": "method",
+   "q": "Counter.bump",
+   "path": "src/vec.zig"
+  },
+  {
+   "kind": "method",
+   "q": "Counter.reset",
+   "path": "src/vec.zig"
+  },
+  {
+   "kind": "method",
+   "q": "Vec.add",
+   "path": "src/vec.zig"
+  },
+  {
+   "kind": "method",
+   "q": "Vec.init",
+   "path": "src/vec.zig"
+  },
+  {
+   "kind": "method",
+   "q": "Vec.normalize",
+   "path": "src/vec.zig"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "Counter.bump",
+   "target": "Counter.reset",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Vec.add",
+   "target": "Vec.normalize",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "apply",
+   "target": "?f",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "build",
+   "target": "?b.addExecutable",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "build",
+   "target": "?b.installArtifact",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "build",
+   "target": "?b.path",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "<external-packages>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "<zig-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "Vec.add",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "Vec.init",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "Vec.init",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "apply",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "dot",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "helper",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "helper",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "puts",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "test \"vec adds\"",
+   "target": "<zig-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "test \"vec adds\"",
+   "target": "Vec.add",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "test \"vec adds\"",
+   "target": "Vec.init",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "test \"vec adds\"",
+   "target": "Vec.init",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "test \"vec adds\"",
+   "target": "helper",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main.zig",
+   "target": "src/vec.zig",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main.zig",
+   "target": "src/vec.zig",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "build.zig",
+   "target": "<zig-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main.zig",
+   "target": "<external-packages>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main.zig",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main.zig",
+   "target": "<zig-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/vec.zig",
+   "target": "<zig-stdlib>",
+   "confidence": "certain"
+  }
+ ]
+}

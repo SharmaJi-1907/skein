@@ -1,0 +1,241 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "file",
+   "q": "app/main.lua",
+   "path": "app/main.lua"
+  },
+  {
+   "kind": "function",
+   "q": "handler",
+   "path": "app/main.lua"
+  },
+  {
+   "kind": "global",
+   "q": "app",
+   "path": "app/main.lua"
+  },
+  {
+   "kind": "global",
+   "q": "d",
+   "path": "app/main.lua"
+  },
+  {
+   "kind": "global",
+   "q": "f",
+   "path": "app/main.lua"
+  },
+  {
+   "kind": "method",
+   "q": "app.get",
+   "path": "app/main.lua"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "app/main.lua"
+  },
+  {
+   "kind": "file",
+   "q": "app/models/init.lua",
+   "path": "app/models/init.lua"
+  },
+  {
+   "kind": "global",
+   "q": "Animal",
+   "path": "app/models/init.lua"
+  },
+  {
+   "kind": "global",
+   "q": "Dog",
+   "path": "app/models/init.lua"
+  },
+  {
+   "kind": "method",
+   "q": "Animal.new",
+   "path": "app/models/init.lua"
+  },
+  {
+   "kind": "method",
+   "q": "Animal.sound",
+   "path": "app/models/init.lua"
+  },
+  {
+   "kind": "method",
+   "q": "Animal.speak",
+   "path": "app/models/init.lua"
+  },
+  {
+   "kind": "method",
+   "q": "Dog.fetch",
+   "path": "app/models/init.lua"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "app/models/init.lua"
+  },
+  {
+   "kind": "file",
+   "q": "app/util.lua",
+   "path": "app/util.lua"
+  },
+  {
+   "kind": "function",
+   "q": "clean",
+   "path": "app/util.lua"
+  },
+  {
+   "kind": "global",
+   "q": "M",
+   "path": "app/util.lua"
+  },
+  {
+   "kind": "method",
+   "q": "M.join",
+   "path": "app/util.lua"
+  },
+  {
+   "kind": "method",
+   "q": "M.trim",
+   "path": "app/util.lua"
+  },
+  {
+   "kind": "file",
+   "q": "lib/globals.lua",
+   "path": "lib/globals.lua"
+  },
+  {
+   "kind": "function",
+   "q": "log_line",
+   "path": "lib/globals.lua"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?d.fetch",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?f",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?loadstring",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "app.get",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "handler",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Animal.speak",
+   "target": "Animal.sound",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Dog.fetch",
+   "target": "Animal.speak",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "M.join",
+   "target": "M.trim",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "M.trim",
+   "target": "clean",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "clean",
+   "target": "?s.gsub",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "handler",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "handler",
+   "target": "M.join",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "handler",
+   "target": "M.trim",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "handler",
+   "target": "log_line",
+   "confidence": "probable"
+  },
+  {
+   "kind": "imports",
+   "source": "app/main.lua",
+   "target": "app/models/init.lua",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "app/main.lua",
+   "target": "app/util.lua",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "Dog",
+   "target": "Animal",
+   "confidence": "probable"
+  },
+  {
+   "kind": "reads_global",
+   "source": "Animal.new",
+   "target": "Animal",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "M.join",
+   "target": "M",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "app/main.lua",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

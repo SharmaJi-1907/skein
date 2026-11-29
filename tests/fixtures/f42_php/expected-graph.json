@@ -1,0 +1,358 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "file",
+   "q": "composer.json",
+   "path": "composer.json"
+  },
+  {
+   "kind": "file",
+   "q": "public/index.php",
+   "path": "public/index.php"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "public/index.php"
+  },
+  {
+   "kind": "file",
+   "q": "routes/web.php",
+   "path": "routes/web.php"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "routes/web.php"
+  },
+  {
+   "kind": "class",
+   "q": "UserController",
+   "path": "src/Http/Controllers/UserController.php"
+  },
+  {
+   "kind": "file",
+   "q": "src/Http/Controllers/UserController.php",
+   "path": "src/Http/Controllers/UserController.php"
+  },
+  {
+   "kind": "method",
+   "q": "UserController.__construct",
+   "path": "src/Http/Controllers/UserController.php"
+  },
+  {
+   "kind": "method",
+   "q": "UserController.audit",
+   "path": "src/Http/Controllers/UserController.php"
+  },
+  {
+   "kind": "method",
+   "q": "UserController.log",
+   "path": "src/Http/Controllers/UserController.php"
+  },
+  {
+   "kind": "method",
+   "q": "UserController.show",
+   "path": "src/Http/Controllers/UserController.php"
+  },
+  {
+   "kind": "method",
+   "q": "UserController.store",
+   "path": "src/Http/Controllers/UserController.php"
+  },
+  {
+   "kind": "class",
+   "q": "UserRepo",
+   "path": "src/Http/Controllers/UserRepo.php"
+  },
+  {
+   "kind": "file",
+   "q": "src/Http/Controllers/UserRepo.php",
+   "path": "src/Http/Controllers/UserRepo.php"
+  },
+  {
+   "kind": "method",
+   "q": "UserRepo.find",
+   "path": "src/Http/Controllers/UserRepo.php"
+  },
+  {
+   "kind": "class",
+   "q": "HasTimestamps",
+   "path": "src/Models/HasTimestamps.php"
+  },
+  {
+   "kind": "file",
+   "q": "src/Models/HasTimestamps.php",
+   "path": "src/Models/HasTimestamps.php"
+  },
+  {
+   "kind": "method",
+   "q": "HasTimestamps.touch",
+   "path": "src/Models/HasTimestamps.php"
+  },
+  {
+   "kind": "class",
+   "q": "Model",
+   "path": "src/Models/Model.php"
+  },
+  {
+   "kind": "file",
+   "q": "src/Models/Model.php",
+   "path": "src/Models/Model.php"
+  },
+  {
+   "kind": "method",
+   "q": "Model.make",
+   "path": "src/Models/Model.php"
+  },
+  {
+   "kind": "method",
+   "q": "Model.persist",
+   "path": "src/Models/Model.php"
+  },
+  {
+   "kind": "method",
+   "q": "Model.save",
+   "path": "src/Models/Model.php"
+  },
+  {
+   "kind": "class",
+   "q": "User",
+   "path": "src/Models/User.php"
+  },
+  {
+   "kind": "file",
+   "q": "src/Models/User.php",
+   "path": "src/Models/User.php"
+  },
+  {
+   "kind": "method",
+   "q": "User.__construct",
+   "path": "src/Models/User.php"
+  },
+  {
+   "kind": "method",
+   "q": "User.jsonSerialize",
+   "path": "src/Models/User.php"
+  },
+  {
+   "kind": "method",
+   "q": "User.persist",
+   "path": "src/Models/User.php"
+  },
+  {
+   "kind": "file",
+   "q": "src/Support/helpers.php",
+   "path": "src/Support/helpers.php"
+  },
+  {
+   "kind": "function",
+   "q": "money",
+   "path": "src/Support/helpers.php"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "src/Support/helpers.php"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "UserController",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "UserController.show",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "money",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Model.make",
+   "target": "Model",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Model.persist",
+   "target": "User.persist",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Model.save",
+   "target": "Model.persist",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "User.persist",
+   "target": "HasTimestamps.touch",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "UserController",
+   "target": "?\\App\\Http\\Controllers\\Controller",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "UserController.__construct",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "UserController.show",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "UserController.show",
+   "target": "UserController.audit",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "UserController.show",
+   "target": "UserController.log",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "UserController.show",
+   "target": "UserRepo.find",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "UserController.show",
+   "target": "money",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "UserController.store",
+   "target": "?$cb",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "UserController.store",
+   "target": "HasTimestamps.touch",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "UserController.store",
+   "target": "Model.make",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "UserController.store",
+   "target": "Model.save",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "UserRepo.find",
+   "target": "User",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "public/index.php",
+   "target": "?bootstrap.php",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "imports",
+   "source": "public/index.php",
+   "target": "src/Http/Controllers/UserController.php",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "public/index.php",
+   "target": "src/Support/helpers.php",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "routes/web.php",
+   "target": "src/Http/Controllers/UserController.php",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/Http/Controllers/UserController.php",
+   "target": "src/Models/Model.php",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/Http/Controllers/UserController.php",
+   "target": "src/Models/User.php",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/Http/Controllers/UserRepo.php",
+   "target": "src/Models/User.php",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "User",
+   "target": "HasTimestamps",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "User",
+   "target": "Model",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "routes/web.php",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/Http/Controllers/UserController.php",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/Http/Controllers/UserController.php",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

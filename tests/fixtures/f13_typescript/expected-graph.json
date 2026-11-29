@@ -1,0 +1,370 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "file",
+   "q": "package.json",
+   "path": "package.json"
+  },
+  {
+   "kind": "class",
+   "q": "Panel",
+   "path": "src/app.tsx"
+  },
+  {
+   "kind": "class",
+   "q": "Props",
+   "path": "src/app.tsx"
+  },
+  {
+   "kind": "file",
+   "q": "src/app.tsx",
+   "path": "src/app.tsx"
+  },
+  {
+   "kind": "function",
+   "q": "App",
+   "path": "src/app.tsx"
+  },
+  {
+   "kind": "function",
+   "q": "Badge",
+   "path": "src/app.tsx"
+  },
+  {
+   "kind": "function",
+   "q": "UserCard",
+   "path": "src/app.tsx"
+  },
+  {
+   "kind": "method",
+   "q": "Panel.render",
+   "path": "src/app.tsx"
+  },
+  {
+   "kind": "class",
+   "q": "MemoryRepo",
+   "path": "src/core/repo.ts"
+  },
+  {
+   "kind": "class",
+   "q": "Repo",
+   "path": "src/core/repo.ts"
+  },
+  {
+   "kind": "file",
+   "q": "src/core/repo.ts",
+   "path": "src/core/repo.ts"
+  },
+  {
+   "kind": "method",
+   "q": "MemoryRepo.find",
+   "path": "src/core/repo.ts"
+  },
+  {
+   "kind": "method",
+   "q": "MemoryRepo.key",
+   "path": "src/core/repo.ts"
+  },
+  {
+   "kind": "method",
+   "q": "MemoryRepo.save",
+   "path": "src/core/repo.ts"
+  },
+  {
+   "kind": "method",
+   "q": "Repo.find",
+   "path": "src/core/repo.ts"
+  },
+  {
+   "kind": "method",
+   "q": "Repo.save",
+   "path": "src/core/repo.ts"
+  },
+  {
+   "kind": "class",
+   "q": "Role",
+   "path": "src/core/user.ts"
+  },
+  {
+   "kind": "class",
+   "q": "User",
+   "path": "src/core/user.ts"
+  },
+  {
+   "kind": "class",
+   "q": "UserId",
+   "path": "src/core/user.ts"
+  },
+  {
+   "kind": "file",
+   "q": "src/core/user.ts",
+   "path": "src/core/user.ts"
+  },
+  {
+   "kind": "method",
+   "q": "User.constructor",
+   "path": "src/core/user.ts"
+  },
+  {
+   "kind": "method",
+   "q": "User.isAdmin",
+   "path": "src/core/user.ts"
+  },
+  {
+   "kind": "class",
+   "q": "UsersController",
+   "path": "src/http/controller.ts"
+  },
+  {
+   "kind": "file",
+   "q": "src/http/controller.ts",
+   "path": "src/http/controller.ts"
+  },
+  {
+   "kind": "function",
+   "q": "Controller",
+   "path": "src/http/controller.ts"
+  },
+  {
+   "kind": "function",
+   "q": "Get",
+   "path": "src/http/controller.ts"
+  },
+  {
+   "kind": "method",
+   "q": "UsersController.constructor",
+   "path": "src/http/controller.ts"
+  },
+  {
+   "kind": "method",
+   "q": "UsersController.find",
+   "path": "src/http/controller.ts"
+  },
+  {
+   "kind": "class",
+   "q": "UserService",
+   "path": "src/services/userService.ts"
+  },
+  {
+   "kind": "file",
+   "q": "src/services/userService.ts",
+   "path": "src/services/userService.ts"
+  },
+  {
+   "kind": "function",
+   "q": "makeService",
+   "path": "src/services/userService.ts"
+  },
+  {
+   "kind": "method",
+   "q": "UserService.constructor",
+   "path": "src/services/userService.ts"
+  },
+  {
+   "kind": "method",
+   "q": "UserService.create",
+   "path": "src/services/userService.ts"
+  },
+  {
+   "kind": "method",
+   "q": "UserService.get",
+   "path": "src/services/userService.ts"
+  },
+  {
+   "kind": "file",
+   "q": "src/util/audit.ts",
+   "path": "src/util/audit.ts"
+  },
+  {
+   "kind": "function",
+   "q": "audit",
+   "path": "src/util/audit.ts"
+  },
+  {
+   "kind": "file",
+   "q": "tsconfig.json",
+   "path": "tsconfig.json"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "App",
+   "target": "UserCard",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "App",
+   "target": "makeService",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "MemoryRepo.save",
+   "target": "MemoryRepo.key",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Panel.render",
+   "target": "UserCard",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Repo.find",
+   "target": "MemoryRepo.find",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Repo.save",
+   "target": "MemoryRepo.save",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "UserCard",
+   "target": "?service.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "UserCard",
+   "target": "Badge",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "UserCard",
+   "target": "audit",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "UserService.create",
+   "target": "Repo.save",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "UserService.create",
+   "target": "User",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "UserService.create",
+   "target": "User.isAdmin",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "UserService.get",
+   "target": "?u.isAdmin",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "UserService.get",
+   "target": "Repo.find",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "UserService.get",
+   "target": "audit",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "UsersController",
+   "target": "Controller",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "UsersController.find",
+   "target": "Get",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "UsersController.find",
+   "target": "UserService.get",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "makeService",
+   "target": "MemoryRepo",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "makeService",
+   "target": "UserService",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/app.tsx",
+   "target": "src/services/userService.ts",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/app.tsx",
+   "target": "src/util/audit.ts",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/http/controller.ts",
+   "target": "src/services/userService.ts",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/services/userService.ts",
+   "target": "src/core/repo.ts",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/services/userService.ts",
+   "target": "src/core/user.ts",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/services/userService.ts",
+   "target": "src/util/audit.ts",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "MemoryRepo",
+   "target": "Repo",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "Panel",
+   "target": "<external-packages>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/app.tsx",
+   "target": "<external-packages>",
+   "confidence": "certain"
+  }
+ ]
+}

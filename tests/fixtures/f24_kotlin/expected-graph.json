@@ -1,0 +1,338 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "class",
+   "q": "MemoryRepository",
+   "path": "src/main/kotlin/com/notes/data/NoteRepository.kt"
+  },
+  {
+   "kind": "class",
+   "q": "NoteRepository",
+   "path": "src/main/kotlin/com/notes/data/NoteRepository.kt"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/kotlin/com/notes/data/NoteRepository.kt",
+   "path": "src/main/kotlin/com/notes/data/NoteRepository.kt"
+  },
+  {
+   "kind": "method",
+   "q": "MemoryRepository.all",
+   "path": "src/main/kotlin/com/notes/data/NoteRepository.kt"
+  },
+  {
+   "kind": "method",
+   "q": "MemoryRepository.create",
+   "path": "src/main/kotlin/com/notes/data/NoteRepository.kt"
+  },
+  {
+   "kind": "method",
+   "q": "MemoryRepository.log",
+   "path": "src/main/kotlin/com/notes/data/NoteRepository.kt"
+  },
+  {
+   "kind": "method",
+   "q": "MemoryRepository.save",
+   "path": "src/main/kotlin/com/notes/data/NoteRepository.kt"
+  },
+  {
+   "kind": "method",
+   "q": "NoteRepository.all",
+   "path": "src/main/kotlin/com/notes/data/NoteRepository.kt"
+  },
+  {
+   "kind": "method",
+   "q": "NoteRepository.save",
+   "path": "src/main/kotlin/com/notes/data/NoteRepository.kt"
+  },
+  {
+   "kind": "class",
+   "q": "NotesApi",
+   "path": "src/main/kotlin/com/notes/data/NotesApi.kt"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/kotlin/com/notes/data/NotesApi.kt",
+   "path": "src/main/kotlin/com/notes/data/NotesApi.kt"
+  },
+  {
+   "kind": "method",
+   "q": "NotesApi.fetch",
+   "path": "src/main/kotlin/com/notes/data/NotesApi.kt"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/kotlin/com/notes/data/Sync.kt",
+   "path": "src/main/kotlin/com/notes/data/Sync.kt"
+  },
+  {
+   "kind": "function",
+   "q": "syncAll",
+   "path": "src/main/kotlin/com/notes/data/Sync.kt"
+  },
+  {
+   "kind": "class",
+   "q": "Note",
+   "path": "src/main/kotlin/com/notes/model/Note.kt"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/kotlin/com/notes/model/Note.kt",
+   "path": "src/main/kotlin/com/notes/model/Note.kt"
+  },
+  {
+   "kind": "function",
+   "q": "isEmpty",
+   "path": "src/main/kotlin/com/notes/model/Note.kt"
+  },
+  {
+   "kind": "method",
+   "q": "Note.summary",
+   "path": "src/main/kotlin/com/notes/model/Note.kt"
+  },
+  {
+   "kind": "class",
+   "q": "NotesViewModel",
+   "path": "src/main/kotlin/com/notes/ui/NotesViewModel.kt"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/kotlin/com/notes/ui/NotesViewModel.kt",
+   "path": "src/main/kotlin/com/notes/ui/NotesViewModel.kt"
+  },
+  {
+   "kind": "function",
+   "q": "main",
+   "path": "src/main/kotlin/com/notes/ui/NotesViewModel.kt"
+  },
+  {
+   "kind": "method",
+   "q": "NotesViewModel.add",
+   "path": "src/main/kotlin/com/notes/ui/NotesViewModel.kt"
+  },
+  {
+   "kind": "method",
+   "q": "NotesViewModel.handle",
+   "path": "src/main/kotlin/com/notes/ui/NotesViewModel.kt"
+  },
+  {
+   "kind": "method",
+   "q": "NotesViewModel.onClick",
+   "path": "src/main/kotlin/com/notes/ui/NotesViewModel.kt"
+  },
+  {
+   "kind": "method",
+   "q": "NotesViewModel.onTap",
+   "path": "src/main/kotlin/com/notes/ui/NotesViewModel.kt"
+  },
+  {
+   "kind": "method",
+   "q": "NotesViewModel.refresh",
+   "path": "src/main/kotlin/com/notes/ui/NotesViewModel.kt"
+  },
+  {
+   "kind": "method",
+   "q": "NotesViewModel.render",
+   "path": "src/main/kotlin/com/notes/ui/NotesViewModel.kt"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "MemoryRepository.create",
+   "target": "MemoryRepository",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "MemoryRepository.save",
+   "target": "?notes.add",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "MemoryRepository.save",
+   "target": "MemoryRepository.log",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "NoteRepository.all",
+   "target": "MemoryRepository.all",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "NoteRepository.save",
+   "target": "MemoryRepository.save",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "NotesApi.fetch",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "NotesViewModel.add",
+   "target": "?listOf(...).forEach",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "NotesViewModel.add",
+   "target": "Note",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "NotesViewModel.add",
+   "target": "Note.summary",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "NotesViewModel.add",
+   "target": "NoteRepository.save",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "NotesViewModel.add",
+   "target": "NotesViewModel.refresh",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "NotesViewModel.add",
+   "target": "NotesViewModel.render",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "NotesViewModel.add",
+   "target": "isEmpty",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "NotesViewModel.add",
+   "target": "syncAll",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "NotesViewModel.handle",
+   "target": "?cb",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "NotesViewModel.onClick",
+   "target": "NotesViewModel.handle",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "NotesViewModel.onClick",
+   "target": "NotesViewModel.onTap",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "isEmpty",
+   "target": "?title.isBlank",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "MemoryRepository.create",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "NotesViewModel",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "NotesViewModel.add",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "syncAll",
+   "target": "?repo.all(...).forEach",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "syncAll",
+   "target": "NoteRepository.all",
+   "confidence": "probable"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/kotlin/com/notes/data/NoteRepository.kt",
+   "target": "src/main/kotlin/com/notes/model/Note.kt",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/kotlin/com/notes/data/NotesApi.kt",
+   "target": "src/main/kotlin/com/notes/model/Note.kt",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/kotlin/com/notes/ui/NotesViewModel.kt",
+   "target": "src/main/kotlin/com/notes/data/NoteRepository.kt",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/kotlin/com/notes/ui/NotesViewModel.kt",
+   "target": "src/main/kotlin/com/notes/data/NoteRepository.kt",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/kotlin/com/notes/ui/NotesViewModel.kt",
+   "target": "src/main/kotlin/com/notes/data/Sync.kt",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/kotlin/com/notes/ui/NotesViewModel.kt",
+   "target": "src/main/kotlin/com/notes/model",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "MemoryRepository",
+   "target": "NoteRepository",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main/kotlin/com/notes/data/NotesApi.kt",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main/kotlin/com/notes/data/NotesApi.kt",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

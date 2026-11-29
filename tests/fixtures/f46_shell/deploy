@@ -1,0 +1,19 @@
+#!/bin/bash
+. ./lib/common.sh
+
+cleanup() {
+  rm -rf /tmp/deploy.$$
+}
+trap cleanup EXIT
+
+publish() {
+  curl -fsS -X POST http://deploy.internal/api/releases -d "v=$1"
+  log "published $1"
+}
+
+./scripts/build.sh --release
+python3 tools/report.py
+publish "$(git describe)"
+if [ -n "${NOTIFY:-}" ]; then
+  log "notifying"
+fi
