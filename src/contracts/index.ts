@@ -81,7 +81,7 @@ export const MergeLspEdgesInput = IndexRefInput.extend({
 // ---- outputs ----
 export const IndexWorkspaceOutput = z.object({
   root: z.string(), indexFile: z.string(), durationMs: z.number(),
-  counts: z.object({ folders: z.number(), files: z.number(), walls: z.number(), nodes: z.number(), edges: z.number(), parsed: z.number(), reused: z.number(), failures: z.number() }),
+  counts: z.object({ folders: z.number(), files: z.number(), walls: z.number().describe("Library walls: every library_wall node, i.e. wall folders on disk plus the standard-library and external-package walls (the count the viewer and facts show)"), wallFolders: z.number().describe("Library walls that are folders on disk (venv, node_modules, vendor)"), nodes: z.number(), edges: z.number(), parsed: z.number(), reused: z.number(), failures: z.number() }),
   resolution: z.record(z.string(), z.object({ edges: z.number(), certain: z.number(), probable: z.number(), unknown: z.number(), builtinCallsSkipped: z.number() })),
   failures: z.array(z.object({ path: z.string(), severity: z.enum(["skipped", "failed"]), reason: z.string(), line: z.number().nullable() })),
   coverage: CoverageSchema,

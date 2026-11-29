@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { indexWorkspace } from "../application/index.js";
+import { fmtInt, fmtCountsInText } from "../domain/format.js";
 import { openIndex, sourceRoot, impactReport, findSymbol, factsMarkdown, groupedFacts, nodeDetail, listBridges, bridgeSides } from "../application/query.js";
 import { runSetup, runDoctor, runUninstall } from "../application/setup.js";
 import { serveViewer } from "./serve.js";
@@ -67,20 +68,21 @@ export async function runCli(argv: string[]): Promise<number> {
         if (flags.json) { out(JSON.stringify(rep, null, 2)); return 0; }
         const st = await fs.stat(path.resolve(target)).catch(() => null);
         out(st?.isFile() ? `indexed ${path.resolve(target)} (extracted to ${rep.root})` : `indexed ${rep.root}`);
-        out(`  ${rep.counts.files} files, ${rep.counts.folders} folders, ${rep.counts.walls} library walls → ${rep.counts.nodes} nodes, ${rep.counts.edges} edges in ${rep.durationMs} ms (${rep.counts.parsed} parsed, ${rep.counts.reused} unchanged)`);
-        for (const [lang, s] of Object.entries(rep.resolution)) if (s.edges > 0) out(`  ${lang}: ${s.certain} certain, ${s.probable} probable, ${s.unknown} unknown edges`);
-        if (rep.bridges.edges) out(`  bridges: ${rep.bridges.edges} probable links by literal identifier (skein bridges to list them)`);
+        const c = rep.counts;
+        out(`  ${n(c.files)} files, ${n(c.folders)} folders, ${n(c.walls)} library walls (${n(c.wallFolders)} on disk) → ${n(c.nodes)} nodes, ${n(c.edges)} edges in ${n(rep.durationMs)} ms (${n(c.parsed)} parsed, ${n(c.reused)} unchanged)`);
+        for (const [lang, s] of Object.entries(rep.resolution)) if (s.edges > 0) out(`  ${lang}: ${n(s.certain)} certain, ${n(s.probable)} probable, ${n(s.unknown)} unknown edges`);
+        if (rep.bridges.edges) out(`  bridges: ${n(rep.bridges.edges)} probable links by literal identifier (skein bridges to list them)`);
         if (rep.failures.length) {
-          out(`  ${rep.failures.length} file(s) not fully analysed:`); for (const f of rep.failures.slice(0, 20)) out(`    ${f.path}${f.line ? ":" + f.line : ""}  ${f.severity}: ${f.reason}`);
-          if (rep.failures.length > 20) out(`    … ${rep.failures.length - 20} more (skein facts, or --json, lists them all)`);
+          out(`  ${n(rep.failures.length)} file(s) not fully analysed:`); for (const f of rep.failures.slice(0, 20)) out(`    ${f.path}${f.line ? ":" + f.line : ""}  ${f.severity}: ${f.reason}`);
+          if (rep.failures.length > 20) out(`    … ${n(rep.failures.length - 20)} more (skein facts, or --json, lists them all)`);
         }
-        for (const l of rep.coverage.limitations) out(`  note: ${l}`);
+        for (const l of rep.coverage.limitations) out(`  note: ${fmtCountsInText(l)}`);
         out(`  index: ${rep.indexFile}`);
         return 0;
       }
       case "facts": {
         const root = positional[0] ?? "."; const store = await openIndex(root);
-        try { out(flags.json ? JSON.stringify({ facts: groupedFacts(store), failures: store.listFailures() }, null, 2) : factsMarkdown(store, store.getMeta("root") ?? path.resolve(root))); } finally { store.close(); }
+        try { out(flags.json ? JSON.stringify({ facts: groupedFacts(store), failures: store.listFailures() }, null, 2) : factsMarkdown(store, store.getMeta("root") ?? path.resolve(root), { humanNumbers: true })); } finally { store.close(); }
         return 0;
       }
       case "find": {
@@ -112,12 +114,12 @@ export async function runCli(argv: string[]): Promise<number> {
           const certainN = r.hops.filter((h) => h.pathConfidence === "certain").length;
           const origin = `${r.origin.kind} ${r.origin.qualifiedName} (${r.origin.anchor?.path}:${r.origin.anchor?.startLine})`;
           out((cmd === "impact" ? `what depends on ${origin}` : `what ${origin} depends on`) +
-            (r.hops.length ? ` — ${plural(r.hops.length, cmd === "impact" ? "dependent" : "dependency", cmd === "impact" ? "dependents" : "dependencies")} (${certainN} certain, ${r.hops.length - certainN} probable) in ${plural(r.byFile.length, "file", "files")}` : ""));
+            (r.hops.length ? ` — ${plural(r.hops.length, cmd === "impact" ? "dependent" : "dependency", cmd === "impact" ? "dependents" : "dependencies")} (${n(certainN)} certain, ${n(r.hops.length - certainN)} probable) in ${plural(r.byFile.length, "file", "files")}` : ""));
           if (!r.hops.length) out(`  no ${cmd === "impact" ? "dependents" : "dependencies"} found`);
           for (const h of r.hops.slice(0, limit)) out(`  ${"  ".repeat(h.depth - 1)}${h.depth}. ${h.node.kind.padEnd(11)} ${h.node.qualifiedName.padEnd(36)} ${h.node.anchor?.path}${h.node.anchor?.startLine ? ":" + h.node.anchor.startLine : ""}  [${h.pathConfidence}${h.via.kind !== "calls" ? ", via " + h.via.kind : ""}]`);
-          if (r.hops.length > limit) out(`  … ${r.hops.length - limit} more not shown (--limit ${r.hops.length} to see all, or --json)`);
-          if (r.frontier.length) { out(`  unknown frontier (${r.frontier.length}) — may hide more:`); for (const f of r.frontier.slice(0, 15)) out(`    ${f.anchor?.path}:${f.anchor?.startLine}  ${f.rawTarget}  — ${f.reason}`); }
-          for (const l of r.coverage.limitations) out(`  note: ${l}`);
+          if (r.hops.length > limit) out(`  … ${n(r.hops.length - limit)} more not shown (--limit ${r.hops.length} to see all, or --json)`);
+          if (r.frontier.length) { out(`  unknown frontier (${n(r.frontier.length)}) — may hide more:`); for (const f of r.frontier.slice(0, 15)) out(`    ${f.anchor?.path}:${f.anchor?.startLine}  ${f.rawTarget}  — ${f.reason}`); }
+          for (const l of r.coverage.limitations) out(`  note: ${fmtCountsInText(l)}`);
         } finally { store.close(); }
         return 0;
       }
@@ -131,8 +133,8 @@ export async function runCli(argv: string[]): Promise<number> {
           if (flags.json) { out(JSON.stringify(d, null, 2)); return 0; }
           out(`${d.node.kind} ${d.node.qualifiedName}  ${d.node.anchor?.path}:${d.node.anchor?.startLine}-${d.node.anchor?.endLine}  id=${d.node.id}`);
           if (d.node.meta) out(`  meta: ${JSON.stringify(d.node.meta)}`);
-          out(`  outgoing (${d.outgoing.length}):`); for (const o of d.outgoing) out(`    ${o.edge.kind.padEnd(13)} ${o.edge.confidence.padEnd(8)} -> ${o.other ? o.other.qualifiedName : "? " + o.edge.rawTarget}  L${o.edge.anchor?.startLine}${o.edge.reason ? "  (" + o.edge.reason + ")" : ""}`);
-          out(`  incoming (${d.incoming.length}):`); for (const i of d.incoming) out(`    ${i.edge.kind.padEnd(13)} ${i.edge.confidence.padEnd(8)} <- ${i.other?.qualifiedName}  ${i.edge.anchor?.path}:${i.edge.anchor?.startLine}`);
+          out(`  outgoing (${n(d.outgoing.length)}):`); for (const o of d.outgoing) out(`    ${o.edge.kind.padEnd(13)} ${o.edge.confidence.padEnd(8)} -> ${o.other ? o.other.qualifiedName : "? " + o.edge.rawTarget}  L${o.edge.anchor?.startLine}${o.edge.reason ? "  (" + o.edge.reason + ")" : ""}`);
+          out(`  incoming (${n(d.incoming.length)}):`); for (const i of d.incoming) out(`    ${i.edge.kind.padEnd(13)} ${i.edge.confidence.padEnd(8)} <- ${i.other?.qualifiedName}  ${i.edge.anchor?.path}:${i.edge.anchor?.startLine}`);
           if (d.source) out(`\n${d.source.text}`);
         } finally { store.close(); }
         return 0;
@@ -179,7 +181,9 @@ export async function runCli(argv: string[]): Promise<number> {
   }
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const plural = (k: number, one: string, many: string) => `${n(k)} ${k === 1 ? one : many}`;
+/** Human-facing counts get thousands separators; --json output never goes through this. */
+const n = fmtInt;
 
 function resolveId(store: Awaited<ReturnType<typeof openIndex>>, q: string): string | null {
   if (store.getNode(q)) return q;
