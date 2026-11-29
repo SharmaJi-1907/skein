@@ -1,0 +1,348 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "file",
+   "q": "js/bus.js",
+   "path": "js/bus.js"
+  },
+  {
+   "kind": "function",
+   "q": "relay",
+   "path": "js/bus.js"
+  },
+  {
+   "kind": "file",
+   "q": "js/notify.js",
+   "path": "js/notify.js"
+  },
+  {
+   "kind": "function",
+   "q": "show",
+   "path": "js/notify.js"
+  },
+  {
+   "kind": "function",
+   "q": "start",
+   "path": "js/notify.js"
+  },
+  {
+   "kind": "global",
+   "q": "socket",
+   "path": "js/notify.js"
+  },
+  {
+   "kind": "global",
+   "q": "sub",
+   "path": "js/notify.js"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "js/notify.js"
+  },
+  {
+   "kind": "file",
+   "q": "py/consumer.py",
+   "path": "py/consumer.py"
+  },
+  {
+   "kind": "function",
+   "q": "listen",
+   "path": "py/consumer.py"
+  },
+  {
+   "kind": "function",
+   "q": "on_email",
+   "path": "py/consumer.py"
+  },
+  {
+   "kind": "function",
+   "q": "run",
+   "path": "py/consumer.py"
+  },
+  {
+   "kind": "file",
+   "q": "py/producer.py",
+   "path": "py/producer.py"
+  },
+  {
+   "kind": "function",
+   "q": "cache",
+   "path": "py/producer.py"
+  },
+  {
+   "kind": "function",
+   "q": "emit_order",
+   "path": "py/producer.py"
+  },
+  {
+   "kind": "function",
+   "q": "enqueue",
+   "path": "py/producer.py"
+  },
+  {
+   "kind": "global",
+   "q": "producer",
+   "path": "py/producer.py"
+  },
+  {
+   "kind": "global",
+   "q": "r",
+   "path": "py/producer.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "py/producer.py"
+  },
+  {
+   "kind": "file",
+   "q": "py/realtime.py",
+   "path": "py/realtime.py"
+  },
+  {
+   "kind": "function",
+   "q": "ready",
+   "path": "py/realtime.py"
+  },
+  {
+   "kind": "global",
+   "q": "sio",
+   "path": "py/realtime.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "py/realtime.py"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "bridges_to",
+   "source": "listen",
+   "target": "enqueue",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "run",
+   "target": "emit_order",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "show",
+   "target": "ready",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "start",
+   "target": "emit_order",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "cache",
+   "target": "?r.set",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "emit_order",
+   "target": "?producer.send",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "emit_order",
+   "target": "?r.publish",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "enqueue",
+   "target": "?channel.basic_publish",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "enqueue",
+   "target": "?channel.basic_publish",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "listen",
+   "target": "?channel.basic_consume",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "listen",
+   "target": "on_email",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "ready",
+   "target": "?sio.emit",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "relay",
+   "target": "?em.on",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "relay",
+   "target": "?em.publish",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "run",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "start",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "start",
+   "target": "?socket.on",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "start",
+   "target": "?socket.on",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "start",
+   "target": "show",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "cache",
+   "target": "r",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "emit_order",
+   "target": "producer",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "emit_order",
+   "target": "r",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "ready",
+   "target": "sio",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "start",
+   "target": "socket",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "start",
+   "target": "socket",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "start",
+   "target": "sub",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "js/notify.js",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "js/notify.js",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "py/consumer.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "py/consumer.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "py/producer.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "py/producer.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "py/producer.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "py/realtime.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

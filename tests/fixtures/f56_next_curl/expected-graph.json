@@ -1,0 +1,81 @@
+{
+ "nodes": [
+  {
+   "kind": "file",
+   "q": "app/api/items/[id]/route.ts",
+   "path": "app/api/items/[id]/route.ts"
+  },
+  {
+   "kind": "function",
+   "q": "DELETE",
+   "path": "app/api/items/[id]/route.ts"
+  },
+  {
+   "kind": "function",
+   "q": "GET",
+   "path": "app/api/items/[id]/route.ts"
+  },
+  {
+   "kind": "file",
+   "q": "lib/client.ts",
+   "path": "lib/client.ts"
+  },
+  {
+   "kind": "function",
+   "q": "item",
+   "path": "lib/client.ts"
+  },
+  {
+   "kind": "file",
+   "q": "pages/api/users/index.ts",
+   "path": "pages/api/users/index.ts"
+  },
+  {
+   "kind": "function",
+   "q": "handler",
+   "path": "pages/api/users/index.ts"
+  },
+  {
+   "kind": "file",
+   "q": "scripts/smoke.sh",
+   "path": "scripts/smoke.sh"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "scripts/smoke.sh"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "bridges_to",
+   "source": "<module>",
+   "target": "DELETE",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "<module>",
+   "target": "GET",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "item",
+   "target": "GET",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "item",
+   "target": "handler",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "handler",
+   "target": "?res.json",
+   "confidence": "unknown"
+  }
+ ]
+}

@@ -1,0 +1,639 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<dotnet-stdlib>",
+   "path": "<dotnet-stdlib>"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<go-stdlib>",
+   "path": "<go-stdlib>"
+  },
+  {
+   "kind": "class",
+   "q": "CartClient",
+   "path": "clients/Cart.cs"
+  },
+  {
+   "kind": "file",
+   "q": "clients/Cart.cs",
+   "path": "clients/Cart.cs"
+  },
+  {
+   "kind": "method",
+   "q": "CartClient.Load",
+   "path": "clients/Cart.cs"
+  },
+  {
+   "kind": "class",
+   "q": "Client",
+   "path": "clients/Client.java"
+  },
+  {
+   "kind": "file",
+   "q": "clients/Client.java",
+   "path": "clients/Client.java"
+  },
+  {
+   "kind": "method",
+   "q": "Client.form",
+   "path": "clients/Client.java"
+  },
+  {
+   "kind": "method",
+   "q": "Client.order",
+   "path": "clients/Client.java"
+  },
+  {
+   "kind": "method",
+   "q": "Client.wrongMethod",
+   "path": "clients/Client.java"
+  },
+  {
+   "kind": "class",
+   "q": "StockApi",
+   "path": "clients/StockApi.java"
+  },
+  {
+   "kind": "file",
+   "q": "clients/StockApi.java",
+   "path": "clients/StockApi.java"
+  },
+  {
+   "kind": "method",
+   "q": "StockApi.level",
+   "path": "clients/StockApi.java"
+  },
+  {
+   "kind": "file",
+   "q": "clients/bill.php",
+   "path": "clients/bill.php"
+  },
+  {
+   "kind": "function",
+   "q": "bill",
+   "path": "clients/bill.php"
+  },
+  {
+   "kind": "file",
+   "q": "clients/poll.go",
+   "path": "clients/poll.go"
+  },
+  {
+   "kind": "function",
+   "q": "poll",
+   "path": "clients/poll.go"
+  },
+  {
+   "kind": "file",
+   "q": "clients/sync.rb",
+   "path": "clients/sync.rb"
+  },
+  {
+   "kind": "function",
+   "q": "sync",
+   "path": "clients/sync.rb"
+  },
+  {
+   "kind": "file",
+   "q": "clients/tags.rs",
+   "path": "clients/tags.rs"
+  },
+  {
+   "kind": "function",
+   "q": "tags",
+   "path": "clients/tags.rs"
+  },
+  {
+   "kind": "class",
+   "q": "CartController",
+   "path": "dotnet/CartController.cs"
+  },
+  {
+   "kind": "file",
+   "q": "dotnet/CartController.cs",
+   "path": "dotnet/CartController.cs"
+  },
+  {
+   "kind": "method",
+   "q": "CartController.Get",
+   "path": "dotnet/CartController.cs"
+  },
+  {
+   "kind": "file",
+   "q": "goapi/main.go",
+   "path": "goapi/main.go"
+  },
+  {
+   "kind": "function",
+   "q": "getUser",
+   "path": "goapi/main.go"
+  },
+  {
+   "kind": "function",
+   "q": "health",
+   "path": "goapi/main.go"
+  },
+  {
+   "kind": "function",
+   "q": "main",
+   "path": "goapi/main.go"
+  },
+  {
+   "kind": "class",
+   "q": "StockResource",
+   "path": "jaxrs/StockResource.java"
+  },
+  {
+   "kind": "file",
+   "q": "jaxrs/StockResource.java",
+   "path": "jaxrs/StockResource.java"
+  },
+  {
+   "kind": "method",
+   "q": "StockResource.clear",
+   "path": "jaxrs/StockResource.java"
+  },
+  {
+   "kind": "method",
+   "q": "StockResource.level",
+   "path": "jaxrs/StockResource.java"
+  },
+  {
+   "kind": "class",
+   "q": "InvoiceController",
+   "path": "laravel/app/InvoiceController.php"
+  },
+  {
+   "kind": "file",
+   "q": "laravel/app/InvoiceController.php",
+   "path": "laravel/app/InvoiceController.php"
+  },
+  {
+   "kind": "method",
+   "q": "InvoiceController.show",
+   "path": "laravel/app/InvoiceController.php"
+  },
+  {
+   "kind": "file",
+   "q": "laravel/routes/web.php",
+   "path": "laravel/routes/web.php"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "laravel/routes/web.php"
+  },
+  {
+   "kind": "class",
+   "q": "ProfilesController",
+   "path": "rails/app/controllers/profiles_controller.rb"
+  },
+  {
+   "kind": "file",
+   "q": "rails/app/controllers/profiles_controller.rb",
+   "path": "rails/app/controllers/profiles_controller.rb"
+  },
+  {
+   "kind": "method",
+   "q": "ProfilesController.show",
+   "path": "rails/app/controllers/profiles_controller.rb"
+  },
+  {
+   "kind": "file",
+   "q": "rails/config/routes.rb",
+   "path": "rails/config/routes.rb"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "rails/config/routes.rb"
+  },
+  {
+   "kind": "file",
+   "q": "rust/main.rs",
+   "path": "rust/main.rs"
+  },
+  {
+   "kind": "function",
+   "q": "app",
+   "path": "rust/main.rs"
+  },
+  {
+   "kind": "function",
+   "q": "list_tags",
+   "path": "rust/main.rs"
+  },
+  {
+   "kind": "class",
+   "q": "OrderController",
+   "path": "spring/OrderController.java"
+  },
+  {
+   "kind": "file",
+   "q": "spring/OrderController.java",
+   "path": "spring/OrderController.java"
+  },
+  {
+   "kind": "method",
+   "q": "OrderController.cancel",
+   "path": "spring/OrderController.java"
+  },
+  {
+   "kind": "method",
+   "q": "OrderController.form",
+   "path": "spring/OrderController.java"
+  },
+  {
+   "kind": "method",
+   "q": "OrderController.get",
+   "path": "spring/OrderController.java"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "bridges_to",
+   "source": "CartClient.Load",
+   "target": "CartController.Get",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "Client.form",
+   "target": "OrderController.form",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "Client.order",
+   "target": "OrderController.cancel",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "Client.order",
+   "target": "OrderController.get",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "StockApi.level",
+   "target": "StockResource.level",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "bill",
+   "target": "InvoiceController.show",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "poll",
+   "target": "getUser",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "poll",
+   "target": "health",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "sync",
+   "target": "ProfilesController.show",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "tags",
+   "target": "list_tags",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?Rails.application(...).routes",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?Rails.application(...).routes(...).draw",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "CartClient",
+   "target": "<dotnet-stdlib>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "CartClient.Load",
+   "target": "<dotnet-stdlib>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "CartController",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "CartController.Get",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Client",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Client.form",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Client.order",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Client.wrongMethod",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrderController",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrderController.cancel",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrderController.form",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrderController.get",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "StockApi.level",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "StockResource",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "StockResource.clear",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "StockResource.level",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "app",
+   "target": "?Router.new",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "app",
+   "target": "?Router.new(...).route",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "app",
+   "target": "?get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "app",
+   "target": "list_tags",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "bill",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "?v1.GET",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "getUser",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "health",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "poll",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "sync",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "tags",
+   "target": "?client.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "tags",
+   "target": "?client.get(...).send",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "tags",
+   "target": "?reqwest.Client.new",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "imports",
+   "source": "laravel/routes/web.php",
+   "target": "laravel/app/InvoiceController.php",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "rust/main.rs",
+   "target": "?axum::Router",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "imports",
+   "source": "rust/main.rs",
+   "target": "?axum::routing::get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "inherits",
+   "source": "CartController",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "inherits",
+   "source": "ProfilesController",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "clients/Cart.cs",
+   "target": "<dotnet-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "clients/Client.java",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "clients/StockApi.java",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "clients/bill.php",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "clients/poll.go",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "clients/sync.rb",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "dotnet/CartController.cs",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "goapi/main.go",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "goapi/main.go",
+   "target": "<go-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "jaxrs/StockResource.java",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "laravel/routes/web.php",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "spring/OrderController.java",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

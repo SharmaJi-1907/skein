@@ -1,0 +1,229 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<python-stdlib>",
+   "path": "<python-stdlib>"
+  },
+  {
+   "kind": "class",
+   "q": "Invoice",
+   "path": "app/models.py"
+  },
+  {
+   "kind": "class",
+   "q": "Invoice.Meta",
+   "path": "app/models.py"
+  },
+  {
+   "kind": "file",
+   "q": "app/models.py",
+   "path": "app/models.py"
+  },
+  {
+   "kind": "file",
+   "q": "app/repo.py",
+   "path": "app/repo.py"
+  },
+  {
+   "kind": "function",
+   "q": "audit",
+   "path": "app/repo.py"
+  },
+  {
+   "kind": "function",
+   "q": "find_user",
+   "path": "app/repo.py"
+  },
+  {
+   "kind": "function",
+   "q": "invoices",
+   "path": "app/repo.py"
+  },
+  {
+   "kind": "function",
+   "q": "report",
+   "path": "app/repo.py"
+  },
+  {
+   "kind": "function",
+   "q": "user_orders",
+   "path": "app/repo.py"
+  },
+  {
+   "kind": "file",
+   "q": "migrations/001_init.sql",
+   "path": "migrations/001_init.sql"
+  },
+  {
+   "kind": "file",
+   "q": "svc/store.ts",
+   "path": "svc/store.ts"
+  },
+  {
+   "kind": "function",
+   "q": "legacy",
+   "path": "svc/store.ts"
+  },
+  {
+   "kind": "function",
+   "q": "recent",
+   "path": "svc/store.ts"
+  },
+  {
+   "kind": "global",
+   "q": "db",
+   "path": "svc/store.ts"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "svc/store.ts"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "bridges_to",
+   "source": "find_user",
+   "target": "migrations/001_init.sql",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "invoices",
+   "target": "Invoice",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "recent",
+   "target": "migrations/001_init.sql",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "user_orders",
+   "target": "migrations/001_init.sql",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "user_orders",
+   "target": "migrations/001_init.sql",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "audit",
+   "target": "?conn.execute",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "audit",
+   "target": "?conn.execute",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "find_user",
+   "target": "<python-stdlib>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "find_user",
+   "target": "?conn.execute(...)().fetchone",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "invoices",
+   "target": "?conn.execute",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "invoices",
+   "target": "?conn.execute(...)().fetchall",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "legacy",
+   "target": "?pool.query",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "recent",
+   "target": "?db",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "recent",
+   "target": "?db(...).limit",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "report",
+   "target": "?log",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "report",
+   "target": "?log",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "user_orders",
+   "target": "?conn.execute",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "user_orders",
+   "target": "?conn.execute(...)().fetchall",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "inherits",
+   "source": "Invoice",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "app/models.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "app/repo.py",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "svc/store.ts",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

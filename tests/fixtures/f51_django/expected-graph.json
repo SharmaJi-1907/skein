@@ -1,0 +1,330 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "file",
+   "q": "blog/__init__.py",
+   "path": "blog/__init__.py"
+  },
+  {
+   "kind": "class",
+   "q": "Post",
+   "path": "blog/models.py"
+  },
+  {
+   "kind": "file",
+   "q": "blog/models.py",
+   "path": "blog/models.py"
+  },
+  {
+   "kind": "class",
+   "q": "BlogTests",
+   "path": "blog/tests.py"
+  },
+  {
+   "kind": "file",
+   "q": "blog/tests.py",
+   "path": "blog/tests.py"
+  },
+  {
+   "kind": "method",
+   "q": "BlogTests.test_index",
+   "path": "blog/tests.py"
+  },
+  {
+   "kind": "method",
+   "q": "BlogTests.test_missing",
+   "path": "blog/tests.py"
+  },
+  {
+   "kind": "file",
+   "q": "blog/urls.py",
+   "path": "blog/urls.py"
+  },
+  {
+   "kind": "global",
+   "q": "urlpatterns",
+   "path": "blog/urls.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "blog/urls.py"
+  },
+  {
+   "kind": "class",
+   "q": "ArchiveView",
+   "path": "blog/views.py"
+  },
+  {
+   "kind": "file",
+   "q": "blog/views.py",
+   "path": "blog/views.py"
+  },
+  {
+   "kind": "function",
+   "q": "about",
+   "path": "blog/views.py"
+  },
+  {
+   "kind": "function",
+   "q": "detail",
+   "path": "blog/views.py"
+  },
+  {
+   "kind": "function",
+   "q": "feed",
+   "path": "blog/views.py"
+  },
+  {
+   "kind": "function",
+   "q": "index",
+   "path": "blog/views.py"
+  },
+  {
+   "kind": "method",
+   "q": "ArchiveView.get",
+   "path": "blog/views.py"
+  },
+  {
+   "kind": "file",
+   "q": "frontend/client.js",
+   "path": "frontend/client.js"
+  },
+  {
+   "kind": "function",
+   "q": "load",
+   "path": "frontend/client.js"
+  },
+  {
+   "kind": "file",
+   "q": "mysite/__init__.py",
+   "path": "mysite/__init__.py"
+  },
+  {
+   "kind": "file",
+   "q": "mysite/urls.py",
+   "path": "mysite/urls.py"
+  },
+  {
+   "kind": "global",
+   "q": "urlpatterns",
+   "path": "mysite/urls.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "mysite/urls.py"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "bridges_to",
+   "source": "BlogTests.test_index",
+   "target": "index",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "load",
+   "target": "ArchiveView",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "load",
+   "target": "about",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "load",
+   "target": "detail",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "load",
+   "target": "feed",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?views.ArchiveView.as_view",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "about",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "detail",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "feed",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "index",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "ArchiveView.get",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "BlogTests.test_index",
+   "target": "?self.client.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "BlogTests.test_missing",
+   "target": "?self.client.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "about",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "detail",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "detail",
+   "target": "?Post.objects.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "feed",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "index",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "imports",
+   "source": "blog/urls.py",
+   "target": "blog/__init__.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "blog/urls.py",
+   "target": "blog/views.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "blog/views.py",
+   "target": "blog/models.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "mysite/urls.py",
+   "target": "blog/__init__.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "mysite/urls.py",
+   "target": "blog/views.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "ArchiveView",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "inherits",
+   "source": "BlogTests",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "inherits",
+   "source": "Post",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "blog/models.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "blog/tests.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "blog/urls.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "blog/views.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "blog/views.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "mysite/urls.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}
