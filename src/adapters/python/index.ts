@@ -553,9 +553,9 @@ class FileContext {
       const typeNode = a.childForFieldName("type");
       let t: string | null = null;
       if (typeNode) t = typeNode.text;
-      else if (right.type === "identifier" && params.annotations[right.text]) t = params.annotations[right.text]!;
+      else if (right.type === "identifier" && Object.hasOwn(params.annotations, right.text)) t = params.annotations[right.text]!; // own keys only (a name like `constructor`)
       else if (right.type === "call") { const fn = right.childForFieldName("function"); if (fn && isDottedName(fn) && /^[A-Z]/.test(fn.text.split(".").pop() ?? "")) t = fn.text; }
-      if (t && !attrTypes[attr.text]) attrTypes[attr.text] = t;
+      if (t && !Object.hasOwn(attrTypes, attr.text)) attrTypes[attr.text] = t;
     }
     if (Object.keys(attrTypes).length) cls.meta.attrTypes = attrTypes; else delete cls.meta.attrTypes;
     if (cls.meta && Object.keys(cls.meta).length === 0) delete cls.meta;
