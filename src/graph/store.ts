@@ -4,7 +4,9 @@ import * as path from "node:path";
 import { SCHEMA_SQL, SCHEMA_VERSION } from "./schema.js";
 import type { Anchor, Confidence, Fact, GraphEdge, GraphNode, NodeKind, ParseFailure } from "../domain/kinds.js";
 import { weakest } from "../domain/confidence.js";
-import { edgeId } from "../domain/ids.js";
+import { edgeId, nodeId } from "../domain/ids.js";
+import { LEVEL3_EDGE_KINDS_SQL, LEVEL3_NODE_KINDS_SQL } from "../domain/kinds.js";
+import type { UnitBody } from "../adapters/contract.js";
 
 /**
  * The one graph store (D1, D16). SQLite via node:sqlite. Recursive CTEs answer the impact query.
@@ -202,6 +204,7 @@ export class GraphStore {
     if (q.qualifiedName !== undefined) { where.push("qualified_name = ?"); args.push(q.qualifiedName); }
     if (q.path !== undefined) { where.push("path = ?"); args.push(q.path); }
     if (q.kind !== undefined) { where.push("kind = ?"); args.push(q.kind); }
+    else where.push(`kind NOT IN (${LEVEL3_NODE_KINDS_SQL})`); // Level-3 rows only when asked for by kind
     const sql = `SELECT * FROM nodes ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY path, start_line LIMIT ?`;
     args.push(q.limit ?? 500);
     return (this.db.prepare(sql).all(...(args as never[])) as unknown as NodeRow[]).map(rowToNode);
@@ -209,21 +212,22 @@ export class GraphStore {
   searchNodes(text: string, limit = 50): GraphNode[] {
     const like = `%${text.replace(/[%_]/g, (m) => "\\" + m)}%`;
     return (this.db.prepare(`SELECT * FROM nodes WHERE (name LIKE ? ESCAPE '\\' OR qualified_name LIKE ? ESCAPE '\\' OR path LIKE ? ESCAPE '\\')
-      AND kind NOT IN ('folder') ORDER BY CASE WHEN name = ? THEN 0 WHEN name LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END, length(name), path LIMIT ?`)
+      AND kind NOT IN ('folder',${LEVEL3_NODE_KINDS_SQL}) ORDER BY CASE WHEN name = ? THEN 0 WHEN name LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END, length(name), path LIMIT ?`)
       .all(like, like, like, text, `${text}%`, limit) as unknown as NodeRow[]).map(rowToNode);
   }
   children(parentId: string): GraphNode[] {
-    return (this.db.prepare("SELECT * FROM nodes WHERE parent_id = ? ORDER BY kind, name").all(parentId) as unknown as NodeRow[]).map(rowToNode);
+    return (this.db.prepare(`SELECT * FROM nodes WHERE parent_id = ? AND kind NOT IN (${LEVEL3_NODE_KINDS_SQL}) ORDER BY kind, name`).all(parentId) as unknown as NodeRow[]).map(rowToNode);
   }
   nodesInFile(relPath: string): GraphNode[] {
-    return (this.db.prepare("SELECT * FROM nodes WHERE path = ? AND kind NOT IN ('file','folder','library_wall') ORDER BY start_line").all(relPath) as unknown as NodeRow[]).map(rowToNode);
+    return (this.db.prepare(`SELECT * FROM nodes WHERE path = ? AND kind NOT IN ('file','folder','library_wall',${LEVEL3_NODE_KINDS_SQL}) ORDER BY start_line`).all(relPath) as unknown as NodeRow[]).map(rowToNode);
   }
   fileNode(relPath: string): GraphNode | null {
     const row = this.stmt("SELECT * FROM nodes WHERE path = ? AND kind = 'file'").get(relPath) as NodeRow | undefined;
     return row ? rowToNode(row) : null;
   }
-  countNodes(): number { return (this.db.prepare("SELECT count(*) c FROM nodes").get() as { c: number }).c; }
-  countEdges(): number { return (this.db.prepare("SELECT count(*) c FROM edges").get() as { c: number }).c; }
+  /** Level 1/2 counts: Level-3 rows (cached on demand) are not part of the index size. */
+  countNodes(): number { return (this.db.prepare(`SELECT count(*) c FROM nodes WHERE kind NOT IN (${LEVEL3_NODE_KINDS_SQL})`).get() as { c: number }).c; }
+  countEdges(): number { return (this.db.prepare(`SELECT count(*) c FROM edges WHERE kind NOT IN (${LEVEL3_EDGE_KINDS_SQL})`).get() as { c: number }).c; }
 
   // ----- edges -----
   insertEdge(e: GraphEdge): void {
@@ -570,12 +574,14 @@ export class GraphStore {
   viewLevel2(fileNodeId: string): ViewSlice | null {
     const file = this.getNode(fileNodeId);
     if (!file || file.kind !== "file" || !file.anchor) return null;
-    const inner = this.nodesInFile(file.anchor.path);
+    // Level 2 never shows the inside of a unit (Level-3 rows are cached in the same store on demand)
+    const inner = this.nodesInFile(file.anchor.path).filter((n) => !LEVEL3_KINDS.has(n.kind as string));
     const ids = new Set([file.id, ...inner.map((n) => n.id)]);
     const edges: GraphEdge[] = []; const external: ViewSlice["external"] = [];
     const rows = this.db.prepare("SELECT * FROM edges WHERE path = ? OR source_id = ?").all(file.anchor.path, file.id) as unknown as EdgeRow[];
     for (const r of rows) {
       const e = rowToEdge(r);
+      if (LEVEL3_EDGE_KINDS.has(e.kind as string) || !ids.has(e.sourceId) && e.sourceId !== file.id) continue;
       if (e.targetId && ids.has(e.targetId)) edges.push(e);
       else if (e.targetId) { const t = this.getNode(e.targetId); if (t) external.push({ edge: e, target: t }); }
       else edges.push(e); // unknown edge: drawn as a dangling stub
@@ -625,6 +631,13 @@ export class GraphStore {
     // visible = root + children of open folders
     const vis: StructRow[] = [];
     if (root) { vis.push(root); for (const r of rows) if (r.parent_id && open.has(r.parent_id)) vis.push(r); }
+    // Files expanded in place (their ids arrive in expandFolders): their symbols join the slice, parented as stored.
+    const expandedFiles = new Map<string, string>(); // file id -> path
+    for (const id of opts.expandFolders ?? []) { const r = byId.get(id); if (r?.kind === "file" && r.path !== null && vis.some((v) => v.id === id)) expandedFiles.set(id, r.path); }
+    const symRows: StructRow[] = [];
+    for (const p of expandedFiles.values()) symRows.push(...(this.db.prepare(`SELECT id, kind, name, qualified_name, language, path, start_line, end_line, parent_id, is_wall FROM nodes
+      WHERE path = ? AND kind NOT IN (${STRUCTURE_KINDS_SQL}) ORDER BY start_line`).all(p) as unknown as StructRow[]));
+    vis.push(...symRows);
     const visIdx = new Map(vis.map((r, i) => [r.id, i]));
     const visibleAncestor = (id: string): number => {
       let cur: string | null = id;
@@ -641,15 +654,36 @@ export class GraphStore {
       else if (r.kind === "folder") { b.weight[i] = filesBelow.get(r.id) ?? 0; if (!open.has(r.id) && (kids.get(r.id)?.length ?? 0) > 0) b.flags[i]! |= FLAG_COLLAPSED; }
     });
     const dependents = new Map<number, Set<number>>();
+    const fileIdOfPath = new Map(fileRows.map((r) => [r.path, r.id]));
     for (const e of fileOf.edges) {
+      if (expandedFiles.has(e.s) || expandedFiles.has(e.t)) continue; // drawn at symbol level below
       const a = visibleAncestor(e.s), t = visibleAncestor(e.t);
       if (a < 0 || t < 0 || a === t) continue;
       b.addEdge(agg, a, t, e.kind, e.confidence as Confidence, e.c);
       let d = dependents.get(t); if (!d) dependents.set(t, d = new Set()); d.add(a);
     }
+    // links touching an expanded file, endpoint by endpoint: a visible symbol, else the (visible ancestor of the) file
+    if (expandedFiles.size) {
+      const endpoint = (id: string, path: string | null): number => { const i = visIdx.get(id); if (i !== undefined) return i; const f = path !== null ? fileIdOfPath.get(path) : undefined; return visibleAncestor(f ?? id); };
+      const seenEdge = new Set<string>();
+      for (const p of expandedFiles.values()) {
+        const rows = this.db.prepare(`SELECT e.id, e.source_id s, e.target_id t, e.kind, e.confidence, sn.path sp, tn.path tp FROM edges e JOIN nodes sn ON sn.id = e.source_id JOIN nodes tn ON tn.id = e.target_id
+          WHERE e.kind IN ${DEP_KINDS_SQL} AND e.target_id IS NOT NULL AND (sn.path = ? OR tn.path = ?)`).all(p, p) as { id: string; s: string; t: string; kind: string; confidence: string; sp: string | null; tp: string | null }[];
+        for (const e of rows) {
+          if (seenEdge.has(e.id)) continue; seenEdge.add(e.id);
+          const a = endpoint(e.s, e.sp), t = endpoint(e.t, e.tp);
+          if (a < 0 || t < 0 || a === t) continue;
+          b.addEdge(agg, a, t, e.kind, e.confidence as Confidence, 1);
+          let d = dependents.get(t); if (!d) dependents.set(t, d = new Set()); d.add(a);
+        }
+      }
+    }
     for (const [t, d] of dependents) b.fanIn[t] = d.size;
     let unknownTotal = 0;
-    for (const u of fileOf.unknown) { unknownTotal += u.c; const i = visibleAncestor(u.s); if (i >= 0) b.unk[i]! += u.c; }
+    for (const u of fileOf.unknown) { unknownTotal += u.c; if (expandedFiles.has(u.s)) continue; const i = visibleAncestor(u.s); if (i >= 0) b.unk[i]! += u.c; }
+    for (const p of expandedFiles.values()) for (const u of this.db.prepare(`SELECT e.source_id s, count(*) c FROM edges e JOIN nodes n ON n.id = e.source_id WHERE n.path = ? AND e.confidence = 'unknown' AND e.kind IN ${DEP_KINDS_SQL} GROUP BY e.source_id`).all(p) as { s: string; c: number }[]) {
+      const i = visIdx.get(u.s) ?? visIdx.get(fileIdOfPath.get(p) ?? ""); if (i !== undefined) b.unk[i]! += u.c;
+    }
     const s = b.finish();
     s.aggregated = aggregated;
     s.totals = { files: fileRows.length, symbols: [...symCount.values()].reduce((x, y) => x + y, 0), unknownEdges: unknownTotal, walls: rows.filter((r) => r.kind === "library_wall").length };
@@ -747,6 +781,66 @@ export class GraphStore {
   }
 
   /** Dependency edges with both ends mapped to their file (or wall); unknown edges counted per source file. */
+  // ----- Level 3 (docs/level3.md): the inside of one unit, computed on demand and cached here -----
+
+  /**
+   * Make sure the Level-3 rows of `unit` match the current content of its file. Cache key: unit id + file content hash
+   * (meta table, `level3:<unit id>`). A re-index of a changed file clears its rows (clearFileContents, by path).
+   * `compute` re-parses the file with the language's adapter (D17: the store never parses).
+   */
+  ensureLevel3(unit: GraphNode, compute: () => UnitBody | null): { cached: boolean; supported: boolean; limitations: string[] } {
+    const path = unit.anchor?.path; if (!path) return { cached: false, supported: false, limitations: ["the unit has no source location"] };
+    const hash = this.getFileHash(path) ?? "";
+    const key = `level3:${unit.id}`;
+    const prevRaw = this.getMeta(key);
+    if (prevRaw) {
+      try {
+        const prev = JSON.parse(prevRaw) as { hash: string; supported: boolean; limitations: string[] };
+        if (prev.hash === hash) return { cached: true, supported: prev.supported, limitations: prev.limitations };
+      } catch { /* recompute */ }
+    }
+    const body = compute();
+    const state = { hash, supported: body !== null, limitations: body?.limitations ?? [] };
+    this.transaction(() => {
+      this.db.prepare(`DELETE FROM edges WHERE kind IN (${LEVEL3_EDGE_KINDS_SQL}) AND (source_id = ? OR source_id IN (SELECT id FROM nodes WHERE parent_id = ? AND kind IN (${LEVEL3_NODE_KINDS_SQL})))`).run(unit.id, unit.id);
+      this.db.prepare(`DELETE FROM nodes WHERE parent_id = ? AND kind IN (${LEVEL3_NODE_KINDS_SQL})`).run(unit.id);
+      if (body) this.insertLevel3(unit, path, body);
+      this.setMeta(key, JSON.stringify(state));
+    });
+    return { cached: false, supported: state.supported, limitations: state.limitations };
+  }
+
+  private insertLevel3(unit: GraphNode, path: string, b: UnitBody): void {
+    const varIds: string[] = []; const stepIds: string[] = [];
+    const node = (kind: GraphNode["kind"], name: string, line: number, col: number, endLine: number, meta: Record<string, unknown>): string => {
+      const id = nodeId(kind, unit.id, `${line}:${col}`);
+      this.insertNode({ id, kind, name, qualifiedName: `${unit.qualifiedName}#${kind}:${line}:${col}`, language: unit.language, anchor: { path, startLine: line, endLine: Math.max(line, endLine) },
+        parentId: unit.id, isWall: false, isOwnCode: true, meta: { ...meta, col } });
+      return id;
+    };
+    for (const v of b.vars) varIds.push(node(v.kind, v.name, v.line, v.col, v.line, v.meta));
+    for (const st of b.steps) stepIds.push(node(st.kind, st.label, st.line, st.col, st.endLine, { ...st.meta, endCol: st.endCol }));
+    const edge = (kind: GraphEdge["kind"], s: string, t: string, line: number, meta?: Record<string, unknown>) => {
+      const label = (meta?.label as string | undefined) ?? null;
+      this.insertEdge({ id: edgeId(kind, s, t, label, path, line), kind, sourceId: s, targetId: t, rawTarget: null, confidence: "certain", authority: "static-syntax", reason: null,
+        anchor: { path, startLine: line, endLine: line }, conditional: false, ...(meta ? { meta } : {}) });
+    };
+    for (const f of b.flows) {
+      const s = f.from < 0 ? unit.id : stepIds[f.from]; const t = stepIds[f.to];
+      if (!s || !t) continue;
+      edge("flows_to", s, t, f.from < 0 ? (unit.anchor?.startLine ?? b.steps[f.to]!.line) : b.steps[f.from]!.line, { label: f.label });
+    }
+    for (const [si, vi] of b.reads) { const s = stepIds[si], t = varIds[vi]; if (s && t) edge("reads_local", s, t, b.steps[si]!.line); }
+    for (const [si, vi] of b.writes) { const s = stepIds[si], t = varIds[vi]; if (s && t) edge("writes_local", s, t, b.steps[si]!.line); }
+  }
+
+  /** The cached Level-3 rows of a unit: its parameters, locals and steps, and the flows_to / reads_local / writes_local edges among them. */
+  level3Rows(unitId: string): { nodes: GraphNode[]; edges: GraphEdge[] } {
+    const nodes = (this.db.prepare(`SELECT * FROM nodes WHERE parent_id = ? AND kind IN (${LEVEL3_NODE_KINDS_SQL}) ORDER BY start_line, json_extract(meta,'$.col'), kind`).all(unitId) as unknown as NodeRow[]).map(rowToNode);
+    const edges = (this.db.prepare(`SELECT * FROM edges WHERE kind IN (${LEVEL3_EDGE_KINDS_SQL}) AND (source_id = ? OR source_id IN (SELECT id FROM nodes WHERE parent_id = ? AND kind IN (${LEVEL3_NODE_KINDS_SQL}))) ORDER BY start_line, kind, id`).all(unitId, unitId) as unknown as EdgeRow[]).map(rowToEdge);
+    return { nodes, edges };
+  }
+
   private fileRollupEdges(): { edges: { s: string; t: string; kind: string; confidence: string; c: number }[]; unknown: { s: string; c: number }[] } {
     // One scan of nodes and one of edges; the join-based SQL version took seconds on 20,000 symbols.
     const fileOfPath = new Map<string, string>();
@@ -771,8 +865,13 @@ export class GraphStore {
 
 // ----- compact slice format -----
 export const DEFAULT_BUDGET = { files: 6000, symbols: 25000, edges: 80000 } as const;
-/** Symbols are every node kind except the structure kinds, so kinds added later (config keys, tables) show up too. */
-const STRUCTURE_KINDS_SQL = "'folder','file','library_wall'";
+/**
+ * Symbols are every node kind except the structure kinds and the Level-3 kinds (the inside of one unit, computed on
+ * demand), so kinds added later for Levels 1 and 2 (config keys, tables) show up without another change here.
+ */
+const LEVEL3_KINDS = new Set(["parameter", "local", "statement", "branch", "loop", "exit"]);
+const LEVEL3_EDGE_KINDS = new Set(["flows_to", "reads_local", "writes_local"]);
+const STRUCTURE_KINDS_SQL = "'folder','file','library_wall','parameter','local','statement','branch','loop','exit'";
 const DEP_KINDS_SQL = "('imports','uses_library','calls','inherits','reads_global','writes_global','bridges_to')";
 export const FLAG_WALL = 1, FLAG_STUB = 2, FLAG_COLLAPSED = 4;
 const CONF_CODE: Record<Confidence, number> = { certain: 0, probable: 1, unknown: 2 };

@@ -92,7 +92,7 @@ export function planApi(root: string, p: ApiPath, q: Record<string, string>, bod
         const maxEdges = num(q.maxEdges, 1, 2_000_000); if (maxEdges !== undefined) args.maxEdges = maxEdges;
         return { kind: "tool", tool: "get_view", args };
       }
-      const args: Record<string, unknown> = { root, level: q.level === "2" ? 2 : 1, expandFolders: (q.expand ?? "").split(",").filter(Boolean) };
+      const args: Record<string, unknown> = { root, level: q.level === "3" ? 3 : q.level === "2" ? 2 : 1, expandFolders: (q.expand ?? "").split(",").filter(Boolean) };
       if (q.focus) args.focusNodeId = q.focus;
       return { kind: "tool", tool: "get_view", args };
     }

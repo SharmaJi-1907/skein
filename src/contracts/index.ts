@@ -44,8 +44,8 @@ export const ListBridgesInput = IndexRefInput.extend({
 });
 export const ExplainEdgeInput = IndexRefInput.extend({ edgeId: z.string() });
 export const GetViewInput = IndexRefInput.extend({
-  level: z.union([z.literal(1), z.literal(2)]),
-  focusNodeId: z.string().optional().describe("Level 2: the file node to open"),
+  level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  focusNodeId: z.string().optional().describe("Level 2: the file node to open. Level 3: the function, method or module-code node whose inside to show (docs/level3.md)"),
   expandFolders: z.array(z.string()).optional(),
   scope: z.enum(["overview", "symbols", "file"]).optional().describe("Viewer scopes (compact columnar format): overview = every file clustered by folder; symbols = every class/function/method grouped by file; file = Level 2. When set, `level` is ignored."),
   folder: z.string().optional().describe("scope symbols: limit to one folder (workspace-relative path)"),

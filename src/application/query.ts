@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { GraphStore, DEFAULT_BUDGET, type CompactSlice, type ImpactResult } from "../graph/store.js";
-import type { Confidence, Fact, GraphEdge, GraphNode } from "../domain/kinds.js";
+import { LEVEL3_EDGE_KINDS, type Confidence, type Fact, type GraphEdge, type GraphNode } from "../domain/kinds.js";
 import { atLeast } from "../domain/confidence.js";
 import { indexPathFor } from "./paths.js";
 
@@ -57,11 +57,56 @@ export function impactReport(store: GraphStore, nodeId: string, direction: "back
   };
 }
 
+/** Wrapper types whose first type argument is the interesting one (Optional[Foo] → Foo, Vec<Foo> → Foo). */
+const TYPE_WRAPPERS = new Set(["Optional", "List", "list", "Sequence", "Iterable", "Set", "set", "FrozenSet", "Tuple", "tuple", "Array", "ReadonlyArray", "Vec", "VecDeque", "Option", "Box", "Rc", "Arc", "RefCell", "Cell", "Promise", "Future", "Mono", "Flux", "Lazy", "Ref", "Final", "ClassVar", "Annotated", "std::vector", "std::shared_ptr", "std::unique_ptr", "std::optional", "vector", "shared_ptr", "unique_ptr", "optional", "IEnumerable", "ICollection", "IList", "Collection", "Iterator"]);
+/** The class name a declared type refers to, or null for primitives and unreadable types. Text only: no resolution. */
+export function typeName(t: string): string | null {
+  let x = t.trim().replace(/^(const|readonly|final|mut|volatile)\s+/, "").replace(/[*&?]+$|^[*&]+|\[\]$/g, "").trim();
+  for (let k = 0; k < 4; k++) {
+    const m = x.match(/^([A-Za-z_][\w.:]*)\s*[<[](.*)[>\]]$/s);
+    if (!m) break;
+    const outer = m[1]!, inner = m[2]!.split(",")[0]!.trim();
+    if (TYPE_WRAPPERS.has(outer) || TYPE_WRAPPERS.has(outer.split(/[.:]+/).pop()!)) x = inner.replace(/[*&?]+$|^[*&]+/g, "").trim(); else { x = outer; break; }
+  }
+  const last = x.split(/\.|::|\\/).pop() ?? "";
+  return /^[A-Za-z_]\w*$/.test(last) ? last : null;
+}
+
+/**
+ * Class fields with their declared types (generic adapters: meta.fieldTypes; Python: self-attribute types in
+ * meta.attrTypes), each linked to the project class it names when exactly one class of that name exists in the same
+ * language (a same-file class wins). Several or none: the type is shown as text with the candidate count. Plus the
+ * places that construct the class (calls edges targeting it).
+ */
+function classFields(store: GraphStore, cls: GraphNode, incoming: GraphEdge[]) {
+  const declared = (cls.meta?.fieldTypes ?? {}) as Record<string, string>;
+  const attrs = (cls.meta?.attrTypes ?? {}) as Record<string, string>;
+  const rows: { name: string; type: string; from: "declared" | "self-attribute"; target: ReturnType<typeof summary> | null; candidates: number }[] = [];
+  const seen = new Set<string>();
+  const add = (name: string, type: unknown, from: "declared" | "self-attribute") => {
+    if (seen.has(name) || typeof type !== "string") return; seen.add(name);
+    const tn = typeName(type);
+    let target: GraphNode | null = null, candidates = 0;
+    if (tn) {
+      const all = store.findNodes({ name: tn, kind: "class", limit: 50 }).filter((c) => c.language === cls.language);
+      const sameFile = all.filter((c) => c.anchor?.path === cls.anchor?.path);
+      candidates = all.length;
+      if (sameFile.length === 1) target = sameFile[0]!; else if (all.length === 1) target = all[0]!;
+    }
+    rows.push({ name, type, from, target: target ? summary(target) : null, candidates });
+  };
+  for (const [k, v] of Object.entries(declared)) add(k, v, "declared");
+  for (const [k, v] of Object.entries(attrs)) add(k, v, "self-attribute");
+  const constructedIn = incoming.filter((e) => e.kind === "calls").map((e) => { const o = store.getNode(e.sourceId); return { edge: e, other: o ? summary(o) : null }; });
+  return { fields: rows, constructedIn };
+}
+
 export async function nodeDetail(store: GraphStore, root: string, nodeId: string, includeSource = false) {
   const node = store.getNode(nodeId);
   if (!node) return null;
-  const outgoing = store.edgesFrom(nodeId).filter((e) => e.kind !== "contains");
-  const incoming = store.edgesTo(nodeId).filter((e) => e.kind !== "contains");
+  const notL12 = new Set<string>(["contains", ...LEVEL3_EDGE_KINDS]);
+  const outgoing = store.edgesFrom(nodeId).filter((e) => !notL12.has(e.kind));
+  const incoming = store.edgesTo(nodeId).filter((e) => !notL12.has(e.kind));
   const children = store.children(nodeId);
   const parent = node.parentId ? store.getNode(node.parentId) : null;
   const named = (edges: GraphEdge[], side: "source" | "target") => edges.map((e) => {
@@ -82,7 +127,8 @@ export async function nodeDetail(store: GraphStore, root: string, nodeId: string
       source = { path: node.anchor.path, startLine: s, endLine: e, text: lines.slice(s - 1, e).join("\n") };
     } catch { source = null; }
   }
-  return { node, parent: parent ? summary(parent) : null, children: children.map(summary), outgoing: named(outgoing, "target"), incoming: named(incoming, "source"), source };
+  const extra = node.kind === "class" ? classFields(store, node, incoming) : {};
+  return { node, parent: parent ? summary(parent) : null, children: children.map(summary), outgoing: named(outgoing, "target"), incoming: named(incoming, "source"), source, ...extra };
 }
 
 /**
@@ -188,6 +234,94 @@ export function viewSlice(store: GraphStore, level: 1 | 2, focusNodeId?: string,
   const v = store.viewLevel2(focusNodeId);
   if (!v) return null;
   return { ...v, coverage: { status: "complete" as const, limitations: v.edges.some((e) => e.confidence === "unknown") ? ["unknown edges are shown as dangling stubs"] : [] } };
+}
+
+// ----- Level 3 (docs/level3.md): the inside of one unit, flat -----
+
+export const LEVEL3_MAX_NODES = 2000;
+export interface StepCall { edgeId: string; rawTarget: string | null; targetId: string | null; confidence: Confidence }
+
+/** Read one source file of the workspace, refusing anything that resolves outside it (the index may be crafted). */
+async function readWorkspaceFile(root: string, relPath: string): Promise<string | null> {
+  try {
+    const base = await fs.realpath(root);
+    const file = await fs.realpath(path.resolve(base, relPath));
+    if (file === base || !file.startsWith(base.endsWith(path.sep) ? base : base + path.sep)) return null;
+    return await fs.readFile(file, "utf8");
+  } catch { return null; }
+}
+
+/**
+ * Level 3 of a function, method or module code: parameters, locals, steps and flows, cached in the store on first use
+ * (ensureLevel3: unit id + file content hash). Calls are not new edges: the unit's `calls` edges are attributed to steps
+ * by line. `root` is the folder source text is read from (sourceRoot).
+ */
+export async function level3Slice(store: GraphStore, root: string, unitId: string) {
+  const unit = store.getNode(unitId);
+  if (!unit || !["function", "method", "module_code"].includes(unit.kind) || !unit.anchor) return null;
+  const limitations: string[] = [];
+  const { adapterFor } = await import("./index.js");
+  const adapter = adapterFor(unit.language);
+  let text: string | null = null;
+  if (adapter?.parseUnit) { await adapter.init(); text = await readWorkspaceFile(root, unit.anchor.path); }
+  const st = store.ensureLevel3(unit, () => (adapter?.parseUnit && text !== null ? adapter.parseUnit(unit.anchor!.path, text, unit.anchor!.startLine, unit.anchor!.endLine, unit.qualifiedName) : null));
+  let { nodes, edges } = store.level3Rows(unit.id);
+  if (!st.supported) {
+    limitations.push(!adapter?.parseUnit ? `Level 3 is not available for ${unit.language} yet; only the parameters are listed` : text === null ? "the source file could not be read; only the parameters are listed" : unit.meta?.macro ? "a macro has no statements to chart; only its parameters are listed" : "the unit could not be located in its file; only the parameters are listed");
+    const params = (unit.meta?.params as string[] | undefined) ?? [];
+    nodes = params.map((name, i) => ({ id: `${unit.id}#p${i}`, kind: "parameter" as const, name, qualifiedName: `${unit.qualifiedName}#parameter:${i}`, language: unit.language,
+      anchor: { path: unit.anchor!.path, startLine: unit.anchor!.startLine, endLine: unit.anchor!.startLine }, parentId: unit.id, isWall: false, isOwnCode: true, meta: { position: i } }));
+    edges = [];
+  }
+  limitations.push(...st.limitations);
+  if (nodes.length > LEVEL3_MAX_NODES) {
+    const keep = new Set(nodes.slice(0, LEVEL3_MAX_NODES).map((n) => n.id));
+    limitations.push(`the unit has ${nodes.length} Level-3 nodes; only the first ${LEVEL3_MAX_NODES} are returned`);
+    nodes = nodes.filter((n) => keep.has(n.id));
+    edges = edges.filter((e) => (e.sourceId === unit.id || keep.has(e.sourceId)) && (!e.targetId || keep.has(e.targetId)));
+  }
+  // calls of the unit, attributed to the innermost step on their line
+  const steps: Record<string, { calls: StepCall[] }> = {};
+  const stepNodes = nodes.filter((n) => n.kind === "statement" || n.kind === "branch" || n.kind === "loop" || n.kind === "exit");
+  for (const n of stepNodes) steps[n.id] = { calls: [] };
+  let ambiguous = 0; let unplaced = 0;
+  for (const e of store.edgesFrom(unit.id)) {
+    if (e.kind !== "calls" || !e.anchor) continue;
+    const line = e.anchor.startLine;
+    const cands = stepNodes.filter((n) => n.anchor!.startLine <= line && n.anchor!.endLine >= line);
+    if (!cands.length) { unplaced++; continue; }
+    const span = (n: GraphNode) => n.anchor!.endLine - n.anchor!.startLine;
+    const min = Math.min(...cands.map(span));
+    let inner = cands.filter((n) => span(n) === min);
+    if (inner.length > 1) {
+      // several steps on one line: the one whose own text names the callee; else the enclosing one, and say so
+      const callee = (e.rawTarget ?? "").split(/[.:]/).pop() ?? "";
+      const named = callee ? inner.filter((n) => new RegExp(`(^|[^\\w$])${callee.replace(/[$^\\.*+?()[\]{}|]/g, "\\$&")}(?![\\w$])`).test(String(n.meta?.text ?? ""))) : [];
+      const own = named.length > 1 ? named.filter((n) => !named.some((m) => m !== n && m.anchor!.startLine === n.anchor!.startLine && colWidth(m) < colWidth(n) && Number(m.meta?.col) >= Number(n.meta?.col))) : named;
+      if (own.length === 1) inner = own;
+      else { ambiguous++; inner = [inner.reduce((a, b) => (colWidth(b) > colWidth(a) ? b : a))]; }
+    }
+    steps[inner[0]!.id]!.calls.push({ edgeId: e.id, rawTarget: e.rawTarget, targetId: e.targetId, confidence: e.confidence });
+  }
+  if (ambiguous) limitations.push(`${ambiguous} call(s) are on a line shared by several steps; each is listed on the enclosing step`);
+  if (unplaced && st.supported) limitations.push(`${unplaced} call(s) of the unit are on lines outside its steps (parameter defaults, decorators) and are not attributed to a step`);
+  const recursive = recursionOf(store, unit.id);
+  const focus: GraphNode = recursive ? { ...unit, meta: { ...(unit.meta ?? {}), recursive } } : unit;
+  return { level: 3 as const, focus, nodes, edges, steps, coverage: { status: (limitations.length ? "partial" : "complete") as Coverage["status"], limitations } };
+}
+function colWidth(n: GraphNode): number { const m = n.meta ?? {}; return n.anchor!.endLine > n.anchor!.startLine ? 1e9 : Number(m.endCol ?? 0) - Number(m.col ?? 0); }
+
+/** "direct" when the unit calls itself; "indirect" when it is on a cycle of certain/probable calls (strongly connected component). */
+export function recursionOf(store: GraphStore, unitId: string): "direct" | "indirect" | null {
+  const rows = store.db.prepare("SELECT source_id s, target_id t FROM edges WHERE kind = 'calls' AND confidence <> 'unknown' AND target_id IS NOT NULL").all() as { s: string; t: string }[];
+  if (rows.some((r) => r.s === unitId && r.t === unitId)) return "direct";
+  const fwd = new Map<string, string[]>(); const back = new Map<string, string[]>();
+  for (const r of rows) { (fwd.get(r.s) ?? fwd.set(r.s, []).get(r.s)!).push(r.t); (back.get(r.t) ?? back.set(r.t, []).get(r.t)!).push(r.s); }
+  const reach = (m: Map<string, string[]>) => { const seen = new Set<string>(); const st = [...(m.get(unitId) ?? [])]; while (st.length) { const x = st.pop()!; if (seen.has(x)) continue; seen.add(x); st.push(...(m.get(x) ?? [])); } return seen; };
+  const f = reach(fwd); if (!f.size) return null;
+  const b = reach(back);
+  for (const x of f) if (x !== unitId && b.has(x)) return "indirect";
+  return f.has(unitId) ? "indirect" : null;
 }
 
 // ----- viewer scopes (D24): compact slices over the same store -----
