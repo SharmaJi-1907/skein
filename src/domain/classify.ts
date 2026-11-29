@@ -4,8 +4,10 @@ import type { Language, PathClass } from "./kinds.js";
  * Path classification (D6, T3). Pure. Works on workspace-relative forward-slash paths.
  */
 
+// `env` is not here: it is also an ordinary package name (`org.openbot.robot.env`, `src/env/`). A virtual environment
+// called `env` is still walled by its pyvenv.cfg marker (WALL_MARKER_FILES).
 const WALL_DIRS = new Set([
-  "node_modules", "site-packages", "dist-packages", "venv", ".venv", "env", ".env",
+  "node_modules", "site-packages", "dist-packages", "venv", ".venv", ".env",
   "vendor", "third_party", "third-party", "thirdparty", "3rdparty", "_vendor", "vendored", "bower_components", ".tox", ".nox",
   "Pods", ".gradle", "build/_deps", "_deps", "target/debug/deps", "target/release/deps",
   ".cargo/registry", "go/pkg/mod", "__pypackages__",
@@ -84,6 +86,9 @@ const EXT_LANG: Record<string, Language> = {
   ".yml": "yaml", ".yaml": "yaml", ".json": "json", ".toml": "toml", ".xml": "xml",
   ".md": "markdown", ".html": "html", ".htm": "html", ".css": "css", ".scss": "css", ".sql": "sql",
   ".cmake": "cmake", ".proto": "proto", ".launch": "launch",
+  // source languages with no adapter yet: detected so `coverage.limitations` names them instead of calling them "unknown"
+  // (`.m` is left out: it is Objective-C or MATLAB, and the extension alone cannot tell)
+  ".swift": "swift", ".dart": "dart", ".mm": "objc", ".vue": "vue", ".svelte": "svelte",
 };
 
 const NAME_LANG: Record<string, Language> = {
