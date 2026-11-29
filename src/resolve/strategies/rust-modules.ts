@@ -272,6 +272,9 @@ function externCrate(name: string, mod: Mod, L: Look): Ent | null {
 
 /** Resolve the first segment of a path in module `mod` (unit: the referencing function, for function-scoped `use`). */
 function first(name: string, mod: Mod, L: Look, allowExtern: boolean): Ent {
+  // Glob imports and `pub use` re-exports can form cycles between modules (dtolnay/semver overflowed the stack here).
+  // Every lookup step goes one level deeper; past the limit the name is unresolved, never guessed.
+  if (L.depth > 24) return { kind: "none", reason: "use chain too long or cyclic" };
   const { t } = L;
   if (name === "crate") return { kind: "mod", mod: crateRootMod(mod, t) };
   if (name === "self") return { kind: "mod", mod };
@@ -341,7 +344,7 @@ function pathEnt(segs: string[], mod: Mod, L: Look): Ent {
       if (it) { cur = { kind: "item", file: it.file, node: it.node, soft: null }; continue; }
       const ch = cur.mod.children.get(s);
       if (ch) { cur = { kind: "mod", mod: L.t.mods.get(ch)! }; continue; }
-      const sub = first(s, cur.mod, { ...L, unit: null }, false); // re-exports (`pub use`) and globs of that module
+      const sub = first(s, cur.mod, { ...L, depth: L.depth + 1, unit: null }, false); // re-exports (`pub use`) and globs of that module
       if (sub.kind === "item" || sub.kind === "mod" || sub.kind === "wall") { cur = sub; continue; }
       return { kind: "none", reason: `module ${cur.mod.path.length ? cur.mod.path.join("::") : "crate root"} has no item '${s}'` };
     }
