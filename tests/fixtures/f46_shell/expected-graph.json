@@ -1,0 +1,137 @@
+{
+ "nodes": [
+  {
+   "kind": "file",
+   "q": "README",
+   "path": "README"
+  },
+  {
+   "kind": "file",
+   "q": "deploy",
+   "path": "deploy"
+  },
+  {
+   "kind": "function",
+   "q": "cleanup",
+   "path": "deploy"
+  },
+  {
+   "kind": "function",
+   "q": "publish",
+   "path": "deploy"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "deploy"
+  },
+  {
+   "kind": "file",
+   "q": "lib/common.sh",
+   "path": "lib/common.sh"
+  },
+  {
+   "kind": "function",
+   "q": "die",
+   "path": "lib/common.sh"
+  },
+  {
+   "kind": "function",
+   "q": "log",
+   "path": "lib/common.sh"
+  },
+  {
+   "kind": "file",
+   "q": "scripts/build.sh",
+   "path": "scripts/build.sh"
+  },
+  {
+   "kind": "function",
+   "q": "compile",
+   "path": "scripts/build.sh"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "scripts/build.sh"
+  },
+  {
+   "kind": "file",
+   "q": "tools/report.py",
+   "path": "tools/report.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "tools/report.py"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<module>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<module>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "cleanup",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "compile",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "log",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "publish",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "compile",
+   "target": "log",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "die",
+   "target": "log",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "publish",
+   "target": "log",
+   "confidence": "probable"
+  },
+  {
+   "kind": "imports",
+   "source": "deploy",
+   "target": "lib/common.sh",
+   "confidence": "probable"
+  },
+  {
+   "kind": "imports",
+   "source": "scripts/build.sh",
+   "target": "lib/common.sh",
+   "confidence": "probable"
+  }
+ ]
+}

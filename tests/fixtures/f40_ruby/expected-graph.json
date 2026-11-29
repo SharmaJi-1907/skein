@@ -1,0 +1,469 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<ruby-stdlib>",
+   "path": "<ruby-stdlib>"
+  },
+  {
+   "kind": "file",
+   "q": "app.rb",
+   "path": "app.rb"
+  },
+  {
+   "kind": "function",
+   "q": "fetch_remote",
+   "path": "app.rb"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "app.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Formatter",
+   "path": "app/formatter.rb"
+  },
+  {
+   "kind": "file",
+   "q": "app/formatter.rb",
+   "path": "app/formatter.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Formatter.fmt",
+   "path": "app/formatter.rb"
+  },
+  {
+   "kind": "file",
+   "q": "config/routes.rb",
+   "path": "config/routes.rb"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "config/routes.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Shop",
+   "path": "lib/shop.rb"
+  },
+  {
+   "kind": "file",
+   "q": "lib/shop.rb",
+   "path": "lib/shop.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.summary",
+   "path": "lib/shop.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Shop",
+   "path": "lib/shop/base.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Shop.Base",
+   "path": "lib/shop/base.rb"
+  },
+  {
+   "kind": "file",
+   "q": "lib/shop/base.rb",
+   "path": "lib/shop/base.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.Base.persist",
+   "path": "lib/shop/base.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.Base.save",
+   "path": "lib/shop/base.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Shop",
+   "path": "lib/shop/cart.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Shop.Cart",
+   "path": "lib/shop/cart.rb"
+  },
+  {
+   "kind": "file",
+   "q": "lib/shop/cart.rb",
+   "path": "lib/shop/cart.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.Cart.add",
+   "path": "lib/shop/cart.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.Cart.build",
+   "path": "lib/shop/cart.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.Cart.initialize",
+   "path": "lib/shop/cart.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.Cart.save",
+   "path": "lib/shop/cart.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.Cart.total",
+   "path": "lib/shop/cart.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.Cart.touch",
+   "path": "lib/shop/cart.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.Cart.validate!",
+   "path": "lib/shop/cart.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Shop",
+   "path": "lib/shop/loggable.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Shop.Loggable",
+   "path": "lib/shop/loggable.rb"
+  },
+  {
+   "kind": "file",
+   "q": "lib/shop/loggable.rb",
+   "path": "lib/shop/loggable.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.Loggable.log",
+   "path": "lib/shop/loggable.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Shop",
+   "path": "lib/shop/pricing.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Shop.Pricing",
+   "path": "lib/shop/pricing.rb"
+  },
+  {
+   "kind": "file",
+   "q": "lib/shop/pricing.rb",
+   "path": "lib/shop/pricing.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.Pricing.price_of",
+   "path": "lib/shop/pricing.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.Pricing.sum",
+   "path": "lib/shop/pricing.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Shop",
+   "path": "lib/shop/report.rb"
+  },
+  {
+   "kind": "class",
+   "q": "Shop.Report",
+   "path": "lib/shop/report.rb"
+  },
+  {
+   "kind": "file",
+   "q": "lib/shop/report.rb",
+   "path": "lib/shop/report.rb"
+  },
+  {
+   "kind": "method",
+   "q": "Shop.Report.render",
+   "path": "lib/shop/report.rb"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?Rails.application(...).routes",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?Rails.application(...).routes(...).draw",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?Shop.Cart.build(...).total",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "Shop.Cart.build",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "fetch_remote",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "fetch_remote",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Formatter.fmt",
+   "target": "?text.strip",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Base.save",
+   "target": "Shop.Base.persist",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Base.save",
+   "target": "Shop.Cart.save",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Cart.add",
+   "target": "Shop.Cart.touch",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Cart.add",
+   "target": "Shop.Loggable.log",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Cart.build",
+   "target": "?cart.add",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Cart.build",
+   "target": "?xs.each",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Cart.build",
+   "target": "Shop.Cart",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Cart.initialize",
+   "target": "Shop.Pricing",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Cart.save",
+   "target": "Shop.Base.save",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Cart.save",
+   "target": "Shop.Cart.validate!",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Cart.total",
+   "target": "Shop.Pricing.sum",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Cart.validate!",
+   "target": "?self.items.empty?",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Pricing.price_of",
+   "target": "?item.price",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Pricing.sum",
+   "target": "?items.sum",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Pricing.sum",
+   "target": "Shop.Pricing.price_of",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Report.render",
+   "target": "?Cart.new(...).total",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Report.render",
+   "target": "Formatter.fmt",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Report.render",
+   "target": "Shop.Cart",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Report.render",
+   "target": "Shop.Cart.build",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.Report.render",
+   "target": "Shop.summary",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.summary",
+   "target": "<ruby-stdlib>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Shop.summary",
+   "target": "?cart.total",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "fetch_remote",
+   "target": "<ruby-stdlib>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "imports",
+   "source": "app.rb",
+   "target": "lib/shop.rb",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "lib/shop.rb",
+   "target": "lib/shop/cart.rb",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "lib/shop/cart.rb",
+   "target": "lib/shop/base.rb",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "lib/shop/cart.rb",
+   "target": "lib/shop/loggable.rb",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "lib/shop/cart.rb",
+   "target": "lib/shop/pricing.rb",
+   "confidence": "probable"
+  },
+  {
+   "kind": "inherits",
+   "source": "Shop.Cart",
+   "target": "Shop.Base",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "Shop.Cart",
+   "target": "Shop.Loggable",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "app.rb",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "app.rb",
+   "target": "<ruby-stdlib>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "lib/shop.rb",
+   "target": "<ruby-stdlib>",
+   "confidence": "probable"
+  }
+ ]
+}

@@ -1,0 +1,2 @@
+function twice() end
+return {}
