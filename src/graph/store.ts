@@ -7,6 +7,33 @@ import { weakest } from "../domain/confidence.js";
 import { edgeId, nodeId } from "../domain/ids.js";
 import { LEVEL3_EDGE_KINDS_SQL, LEVEL3_NODE_KINDS_SQL } from "../domain/kinds.js";
 import type { UnitBody } from "../adapters/contract.js";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
+
+/**
+ * Per-connection settings (not schema). The default page cache (2 MB) is far smaller than the edge table's indexes on a
+ * real project: every insert into the random-keyed primary key and the four edge indexes missed the cache, and inserting
+ * edges was a quarter of index time on Django. 128 MB is a ceiling, not an allocation. Waiting up to 10 s for another
+ * writer (a second index process, the extension's language-server merge) replaces an immediate "database is locked".
+ */
+const CONNECTION_PRAGMAS = "PRAGMA cache_size = -131072; PRAGMA busy_timeout = 10000;";
+
+/** True when JSON.parse(JSON.stringify(v)) is indistinguishable from v (see putParseCache). */
+function jsonFaithful(v: unknown): boolean {
+  if (v === null || typeof v === "string" || typeof v === "boolean") return true;
+  if (typeof v === "number") return Number.isFinite(v) && !Object.is(v, -0);
+  if (typeof v !== "object") return false;
+  if (Array.isArray(v)) {
+    if (Object.getPrototypeOf(v) !== Array.prototype || Object.keys(v).length !== v.length) return false;
+    for (let i = 0; i < v.length; i++) if (!(i in v) || !jsonFaithful(v[i])) return false;
+    return true;
+  }
+  if (Object.getPrototypeOf(v) !== Object.prototype || Object.getOwnPropertySymbols(v).length) return false;
+  for (const k of Object.getOwnPropertyNames(v)) {
+    const d = Object.getOwnPropertyDescriptor(v, k)!;
+    if (!d.enumerable || !("value" in d) || k === "__proto__" || !jsonFaithful(d.value)) return false;
+  }
+  return true;
+}
 
 /**
  * The one graph store (D1, D16). SQLite via node:sqlite. Recursive CTEs answer the impact query.
@@ -96,7 +123,7 @@ export class GraphStore {
     }
     const db = new DatabaseSync(file);
     // a second process (viewer + MCP server) writing Level-3 rows at the same moment waits instead of failing
-    try { db.exec("PRAGMA busy_timeout = 5000"); } catch { /* not a database: the schema step reports it */ }
+    try { db.exec("PRAGMA busy_timeout = 10000"); } catch { /* not a database: the schema step reports it */ }
     const store = new GraphStore(db, file);
     const existing = store.getMeta("schema_version");
     // Skein never creates triggers or views. A database that has them was not written by Skein (for example a crafted
@@ -114,13 +141,17 @@ export class GraphStore {
       return GraphStore.open(file, { reset: false });
     }
     db.exec(SCHEMA_SQL);
-    store.setMeta("schema_version", String(SCHEMA_VERSION));
+    db.exec(CONNECTION_PRAGMAS);
+    // Only a new index needs the version written. Writing it on every open made every query take the write lock, so a
+    // query (MCP, viewer, extension) failed with "database is locked" while an index run held it.
+    if (existing !== String(SCHEMA_VERSION)) store.setMeta("schema_version", String(SCHEMA_VERSION));
     return store;
   }
 
   static openInMemory(): GraphStore {
     const db = new DatabaseSync(":memory:");
     db.exec(SCHEMA_SQL);
+    db.exec(CONNECTION_PRAGMAS);
     const s = new GraphStore(db, ":memory:");
     s.setMeta("schema_version", String(SCHEMA_VERSION));
     return s;
@@ -157,6 +188,24 @@ export class GraphStore {
   }
   /** Open an outer transaction that later `transaction()` calls nest inside. Pair with `commitOuter`. Works across awaits. */
   beginOuter(): void { this.db.exec("BEGIN"); this.txDepth++; }
+  /**
+   * Like beginOuter, but takes the write lock up front (BEGIN IMMEDIATE) and, while another connection holds it (a second
+   * index run on the same workspace), waits without blocking the event loop, polling until `timeoutMs` has passed.
+   */
+  async beginOuterImmediate(timeoutMs: number, onWait?: () => void): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    let waited = false;
+    this.db.exec("PRAGMA busy_timeout = 0");
+    try {
+      for (;;) {
+        try { this.db.exec("BEGIN IMMEDIATE"); this.txDepth++; return; } catch (e) {
+          if (!/locked|busy/i.test((e as Error).message) || Date.now() > deadline) throw e;
+          if (!waited) { waited = true; onWait?.(); }
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+    } finally { this.db.exec("PRAGMA busy_timeout = 10000"); }
+  }
   commitOuter(): void { this.txDepth--; this.db.exec("COMMIT"); }
   rollbackOuter(): void { if (this.txDepth > 0) { this.txDepth = 0; try { this.db.exec("ROLLBACK"); } catch { /* none open */ } } }
 
@@ -182,9 +231,34 @@ export class GraphStore {
   }
   removeFile(relPath: string): void {
     this.clearFileContents(relPath);
+    this.dropParseCache(relPath);
     this.db.prepare("DELETE FROM nodes WHERE path = ? AND kind = 'file'").run(relPath);
     this.db.prepare("DELETE FROM files WHERE path = ?").run(relPath);
   }
+
+  // ----- parse cache -----
+  /** The cached adapter result for this content and code fingerprint, or undefined (absent, stale, or unreadable). */
+  getParseCache(relPath: string, hash: string, code: string): { value: unknown } | "stale" | "none" {
+    const row = this.stmt("SELECT content_hash h, code c, result r FROM parse_cache WHERE path = ?").get(relPath) as { h: string; c: string; r: Uint8Array } | undefined;
+    if (!row) return "none";
+    if (row.h !== hash || row.c !== code) return "stale";
+    try { return { value: JSON.parse(inflateRawSync(row.r).toString("utf8")) }; } catch { return "stale"; }
+  }
+  /**
+   * Cache a value only when JSON gives it back exactly: plain objects and arrays of strings, finite numbers, booleans and
+   * null. Anything else (a function picked up through an inherited property such as `receivers["hasOwnProperty"]`, an
+   * undefined-valued key, a Map, a null-prototype object) would come back different and change what the resolvers see,
+   * so the file is parsed again on every run instead. Returns whether it was cached.
+   */
+  putParseCache(relPath: string, hash: string, code: string, value: unknown): boolean {
+    if (!jsonFaithful(value)) { this.dropParseCache(relPath); return false; }
+    this.stmt("INSERT INTO parse_cache(path,content_hash,code,result) VALUES(?,?,?,?) ON CONFLICT(path) DO UPDATE SET content_hash=excluded.content_hash, code=excluded.code, result=excluded.result")
+      .run(relPath, hash, code, deflateRawSync(JSON.stringify(value), { level: 1 }));
+    return true;
+  }
+  dropParseCache(relPath: string): void { this.stmt("DELETE FROM parse_cache WHERE path = ?").run(relPath); }
+  /** Forget that the stored graph is the complete result for the last index input (see indexWorkspace's no-change path). */
+  invalidateInputFingerprint(): void { this.stmt("DELETE FROM meta WHERE key = 'input_fingerprint'").run(); }
 
   // ----- nodes -----
   insertNode(n: GraphNode): void {
@@ -298,6 +372,9 @@ export class GraphStore {
     const fileInfo = (p: string) => hashOf.get(p) as { h: string; l: string } | undefined;
     const staleInput = (p: string) => { const want = opts.fileHashes?.[p]; if (!want) return false; const have = fileInfo(p)?.h; return have !== undefined && have !== want; };
     this.transaction(() => {
+      // Language-server data can change what the next index derives (dispatch reads inherits edges), so the next index
+      // must not take the no-change path.
+      this.invalidateInputFingerprint();
       res.removedStale = this.reconcileLspInner();
       if (opts.clearAll) this.clearLspData();
       // Refresh: drop earlier lsp results that came from these files (symbols in them, edges whose call site is in them).
@@ -541,14 +618,17 @@ export class GraphStore {
     }
     const visible = new Set(nodes.map((n) => n.id));
     // Edges between visible file nodes: imports/uses_library/bridges at file level, plus inner edges rolled up to the file.
-    const edgeRows = this.db.prepare(`
-      SELECT e.*, sf.id AS sfile, tf.id AS tfile FROM edges e
+    // Each end's file is looked up through the path index. Left to itself SQLite looked it up through the kind index, walking
+    // every file node for every edge (192 s on Django). The rows and their order are the same as before.
+    const edgeRows = (this.db.prepare(`
+      SELECT e.*,
+        CASE WHEN s.kind IN ('file','library_wall') THEN s.id ELSE (SELECT id FROM nodes INDEXED BY idx_nodes_path WHERE path = s.path AND kind = 'file') END AS sfile,
+        CASE WHEN t.kind IN ('file','library_wall') THEN t.id ELSE (SELECT id FROM nodes INDEXED BY idx_nodes_path WHERE path = t.path AND kind = 'file') END AS tfile
+      FROM edges e
         JOIN nodes s ON s.id = e.source_id
-        JOIN nodes sf ON sf.kind IN ('file','library_wall') AND sf.id = CASE WHEN s.kind IN ('file','library_wall') THEN s.id ELSE (SELECT id FROM nodes WHERE kind='file' AND path = s.path) END
         JOIN nodes t ON t.id = e.target_id
-        JOIN nodes tf ON tf.kind IN ('file','library_wall') AND tf.id = CASE WHEN t.kind IN ('file','library_wall') THEN t.id ELSE (SELECT id FROM nodes WHERE kind='file' AND path = t.path) END
-      WHERE e.kind IN ('imports','uses_library','calls','inherits','reads_global','writes_global','bridges_to') AND e.target_id IS NOT NULL AND sf.id <> tf.id`)
-      .all() as unknown as (EdgeRow & { sfile: string; tfile: string })[];
+      WHERE e.kind IN ('imports','uses_library','calls','inherits','reads_global','writes_global','bridges_to') AND e.target_id IS NOT NULL`)
+      .all() as unknown as (EdgeRow & { sfile: string | null; tfile: string | null })[]).filter((r) => r.sfile !== null && r.tfile !== null && r.sfile !== r.tfile) as (EdgeRow & { sfile: string; tfile: string })[];
     // Roll up to the nearest visible ancestor so collapsed folders still show links.
     const ancestorCache = new Map<string, string | null>();
     const visibleAncestor = (id: string): string | null => {

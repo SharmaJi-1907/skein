@@ -1,7 +1,8 @@
 /** Graph store schema (docs/graph-schema.md, extended per skein-v2-plan.md §4.2). The store is a cache: on schema change, bump and rebuild, never migrate. */
 // 5: QA pass 2026-11-28 — adapter output changed (C recovery, Python scopes) and unchanged files now skip node writes, so old indexes must be rebuilt.
 // 6: Level 3 (docs/level3.md): node kinds parameter/local/statement/branch/loop/exit, edge kinds flows_to/reads_local/writes_local.
-export const SCHEMA_VERSION = 6;
+// 7: perf pass 2026-11-29 — parse_cache table (each file's adapter result, keyed by content hash and code fingerprint).
+export const SCHEMA_VERSION = 7;
 
 export const SCHEMA_SQL = `
 PRAGMA journal_mode = WAL;
@@ -80,6 +81,15 @@ CREATE TABLE IF NOT EXISTS facts (
   line INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_facts_category ON facts(category);
+
+-- Cache of each file's adapter result (deflated JSON), so an unchanged file is not parsed again. Trusted only when both
+-- the content hash and the code fingerprint (adapters, grammars, runtime) match; otherwise the file is parsed afresh.
+CREATE TABLE IF NOT EXISTS parse_cache (
+  path TEXT PRIMARY KEY,
+  content_hash TEXT NOT NULL,
+  code TEXT NOT NULL,
+  result BLOB NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS layout (
   node_id TEXT PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,
