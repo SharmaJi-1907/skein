@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "../../grammar.js";
+import { chainedIf, stmtsAfter, caseLabel } from "../body.js";
 import type { HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
 /**
@@ -14,6 +15,16 @@ import type { HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
  *  - anything else: a call by name (a function of this file or a sourced file; external commands are skipped).
  * A command name built from an expansion (`$CMD args`) is dynamic. Literal arguments are kept (`curl http://...`).
  */
+
+
+/** Level 3: `if` with sibling `elif` / `else` clauses; the then-part is the statements after the conditions. */
+const SH_IF = chainedIf({
+  cond: (n) => n.childForFieldName("condition") ?? (n.type === "elif_clause" ? (n.namedChildren[0] ?? null) : null),
+  then: (n) => n.namedChildren.filter((c) => c.type !== "elif_clause" && c.type !== "else_clause" && !n.childrenForFieldName("condition").some((x) => x?.id === c.id) && c.type !== "comment" && !(n.type === "elif_clause" && c.id === n.namedChildren[0]?.id)),
+  alts: (n) => n.namedChildren.filter((c) => c.type === "elif_clause" || c.type === "else_clause"),
+  isElse: (c) => c.type === "else_clause",
+  elseBody: (c) => c.namedChildren.filter((x) => x.type !== "comment"),
+});
 
 export const SHELL_BUILTINS: ReadonlySet<string> = new Set((
   "echo printf read cd pwd pushd popd dirs export unset set shopt local declare typeset readonly let eval exec exit return shift source . test [ [[ true false " +
@@ -114,6 +125,28 @@ export const shell: LanguageSpec = {
   members: {},
   receivers: {},
   globalDefinitions: true,
+  // Level 3 (docs/level3.md): control flow inside a function; shell variables are not tracked (no locals listed)
+  body: {
+    blockScoped: false,
+    blocks: ["do_group"],
+    limitations: ["shell variables are not tracked at Level 3; no locals or reads/writes are listed"],
+    flow: {
+      if_statement: SH_IF.ifRule,
+      elif_clause: SH_IF.elifRule,
+      for_statement: { kind: "loop", form: "for", body: "body" },
+      c_style_for_statement: { kind: "loop", form: "for", body: "body" },
+      while_statement: { kind: "loop", form: "while", body: "body" },
+      case_statement: { kind: "branch", form: "case", condition: "value", arms: (n) => n.namedChildren.filter((c) => c.type === "case_item").map((c) => {
+        const v = c.childForFieldName("value");
+        return { label: caseLabel(v, v?.text === "*"), body: stmtsAfter(c, (x) => c.childrenForFieldName("value").some((y) => y?.id === x.id)) };
+      }) },
+      command: (n) => {
+        const name = n.childForFieldName("name")?.text ?? "";
+        return name === "return" || name === "exit" ? { kind: "exit", form: "return" } : name === "break" ? { kind: "exit", form: "break" } : name === "continue" ? { kind: "exit", form: "continue" } : null;
+      },
+      comment: { kind: "ignore" },
+    },
+  },
   stringValue: (n) => shellString(n),
   conditionals: ["if_statement", "elif_clause", "else_clause", "case_statement", "case_item", "while_statement", "for_statement", "c_style_for_statement", "list", "ternary_expression"],
   hooks: { command: commandHook, function_definition: functionHook },

@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "../../grammar.js";
+import { ifRule, stmtsAfter, caseLabel } from "../body.js";
 import type { Declared, Heritage, HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
 /**
@@ -151,6 +152,35 @@ export const csharp: LanguageSpec = {
   transparent: ["parenthesized_expression", "argument"],
   transparentFields: { generic_name: (n) => kid(n, "identifier") },
   receivers: { this: "self", base: "super", this_expression: "self", base_expression: "super" },
+  // Level 3 (docs/level3.md): control flow inside a unit
+  body: {
+    blockScoped: true,
+    flow: {
+      if_statement: ifRule("condition", "consequence", "alternative"),
+      for_statement: { kind: "loop", form: "for", body: "body" },
+      foreach_statement: { kind: "loop", form: "foreach", body: "body" },
+      while_statement: { kind: "loop", form: "while", body: "body" },
+      do_statement: { kind: "loop", form: "do-while", body: "body", postTest: true },
+      // C# forbids falling through a non-empty section, but `break` leaves the switch: modelled like C
+      switch_statement: { kind: "branch", form: "switch", condition: "value", fallthrough: true, arms: (n) => (n.childForFieldName("body")?.namedChildren ?? []).filter((c) => c.type === "switch_section").map((c) => {
+        const lab = c.namedChildren.find((x) => /pattern|case_switch_label|when_clause/.test(x.type)) ?? null;
+        return { label: caseLabel(lab, !lab), body: stmtsAfter(c, (x) => /pattern|switch_label|when_clause/.test(x.type)) };
+      }) },
+      try_statement: { kind: "try", body: "body", finally: (n) => n.namedChildren.find((c) => c.type === "finally_clause")?.namedChildren.find((c) => c.type === "block") ?? null,
+        handlers: (n) => n.namedChildren.filter((c) => c.type === "catch_clause").map((c) => ({ label: "catch", body: c.childForFieldName("body"), binds: c.namedChildren.find((x) => x.type === "catch_declaration")?.childForFieldName("name") ?? null })) },
+      using_statement: { kind: "wrap", body: "body", header: (n) => n.namedChildren.find((c) => c.id !== n.childForFieldName("body")?.id) ?? null },
+      lock_statement: { kind: "wrap", body: "body", header: (n) => n.namedChildren.find((c) => c.id !== n.childForFieldName("body")?.id) ?? null },
+      return_statement: { kind: "exit", form: "return" },
+      throw_statement: { kind: "exit", form: "throw" },
+      break_statement: { kind: "exit", form: "break" },
+      continue_statement: { kind: "exit", form: "continue" },
+      goto_statement: { kind: "exit", form: "goto" },
+      yield_statement: { kind: "exit", form: "yield" },
+      labeled_statement: { kind: "wrap", body: (n) => n.namedChildren[n.namedChildCount - 1] ?? null },
+      comment: { kind: "ignore" }, empty_statement: { kind: "ignore" },
+    },
+    declares: { foreach_statement: (n) => { const l = n.childForFieldName("left"); return l ? { names: l.type === "identifier" ? [l] : l.descendantsOfType("identifier"), form: "for", value: n.childForFieldName("right") } : null; } },
+  },
   stringValue: (n) => csString(n),
   arguments: {
     items: {

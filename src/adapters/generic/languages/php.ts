@@ -1,4 +1,5 @@
 import type { SyntaxNode, Tree } from "../../grammar.js";
+import { chainedIf, stmtsAfter, caseLabel } from "../body.js";
 import type { Declared, Heritage, HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
 /**
@@ -233,6 +234,16 @@ function defName(n: SyntaxNode): string | null {
   return ns && multiNamespace(n) ? `${ns}\\${nm.text}` : nm.text;
 }
 
+
+/** Level 3: `if` with sibling `elseif` / `else` clauses. */
+const PHP_IF = chainedIf({
+  cond: "condition",
+  then: (n) => n.childForFieldName("body"),
+  alts: (n) => n.childrenForFieldName("alternative").filter((c): c is NonNullable<typeof c> => !!c),
+  isElse: (c) => c.type === "else_clause",
+  elseBody: (c) => c.childForFieldName("body"),
+});
+
 export const PHP_BUILTIN_FUNCTIONS: ReadonlySet<string> = new Set((
   "strlen strtolower strtoupper ucfirst lcfirst ucwords trim ltrim rtrim str_replace str_ireplace substr substr_count strpos stripos strrpos str_contains str_starts_with str_ends_with " +
   "sprintf printf vsprintf number_format implode explode join str_split str_pad str_repeat strrev strcmp strcasecmp strncmp nl2br htmlspecialchars htmlentities html_entity_decode " +
@@ -319,6 +330,32 @@ export const php: LanguageSpec = {
   valueTypes: [],
   globalDefinitions: true,
   stringValue: (n) => phpStringValue(n),
+  // Level 3 (docs/level3.md): control flow inside a unit; PHP variables are function-scoped
+  body: {
+    blockScoped: false,
+    assignDeclares: true,
+    flow: {
+      if_statement: PHP_IF.ifRule,
+      else_if_clause: PHP_IF.elifRule,
+      for_statement: { kind: "loop", form: "for", body: "body" },
+      foreach_statement: { kind: "loop", form: "foreach", body: "body" },
+      while_statement: { kind: "loop", form: "while", body: "body" },
+      do_statement: { kind: "loop", form: "do-while", body: "body", postTest: true },
+      switch_statement: { kind: "branch", form: "switch", condition: "condition", fallthrough: true, arms: (n) => (n.childForFieldName("body")?.namedChildren ?? []).filter((c) => c.type === "case_statement" || c.type === "default_statement").map((c) => {
+        const v = c.childForFieldName("value");
+        return { label: caseLabel(v, c.type === "default_statement"), body: stmtsAfter(c, (x) => x.id === v?.id) };
+      }) },
+      try_statement: { kind: "try", body: "body", finally: (n) => n.namedChildren.find((c) => c.type === "finally_clause")?.childForFieldName("body") ?? null,
+        handlers: (n) => n.namedChildren.filter((c) => c.type === "catch_clause").map((c) => ({ label: "catch", body: c.childForFieldName("body"), binds: c.childForFieldName("name") })) },
+      return_statement: { kind: "exit", form: "return" },
+      break_statement: { kind: "exit", form: "break" },
+      continue_statement: { kind: "exit", form: "continue" },
+      goto_statement: { kind: "exit", form: "goto" },
+      expression_statement: (n) => (n.namedChildren[0]?.type === "throw_expression" ? { kind: "exit", form: "throw" } : n.namedChildren[0]?.type === "yield_expression" ? { kind: "exit", form: "yield" } : null),
+      comment: { kind: "ignore" }, empty_statement: { kind: "ignore" },
+    },
+    declares: { foreach_statement: (n) => { const pair = n.namedChildren.find((c) => c.type === "pair"); const v = pair ? pair.namedChildren[pair.namedChildCount - 1] : n.namedChildren[1]; return v && v.type === "variable_name" ? { names: [v, ...(pair && pair.namedChildren[0]?.type === "variable_name" ? [pair.namedChildren[0]] : [])], form: "for", value: n.namedChildren[0] ?? null } : null; } },
+  },
   // bridge detection (RawReference.args): named arguments (`name: value`) are keywords; `[k => v]` arrays are entries
   arguments: {
     items: { argument: { key: "name", value: (n) => n.namedChildren[n.namedChildCount - 1] ?? null } },

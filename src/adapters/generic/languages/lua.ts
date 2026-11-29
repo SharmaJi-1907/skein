@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "../../grammar.js";
+import { chainedIf } from "../body.js";
 import type { Declared, HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
 /**
@@ -13,6 +14,16 @@ import type { Declared, HookResult, LanguageSpec, SpecHelpers } from "../spec.js
  *    at module level: an `inherit` reference from Dog to Animal (resolved as probable: lookups fall through __index).
  * Name lookup (module tables, require bindings, globals shared across files) is in src/resolve/dynamic/lua.ts.
  */
+
+
+/** Level 3: `if` with sibling `elseif` / `else` clauses. */
+const LUA_IF = chainedIf({
+  cond: "condition",
+  then: (n) => n.childForFieldName("consequence"),
+  alts: (n) => n.childrenForFieldName("alternative").filter((c): c is NonNullable<typeof c> => !!c),
+  isElse: (c) => c.type === "else_statement",
+  elseBody: (c) => c.childForFieldName("body"),
+});
 
 export const LUA_BUILTINS: ReadonlySet<string> = new Set((
   "print pairs ipairs next type tostring tonumber error assert pcall xpcall select rawget rawset rawequal rawlen setmetatable getmetatable unpack " +
@@ -210,6 +221,23 @@ export const lua: LanguageSpec = {
   transparent: ["parenthesized_expression"],
   receivers: { self: "self" },
   stringValue: (n) => luaString(n),
+  // Level 3 (docs/level3.md): control flow inside a unit; `local` names live in their block
+  body: {
+    blockScoped: true,
+    flow: {
+      if_statement: LUA_IF.ifRule,
+      elseif_statement: LUA_IF.elifRule,
+      for_statement: { kind: "loop", form: "for", body: "body" },
+      while_statement: { kind: "loop", form: "while", body: "body" },
+      repeat_statement: { kind: "loop", form: "repeat-until", body: "body", postTest: true },
+      return_statement: { kind: "exit", form: "return" },
+      break_statement: { kind: "exit", form: "break" },
+      goto_statement: { kind: "exit", form: "goto" },
+      label_statement: { kind: "ignore" },
+      comment: { kind: "ignore" }, empty_statement: { kind: "ignore" },
+    },
+    declares: { for_statement: (n) => { const c = n.childForFieldName("clause"); if (!c) return null; const names = c.type === "for_numeric_clause" ? [c.childForFieldName("name")].filter((x): x is NonNullable<typeof x> => !!x) : (c.namedChildren.find((x) => x.type === "variable_list")?.namedChildren.filter((x) => x.type === "identifier") ?? []); return { names, form: "for", value: null }; } }, // the clause's expressions are read by the loop step
+  },
   // bridge detection (RawReference.args): `{ k = v }` tables are entries
   arguments: { lists: ["table_constructor"], maps: [{ types: ["table_constructor"], pair: "field", key: "name", value: "value" }], concat: [".."], formatCallees: /(^|\.)format$/ },
   conditionals: ["if_statement", "elseif_statement", "else_statement", "while_statement", "repeat_statement", "for_statement"],

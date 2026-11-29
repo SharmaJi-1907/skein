@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "../../grammar.js";
+import { ifRule, stmtsAfter, caseLabel } from "../body.js";
 import type { Declared, Heritage, HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
 /**
@@ -354,6 +355,31 @@ export const cpp: LanguageSpec = {
   scopedNames: true,
   receivers: { this: "self" },
   stringValue: (n) => cppString(n),
+  // Level 3 (docs/level3.md): control flow inside a unit
+  body: {
+    blockScoped: true,
+    flow: {
+      if_statement: ifRule("condition", "consequence", "alternative"),
+      for_statement: { kind: "loop", form: "for", body: "body" },
+      for_range_loop: { kind: "loop", form: "for-range", body: "body" },
+      while_statement: { kind: "loop", form: "while", body: "body" },
+      do_statement: { kind: "loop", form: "do-while", body: "body", postTest: true },
+      switch_statement: { kind: "branch", form: "switch", condition: "condition", fallthrough: true, arms: (n) => (n.childForFieldName("body")?.namedChildren ?? []).filter((c) => c.type === "case_statement").map((c) => {
+        const v = c.childForFieldName("value");
+        return { label: caseLabel(v, !v), body: stmtsAfter(c, (x) => x.id === v?.id) };
+      }) },
+      try_statement: { kind: "try", body: "body", handlers: (n) => n.namedChildren.filter((c) => c.type === "catch_clause").map((c) => ({ label: "catch", body: c.childForFieldName("body"), binds: c.childForFieldName("parameters")?.descendantsOfType("identifier").slice(-1)[0] ?? null })) },
+      return_statement: { kind: "exit", form: "return" },
+      throw_statement: { kind: "exit", form: "throw" },
+      break_statement: { kind: "exit", form: "break" },
+      continue_statement: { kind: "exit", form: "continue" },
+      goto_statement: { kind: "exit", form: "goto" },
+      co_return_statement: { kind: "exit", form: "return" },
+      labeled_statement: { kind: "wrap", body: (n) => n.namedChildren[n.namedChildCount - 1] ?? null },
+      comment: { kind: "ignore" },
+    },
+    declares: { for_range_loop: (n) => { const d = n.childForFieldName("declarator"); return d ? { names: d.type === "identifier" ? [d] : d.descendantsOfType("identifier").slice(0, 1), form: "for", value: n.childForFieldName("right") } : null; } },
+  },
   // bridge detection (RawReference.args)
   arguments: { lists: ["initializer_list"], concat: ["+"], implicitFields: true, formatCallees: /(^|\.)(format|sprintf|snprintf)$/ },
   conditionals: [],

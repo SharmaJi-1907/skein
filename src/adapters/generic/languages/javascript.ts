@@ -284,6 +284,34 @@ export const javascript: LanguageSpec = {
   transparent: ["parenthesized_expression"],
   receivers: { this: "self", super: "super" },
   stringValue: (n) => jsStringValue(n),
+  // Level 3 (docs/level3.md): control flow inside a unit
+  body: {
+    blockScoped: true,
+    flow: {
+      if_statement: { kind: "branch", form: "if", condition: "condition", arms: (n) => {
+        const alt = n.childForFieldName("alternative");
+        return [{ label: "then", body: n.childForFieldName("consequence") }, ...(alt ? [{ label: "else", body: alt.namedChildren.find((c) => c.type !== "comment") ?? null }] : [])];
+      } },
+      switch_statement: { kind: "branch", form: "switch", condition: "value", fallthrough: true, arms: (n) => (n.childForFieldName("body")?.namedChildren ?? []).filter((c) => c.type === "switch_case" || c.type === "switch_default").map((c) => {
+        const v = c.childForFieldName("value");
+        return { label: c.type === "switch_default" ? "default" : `case ${(v?.text ?? "").split("\n")[0]!.slice(0, 40)}`, body: c.namedChildren.filter((x) => !v || x.id !== v.id) };
+      }) },
+      for_statement: { kind: "loop", form: "for", body: "body" },
+      for_in_statement: { kind: "loop", form: "for-in", body: "body" },
+      while_statement: { kind: "loop", form: "while", body: "body" },
+      do_statement: { kind: "loop", form: "do-while", body: "body", postTest: true },
+      try_statement: { kind: "try", body: "body", finally: (n) => n.childForFieldName("finalizer")?.childForFieldName("body") ?? null,
+        handlers: (n) => { const h = n.childForFieldName("handler"); return h ? [{ label: "catch", body: h.childForFieldName("body"), binds: h.childForFieldName("parameter") }] : []; } },
+      return_statement: { kind: "exit", form: "return" },
+      throw_statement: { kind: "exit", form: "throw" },
+      break_statement: { kind: "exit", form: "break" },
+      continue_statement: { kind: "exit", form: "continue" },
+      yield_expression: { kind: "exit", form: "yield" },
+      labeled_statement: { kind: "wrap", body: "body" },
+      empty_statement: { kind: "ignore" },
+      comment: { kind: "ignore" },
+    },
+  },
   // bridge detection (RawReference.args): object literals are entries, never keywords
   arguments: { lists: ["array"], spread: ["spread_element"], concat: ["+"], dynString: (n) => n.type === "template_string", formatCallees: /(^|\.)(format|sprintf)$/ },
   conditionals: ["if_statement", "else_clause", "switch_statement", "switch_case", "switch_default", "try_statement", "catch_clause", "finally_clause",

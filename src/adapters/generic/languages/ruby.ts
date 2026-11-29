@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "../../grammar.js";
+import { ifRule } from "../body.js";
 import type { Declared, Heritage, HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
 /**
@@ -246,6 +247,38 @@ export const ruby: LanguageSpec = {
   selfFields: { instance_variable: (n) => n.text.slice(1) || null },
   valueTypes: ["constant", "scope_resolution"],
   stringValue: (n) => rubyStringValue(n),
+  // Level 3 (docs/level3.md): control flow inside a unit; locals are method-scoped (blocks do not open a new scope here)
+  body: {
+    blockScoped: false,
+    assignDeclares: true,
+    closureWrites: true,
+    blocks: ["then", "do", "else", "ensure"],
+    flow: {
+      if: ifRule("condition", "consequence", "alternative"),
+      unless: ifRule("condition", "consequence", "alternative", "unless"),
+      elsif: ifRule("condition", "consequence", "alternative", "else-if"),
+      if_modifier: ifRule("condition", "body", null),
+      unless_modifier: ifRule("condition", "body", null, "unless"),
+      while: { kind: "loop", form: "while", body: "body" },
+      until: { kind: "loop", form: "until", body: "body" },
+      while_modifier: { kind: "loop", form: "while", body: "body" },
+      until_modifier: { kind: "loop", form: "until", body: "body" },
+      for: { kind: "loop", form: "for", body: "body" },
+      case: { kind: "branch", form: "case", condition: "value", arms: (n) => n.namedChildren.filter((c) => c.type === "when" || c.type === "else" || c.type === "in_clause").map((c) => (c.type === "else"
+        ? { label: "else", body: c.namedChildren.filter((x) => !/comment/.test(x.type)) }
+        : { label: `case ${c.namedChildren.filter((x) => x.type === "pattern" || x.type !== "then").map((x) => x.text).join(", ").split("\n")[0]!.slice(0, 40)}`, body: c.childForFieldName("body") })) },
+      begin: { kind: "try", body: (n) => n.namedChildren.filter((c) => c.type !== "rescue" && c.type !== "else" && c.type !== "ensure" && !/comment/.test(c.type)), finally: (n) => n.namedChildren.find((c) => c.type === "ensure") ?? null,
+        handlers: (n) => n.namedChildren.filter((c) => c.type === "rescue").map((c) => ({ label: "catch", body: c.childForFieldName("body"), binds: c.childForFieldName("variable")?.namedChildren[0] ?? null })) },
+      return: { kind: "exit", form: "return" },
+      break: { kind: "exit", form: "break" },
+      next: { kind: "exit", form: "continue" },
+      redo: { kind: "exit", form: "continue" },
+      retry: { kind: "exit", form: "continue" },
+      yield: { kind: "exit", form: "yield" },
+      comment: { kind: "ignore" },
+    },
+    declares: { for: (n) => { const p = n.childForFieldName("pattern"); return p ? { names: p.type === "identifier" ? [p] : p.descendantsOfType("identifier"), form: "for", value: n.childForFieldName("value") } : null; } },
+  },
   // bridge detection (RawReference.args): `key: value` pairs in an argument list are keywords; `{...}` hashes are entries
   arguments: { items: { pair: { key: "key", value: "value" } }, spread: ["splat_argument", "hash_splat_argument", "block_argument"], lists: ["array"], concat: ["+"],
     dynString: (n) => /^(string|symbol|delimited_symbol|subshell)$/.test(n.type) && n.namedChildren.some((c) => c.type === "interpolation"), formatCallees: /(^|\.)(format|sprintf)$/ },

@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "../../grammar.js";
+import { ifRule } from "../body.js";
 import type { Declared, HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
 /**
@@ -375,6 +376,23 @@ export const rust: LanguageSpec = {
   transparentFields: { generic_function: "function", generic_type: "type", generic_type_with_turbofish: "type", reference_expression: "value" },
   receivers: { self: "self" },
   stringValue: (n) => rustString(n),
+  // Level 3 (docs/level3.md): control flow inside a unit (match / if-let patterns bind names that are not listed as locals)
+  body: {
+    blockScoped: true,
+    flow: {
+      if_expression: ifRule("condition", "consequence", "alternative"),
+      for_expression: { kind: "loop", form: "for", body: "body" },
+      while_expression: { kind: "loop", form: "while", body: "body" },
+      loop_expression: { kind: "loop", form: "loop", body: "body" },
+      match_expression: { kind: "branch", form: "match", condition: "value", exhaustive: true, arms: (n) => (n.childForFieldName("body")?.namedChildren ?? []).filter((c) => c.type === "match_arm").map((c) => ({ label: `case ${(c.childForFieldName("pattern")?.text ?? "?").split("\n")[0]!.slice(0, 40)}`, body: c.childForFieldName("value") })) },
+      return_expression: { kind: "exit", form: "return" },
+      break_expression: { kind: "exit", form: "break" },
+      continue_expression: { kind: "exit", form: "continue" },
+      yield_expression: { kind: "exit", form: "yield" },
+      line_comment: { kind: "ignore" }, block_comment: { kind: "ignore" }, empty_statement: { kind: "ignore" },
+    },
+    declares: { for_expression: (n) => { const p = n.childForFieldName("pattern"); return p ? { names: p.type === "identifier" ? [p] : p.descendantsOfType("identifier"), form: "for", value: n.childForFieldName("value") } : null; } },
+  },
   // bridge detection (RawReference.args): `format!(...)` builds its string at runtime
   arguments: { lists: ["array_expression"], dynString: (n) => n.type === "macro_invocation" && /^(format|concat)$/.test(n.childForFieldName("macro")?.text ?? "") },
   conditionals: ["if_expression", "else_clause", "match_expression", "match_arm", "while_expression", "loop_expression", "for_expression"],
