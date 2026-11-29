@@ -594,6 +594,8 @@ export function labelText(G, i) {
   const k = G.kind[i];
   if (G.flags[i] & FLAG_GHOST) return "? " + G.name[i];
   if (k === "folder") { const p = G.path[i] ? G.path[i].split("/").slice(-2).map((seg) => middle(seg, 18)).join("/") : G.name[i]; return (G.flags[i] & FLAG_COLLAPSED ? "▸ " : "") + p + "/"; }
+  // in a file view, methods carry their class (two classes in one file often share method names)
+  if (k === "method" && G.scope === "file" && G.qname?.[i]) return G.qname[i].split(".").slice(-2).join(".") + "()";
   if (k === "method" || k === "function") return G.name[i] + "()";
   return G.name[i];
 }

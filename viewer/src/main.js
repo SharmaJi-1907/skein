@@ -15,6 +15,8 @@ import { buildFlow, renderFlow } from "./flow.js";
 const CONF_NAMES = ["certain", "probable", "unknown", "structure"];
 const KIND_LABEL = { folder: "folder", file: "file", library_wall: "library wall", class: "class", function: "function", method: "method", module_code: "module code", global: "global", endpoint: "endpoint", entry_point: "entry point", unknown: "unresolved" };
 const KIND_ORDER = ["folder", "file", "library_wall", "class", "function", "method", "module_code", "global", "endpoint", "entry_point", "unknown"];
+/** Files whose language Skein does not recognise are "unknown" in the engine; "other" keeps that apart from unknown links. */
+const langLabel = (l) => (l === "unknown" ? "other" : l);
 /** Readable name for any node kind, including kinds added to the engine after this viewer was built. */
 const kindLabel = (k) => KIND_LABEL[k] ?? String(k).replace(/_/g, " ");
 /** Kinds present in the slice: known ones in a fixed order, then any new kind, so nothing is silently left out. */
@@ -169,7 +171,7 @@ async function load({ keepCamera = false, then = null } = {}) {
   } catch (e) {
     if (my !== loadSeq) return;
     S.loading = false;
-    if (e.code === "no_index") return overlay("noindex", e.message);
+    if (apiFailed(e)) return;
     return overlay("error", e.message);
   }
   if (my !== loadSeq) return;
@@ -191,7 +193,16 @@ async function load({ keepCamera = false, then = null } = {}) {
   if (G.base === 0 || (G.scope !== "file" && G.totals.files === 0)) overlay("empty");
   updateChrome();
   ensureEntryPoints();
+  setTitle();
   if (then) then();
+}
+/** The browser tab names the project (and the open file), so several viewers can be told apart. */
+let projectName = "";
+function setTitle() {
+  const G = S.G; if (!G) return;
+  if (G.scope !== "file") for (let i = 0; i < G.base; i++) if (G.kind[i] === "folder" && G.parent[i] < 0 && G.name[i]) { projectName = G.name[i]; break; }
+  const file = G.scope === "file" ? (G.focus?.name ?? S.file?.name ?? "") : "";
+  document.title = [file, projectName, "Skein"].filter(Boolean).join(" · ");
 }
 
 // ---------- layout (Blob worker, main-thread fallback) ----------
@@ -255,13 +266,13 @@ function layoutMessage(m) {
       if (st.fit && !S.userCamera && !S.highlight && !S.inspect) { scene.fit(visibleSet(), false); st.lastFit = performance.now(); }
     }
     st.progress = Math.max(st.progress, 1 - Math.log(Math.max(m.alpha, 0.004)) / Math.log(0.004));
-    statusRight(`arranging ${Math.round(Math.min(1, Math.max(0, 1 - m.alpha / (S.LI.L.alpha || 1))) * 100)}%`);
+    if (!toastTimer) statusRight(`arranging ${Math.round(Math.min(1, Math.max(0, 1 - m.alpha / (S.LI.L.alpha || 1))) * 100)}%`);
   } else if (m.type === "done") {
     layoutJob = null;
     computeSpacing(); applyStyle();
     S.perf.layoutMs = Math.round(m.info.ms); S.perf.ticks = m.info.ticks; S.perf.layoutCapped = m.info.capped;
-    if (st.fit && !S.userCamera) scene.fit(S.highlight ? [...S.highlight.nodes.keys()].filter((i) => nodeVisible(i)) : visibleSet(), true);
-    statusRight(`layout ${(m.info.ms / 1000).toFixed(1)} s${m.info.capped ? " (time cap)" : ""} · first frame ${(S.perf.firstFrameMs / 1000).toFixed(2)} s`);
+    if (st.fit && !S.userCamera) scene.fit(S.highlight ? highlightFitSet() : visibleSet(), true);
+    if (!toastTimer) statusRight(`layout ${(m.info.ms / 1000).toFixed(1)} s${m.info.capped ? " (time cap)" : ""} · first frame ${(S.perf.firstFrameMs / 1000).toFixed(2)} s`);
     document.body.dataset.perf = JSON.stringify(S.perf);
     saveLayout();
     if (S.selected >= 0) scene.setRings(S.hovered, S.selected);
@@ -392,7 +403,7 @@ function applyStyle() {
       if (G.kind[b] === "library_wall" && G.scope !== "file") alpha *= 0.35; // many files use a library: keep those links in the background
       let lit = false;
       if (alpha && hl) {
-        if (hl.edges ? hl.edges.has(e) : hl.nodes.has(a) && hl.nodes.has(b)) { if (c !== 3) { emph.push(e); emphCol.push([col[0], col[1], col[2], 0.95]); lit = true; } alpha = c === 3 ? 0.25 : 0; }
+        if (hl.edges ? hl.edges.has(e) : hl.nodes.has(a) && hl.nodes.has(b) && (!hl.weak.size || (!hl.weak.has(a) && !hl.weak.has(b)) || (G.flags[b] & FLAG_GHOST))) { if (c !== 3) { emph.push(e); emphCol.push([col[0], col[1], col[2], 0.95]); lit = true; } alpha = c === 3 ? 0.25 : 0; }
         else alpha *= c === 3 ? 0.35 : 0.1;
       }
       if (bundled && c < 2 && !lit) alpha = shown && hov >= 0 && (a === hov || b === hov) ? 0.75 : 0; // bundled: a node's own links show on hover
@@ -412,7 +423,7 @@ function applyStyle() {
   // unresolved markers keep their label on small graphs (where there is room): the frontier stays readable
   // (only a handful; many would crowd out the file names: then they compete like any other label)
   { const gs = []; for (let i = G.base; i < G.n; i++) if (G.flags[i] & FLAG_GHOST && vis[i] && !(hl && !hl.nodes.has(i))) gs.push(i); if (gs.length <= 8) for (const i of gs) forced.push([i, ""]); }
-  if (hl) { const imp = [...hl.nodes.keys()].filter((i) => vis[i] && i !== S.selected).sort((x, y) => scene.importance[y] - scene.importance[x]).slice(0, 40); for (const i of imp) forced.push([i, " hl"]); }
+  if (hl) { const imp = [...hl.nodes.keys()].filter((i) => vis[i] && i !== S.selected).sort((x, y) => (hl.weak?.has(x) ? 1 : 0) - (hl.weak?.has(y) ? 1 : 0) || scene.importance[y] - scene.importance[x]).slice(0, 40); for (const i of imp) forced.push([i, " hl"]); }
   scene.setLabelPolicy(forced, hl ? (i) => !hl.nodes.has(i) : null, G.n < 400 && !S.highlight);
   scene.setRings(S.hovered, S.selected);
   renderLinkNote();
@@ -438,9 +449,9 @@ const mix = (a, b, t) => [a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t, 
 function currentHighlight() {
   const G = S.G;
   if (S.highlight) {
-    const H = S.highlight, nodes = new Map();
-    for (const [i, conf] of H.nodes) nodes.set(i, conf === "origin" ? theme.rgb.accent : conf === "unknown" ? theme.rgb.unknown : conf === "probable" ? theme.rgb.probable : theme.rgb.certain);
-    return { nodes };
+    const H = S.highlight, nodes = new Map(), weak = new Set();
+    for (const [i, conf] of H.nodes) { nodes.set(i, conf === "origin" ? theme.rgb.accent : conf === "unknown" || conf === "frontier" ? theme.rgb.unknown : conf === "probable" ? theme.rgb.probable : theme.rgb.certain); if (conf === "frontier") weak.add(i); }
+    return { nodes, weak };
   }
   if (S.selected >= 0) {
     const i = S.selected, nodes = new Map([[i, true]]), edges = new Set();
@@ -473,7 +484,7 @@ function buildHighlight(report, kind, extra = {}) {
   const put = (i, conf) => { if (i < 0) return; const cur = nodes.get(i); if (!cur || (cur !== "origin" && rank[conf] > rank[cur] && conf !== "unknown") || (conf === "origin")) nodes.set(i, conf); };
   for (const hop of report.hops) put(indexFor(hop.node.id, hop.node.anchor?.path), hop.pathConfidence);
   // unknown frontier: shown on the ghost of each source (or on the source itself)
-  for (const f of report.frontier) { const s = indexFor(f.sourceId, f.anchor?.path); if (s < 0) continue; const g = S.G.index.has(f.sourceId) ? ghostOf(s) : -1; if (g >= 0) nodes.set(g, "unknown"); if (!nodes.has(s)) nodes.set(s, "certain"); }
+  for (const f of report.frontier) { const s = indexFor(f.sourceId, f.anchor?.path); if (s < 0) continue; const g = S.G.index.has(f.sourceId) ? ghostOf(s) : -1; if (g >= 0) nodes.set(g, "unknown"); if (!nodes.has(s)) nodes.set(s, "frontier"); }
   put(indexFor(report.origin.id, report.origin.anchor?.path), "origin");
   return { kind, report, nodes, ...extra };
 }
@@ -494,7 +505,7 @@ async function focusNode(id, opts = {}) {
   const G = S.G;
   const i = G?.index.get(id);
   if (i !== undefined && nodeVisibleOrReveal(i)) return select(i, { fly: opts.fly ?? true, ...opts });
-  let d; try { d = await api("node", { id }); } catch (e) { return toast(e.message); }
+  let d; try { d = await api("node", { id }); } catch (e) { return apiFailed(e) || toast(e.message); }
   if (!d) return toast("That node is no longer in the index. Re-index?");
   const n = d.node;
   if (n.kind === "folder") { setScope("overview"); return; }
@@ -541,25 +552,31 @@ function enter(i) {
 async function runImpact(id, direction = "backward", { depth = 12, entry = null, tab = true } = {}) {
   let r;
   statusRight(direction === "backward" ? "computing impact…" : "tracing…");
-  try { r = await api("impact", { node: id, direction, depth }); } catch (e) { statusRight(""); return toast(e.message); }
+  try { r = await api("impact", { node: id, direction, depth }); } catch (e) { statusRight(""); return apiFailed(e) || toast(e.message); }
   statusRight("");
   if (!r) return toast("node not found");
-  if (r.refused) { S.highlight = null; applyStyle(); renderImpactTab({ refused: r.refused }); return setTab("impact"); }
+  if (r.refused) { S.highlight = null; applyStyle(); updateBanner(); setTab("impact", false); renderTabs(); return renderImpactTab({ refused: r.refused }); }
   S.highlight = buildHighlight(r, direction === "backward" ? "impact" : entry ? "trace" : "deps", { direction, depth, entry });
   S.inspect = null;
   const oi = indexFor(r.origin.id, r.origin.anchor?.path);
   if (oi >= 0) S.selected = oi;
   applyStyle(); updateBanner();
-  const set = [...S.highlight.nodes.keys()].filter((i) => nodeVisible(i));
+  const set = highlightFitSet();
   if (set.length > 1) scene.fit(set); else if (oi >= 0) scene.flyToNode(oi, flyDistance(oi));
   if (entry) { setTab("entry", false); renderEntryTab(); } else if (tab) { setTab("impact", false); renderImpactTab(); }
 }
-function clearHighlight() { S.highlight = null; applyStyle(); updateBanner(); if (S.tab === "impact") renderImpactTab(); if (S.tab === "entry") renderEntryTab(); }
+/** What the camera frames for an impact or trace: the origin and its results; the code around unknown calls only when there is nothing else. */
+function highlightFitSet() {
+  const all = [...S.highlight.nodes].filter(([i]) => nodeVisible(i));
+  const core = all.filter(([, c]) => c !== "frontier" && c !== "unknown").map(([i]) => i);
+  return core.length > 1 ? core : all.map(([i]) => i);
+}
+function clearHighlight() { S.highlight = null; applyStyle(); updateBanner(); renderTabs(); if (S.tab === "impact") renderImpactTab(); if (S.tab === "entry") renderEntryTab(); }
 
 // ---------- inspect mode ----------
 function inspect(i, depth = 1) {
   if (i < 0) return;
-  S.highlight = null;
+  S.highlight = null; renderTabs(); if (S.tab === "impact") renderImpactTab();
   S.inspect = { seeds: new Set([i]), depth, extra: 0 };
   computeInspect(); select(i, { quiet: true }); scene.fit(visibleSet()); updateBanner();
 }
@@ -842,15 +859,16 @@ function updateBanner() {
   if (!G) { b.hidden = true; return; }
   if (S.inspect) {
     const I = S.inspect, i = [...I.seeds][0];
-    b.append(h("span.txt", null, `${I.label ?? `Inspecting ${G.name[i] ?? ""}`} · ${I.set.size} node(s) within`),
-      ...[1, 2, 3].map((d) => h("button" + (I.depth === d && !I.extra ? ".primary" : ""), { onclick: () => { I.depth = d; I.extra = 0; computeInspect(); updateBanner(); scene.fit(visibleSet()); }, title: `${d} hop(s)` }, String(d))),
+    b.append(h("span.txt", null, `${I.label ?? `Inspecting ${G.name[i] ?? ""}`}: ${fmtInt(I.set.size)} nodes within`),
+      ...[1, 2, 3].map((d) => h("button" + (I.depth === d && !I.extra ? ".primary" : ""), { onclick: () => { I.depth = d; I.extra = 0; computeInspect(); updateBanner(); scene.fit(visibleSet()); }, title: `Everything within ${d} ${d === 1 ? "hop" : "hops"}` }, d === 1 ? "1 hop" : `${d} hops`)),
       h("button", { onclick: () => { I.extra++; computeInspect(); updateBanner(); scene.fit(visibleSet()); }, title: "Add the next ring of connected nodes (+)" }, "+ connected"),
       h("button", { onclick: exitInspect, title: "Show everything again (Esc)" }, "Exit"));
   } else if (S.highlight) {
     const H = S.highlight, r = H.report;
     const what = H.kind === "impact" ? "What breaks if" : H.kind === "trace" ? "Traced from" : "What";
     const tail = H.kind === "deps" ? " depends on" : H.kind === "impact" ? " changes" : "";
-    b.append(h("span.txt", null, `${what} ${r.origin.qualifiedName}${tail}: ${r.hops.length} unit(s), ${r.byFile.length} file(s), ${r.frontier.length} unknown`), h("button", { onclick: clearHighlight, title: "Esc" }, "Clear highlight"));
+    const offView = G.scope === "file" ? r.hops.filter((hp) => indexFor(hp.node.id, hp.node.anchor?.path) < 0).length : 0;
+    b.append(h("span.txt", null, `${what} ${r.origin.qualifiedName}${tail}: ${countText(r, (H.direction ?? (H.kind === "deps" ? "forward" : "backward")) === "backward")}${offView ? ` · ${fmtInt(offView)} outside this file (listed in the side panel)` : ""}`), h("button", { onclick: clearHighlight, title: "Esc" }, "Clear highlight"));
   } else if (G.notice) { b.classList.add("warn"); b.append(h("span.txt", null, G.notice)); if (S.scope === "symbols" && G.scope !== "symbols") b.append(h("button", { onclick: () => setScope("overview") }, "OK")); }
   else { b.hidden = true; return; }
   b.hidden = false;
@@ -859,15 +877,15 @@ function renderStatus() {
   const G = S.G, t = G.totals; const conf = [0, 0, 0];
   for (let e = 0; e < G.bundleFrom; e++) if (G.econf[e] < 3) conf[G.econf[e]]++;
   const parts = [];
-  if (G.scope === "file") parts.push(`${G.focus?.anchor?.path ?? ""}`, `${fmtInt(G.base - 1)} nodes`, `${fmtInt(conf[0] + conf[1])} links`, `${fmtInt(t.unknownEdges)} unknown`);
-  else parts.push(`${fmtInt(t.files)} files`, `${fmtInt(t.symbols)} symbols${G.scope === "symbols" ? "" : " (in Symbols scope)"}`, linksBundled() ? `${fmtInt(conf[0] + conf[1])} links, bundled into ${fmtInt(G.m - G.bundleFrom)}` : `${fmtInt(conf[0] + conf[1])} links drawn`, `${fmtInt(t.unknownEdges)} unknown`, `${fmtInt(t.walls)} library walls`);
+  if (G.scope === "file") parts.push(`${G.focus?.anchor?.path ?? ""}`, `${fmtInt(G.base - 1)} nodes`, `${fmtInt(conf[0] + conf[1])} links`, `${fmtInt(t.unknownEdges)} unknown links`);
+  else parts.push(`${fmtInt(t.files)} files`, `${fmtInt(t.symbols)} symbols${G.scope === "symbols" ? "" : " (in Symbols scope)"}`, linksBundled() ? `${fmtInt(conf[0] + conf[1])} links, bundled into ${fmtInt(G.m - G.bundleFrom)}` : `${fmtInt(conf[0] + conf[1])} links drawn`, `${fmtInt(t.unknownEdges)} unknown links`, `${fmtInt(t.walls)} library walls`);
   if (G.aggregated) parts.push("aggregated");
   if (S.view && viewEdited()) parts.push([S.view.hidden.size && `${S.view.hidden.size} hidden`, S.view.pinned.size && `${S.view.pinned.size} pinned`, S.view.collapsed.size && `${S.view.collapsed.size} folded`, S.view.expanded.size && `${S.view.expanded.size} expanded`].filter(Boolean).join(", "));
   $("#status-text").textContent = parts.join("  ·  ");
 }
 function statusRight(s) { $("#status-right").textContent = s; }
 let toastTimer;
-function toast(msg) { statusRight(msg); clearTimeout(toastTimer); toastTimer = setTimeout(() => statusRight(""), 5000); }
+function toast(msg) { statusRight(msg); clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastTimer = 0; statusRight(""); }, 5000); }
 
 // ---------- legend & filters ----------
 const kindColor = (k) => (k === "unknown" ? theme.unknown : theme.kinds[k] ?? theme.muted);
@@ -913,7 +931,7 @@ function renderLegend() {
   L.append(h("div.lg-sec", null, grid));
   if (S.colorBy === "language") {
     const langs = h("div.shape-grid");
-    for (const [l, c] of G.langsPresent.slice(0, full ? 24 : 8)) { const hidden = S.hidden.langs.has(l); langs.append(h("button.shape" + (hidden ? ".off" : ""), { onclick: () => toggleKey(S.hidden.langs, l), title: `${fmtInt(c)} · click to ${hidden ? "show" : "hide"}` }, h("span.dot", { style: { background: languageColor(l, theme.dark) } }), h("span", null, l), full ? h("span.count", null, fmtInt(c)) : null)); }
+    for (const [l, c] of G.langsPresent.slice(0, full ? 24 : 8)) { const hidden = S.hidden.langs.has(l); langs.append(h("button.shape" + (hidden ? ".off" : ""), { onclick: () => toggleKey(S.hidden.langs, l), title: `${fmtInt(c)} · click to ${hidden ? "show" : "hide"}` }, h("span.dot", { style: { background: languageColor(l, theme.dark) } }), h("span", null, langLabel(l)), full ? h("span.count", null, fmtInt(c)) : null)); }
     const more = G.langsPresent.length - (full ? 24 : 8);
     if (more > 0) langs.append(h("button.shape", { onclick: () => full ? toggleFilters(true) : set("full"), title: full ? "All languages are in Filters" : "Show more languages" }, h("span.muted", null, `+${more} more`)));
     L.append(h("div.lg-sec", null, h("div.lg-sub", null, "Colour: language"), langs));
@@ -939,7 +957,7 @@ function renderFilters() {
     h("div.note", null, `Auto bundles links by folder above ${fmtInt(LINK_BUDGET)} links (this view: ${fmtInt(G.depLinks)}).`));
   F.append(title("Size by"), seg([["fanin", "Dependents"], ["uniform", "Uniform"]], S.sizeBy, (v) => { S.sizeBy = v; prefs.set("sizeBy", v); }));
   F.append(title("Kinds"), h("div.grid", null, ...kindsIn(G).map((k) => check(kindLabel(k), !S.hidden.kinds.has(k), (e) => { toggleSet(S.hidden.kinds, k, !e.target.checked); }, G.kindsPresent.find(([x]) => x === k)[1], kindIcon(k, kindColor(k), 16)))));
-  if (G.langsPresent.length) F.append(title("Languages"), h("div.grid", null, ...G.langsPresent.map(([l, c]) => check(l, !S.hidden.langs.has(l), (e) => toggleSet(S.hidden.langs, l, !e.target.checked), c, h("span.dot", { style: { background: languageColor(l, theme.dark) } })))));
+  if (G.langsPresent.length) F.append(title("Languages"), h("div.grid", null, ...G.langsPresent.map(([l, c]) => check(langLabel(l), !S.hidden.langs.has(l), (e) => toggleSet(S.hidden.langs, l, !e.target.checked), c, h("span.dot", { style: { background: languageColor(l, theme.dark) } })))));
   F.append(title("Confidence"), ...["certain", "probable", "unknown"].map((c) => h("label", null, h("input", { type: "checkbox", checked: !S.hidden.conf.has(c) || null, onchange: (e) => toggleSet(S.hidden.conf, c, !e.target.checked) }), lineSample(c), h("span", null, c))));
   if (S.hidden.conf.has("unknown")) F.append(h("div.note", null, "Unknown links are hidden from the picture only. Impact results still list the unknown frontier."));
   F.append(title("Boundaries"), check("Hide library walls", S.hidden.walls, (e) => { S.hidden.walls = e.target.checked; applyStyle(); renderLegend(); }));
@@ -1003,13 +1021,13 @@ async function renderNodeTab() {
   }
   const id = G.id[i];
   B.append(h("p.muted", null, "Loading…"));
-  let d; try { d = await api("node", { id, source: 1 }); } catch (e) { clear(B).append(h("p.muted", null, e.message)); return; }
+  let d; try { d = await api("node", { id, source: 1 }); } catch (e) { clear(B).append(h("p.muted", null, e.message)); apiFailed(e); return; }
   if (S.selected !== i || S.G !== G || S.tab !== "node") return;
   clear(B);
   if (!d) { B.append(h("p.muted", null, "This node is no longer in the index. Re-index to refresh.")); return; }
   const n = d.node; S.detail = d;
   const isEntry = S.entryPoints.some((e) => e.nodeId === n.id && e.category === "entry_points");
-  B.append(h("div.tags", null, h("span.tag", null, kindIcon(n.kind, kindColor(n.kind), 14), KIND_LABEL[n.kind] ?? n.kind), n.language !== "unknown" ? h("span.tag", null, n.language) : null, n.isWall ? h("span.tag.warn", null, "library wall") : null, isEntry ? h("span.tag", null, "entry point") : null, G.flags[i] & FLAG_STUB ? h("span.tag", null, "in another file") : null));
+  B.append(h("div.tags", null, h("span.tag", null, kindIcon(n.kind, kindColor(n.kind), 14), KIND_LABEL[n.kind] ?? n.kind), n.language !== "unknown" ? h("span.tag", null, n.language) : null, n.isWall && n.kind !== "library_wall" ? h("span.tag.warn", null, "library wall") : null, isEntry ? h("span.tag", null, "entry point") : null, G.flags[i] & FLAG_STUB ? h("span.tag", null, "in another file") : null));
   B.append(h("h2", null, n.qualifiedName === "<root>" ? n.name : n.qualifiedName));
   if (n.kind !== "folder") B.append(locationBox(n.anchor?.path, n.anchor?.startLine, n.anchor?.endLine));
   if (n.meta) { const meta = Object.entries(n.meta).filter(([k]) => k !== "params" && k !== "fieldTypes" && k !== "attrTypes").map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : v}`); if (meta.length) B.append(h("div.note", null, meta.join(" · "))); }
@@ -1081,24 +1099,33 @@ function renderImpactTab(extra) {
     return;
   }
   const r = H.report, back = H.direction === "backward";
-  B.append(h("div.tags", null, h("span.tag", null, back ? "impact" : "dependencies"), h("span.tag" + (r.coverage.status === "partial" ? ".warn" : ""), null, r.coverage.status)));
+  B.append(h("div.tags", null, h("span.tag", null, back ? "impact" : "dependencies"), h("span.tag" + (r.coverage.status === "partial" ? ".warn" : ""), { title: r.coverage.status === "partial" ? "Partial: unknown links or the depth limit mean there may be more than listed here" : "Complete: every link on the way was resolved" }, r.coverage.status)));
   B.append(h("h2", null, r.origin.qualifiedName));
-  B.append(h("div.note", null, `${fmtInt(r.hops.length)} ${back ? "dependent" : "dependenc"}${back ? (r.hops.length === 1 ? "" : "s") : (r.hops.length === 1 ? "y" : "ies")} in ${fmtInt(r.byFile.length)} file(s) · ${fmtInt(r.frontier.length)} unknown`));
+  B.append(h("div.note", null, countText(r, back)));
   const depthSel = h("select", { onchange: (e) => runImpact(r.origin.id, H.direction, { depth: Number(e.target.value) }), title: "Maximum depth" }, ...[1, 2, 3, 4, 6, 8, 12, 20, 30].map((d) => h("option", { value: d, selected: d === (H.depth ?? r.maxDepth) || null }, `depth ${d}`)));
   B.append(h("div.actions", null,
     h("div.seg", null, h("button" + (back ? ".on" : ""), { onclick: () => runImpact(r.origin.id, "backward", { depth: H.depth }) }, "What breaks"), h("button" + (!back ? ".on" : ""), { onclick: () => runImpact(r.origin.id, "forward", { depth: H.depth }) }, "Depends on")),
     depthSel, h("button", { onclick: clearHighlight, title: "Esc" }, "Clear highlight")));
   if (r.coverage.limitations.length) B.append(h("div.limits", null, ...r.coverage.limitations.map((l) => h("div", null, l))));
-  B.append(h("div.keyline", null, h("span", null, lineSample("certain", 20), "certain path"), h("span", null, lineSample("probable", 20), "via a probable link"), h("span", null, lineSample("unknown", 20), "unknown")));
+  B.append(h("div.keyline", null, h("span", null, lineSample("certain", 20), "certain path"), h("span", null, lineSample("probable", 20), "via a probable link"), h("span", null, lineSample("unknown", 20), "unknown frontier")));
   B.append(frontierBlock(r));
   B.append(h("h3", null, "By file ", h("span.n", null, `(${r.byFile.length})`)));
   B.append(...hopsByFile(r));
 }
+/** "7 dependents (5 certain, 2 probable) in 4 files · 1 unknown": the CLI's wording. */
+function countText(r, back) {
+  const n = r.hops.length, certain = r.hops.filter((hp) => hp.pathConfidence === "certain").length;
+  const noun = back ? (n === 1 ? "dependent" : "dependents") : (n === 1 ? "dependency" : "dependencies");
+  const files = r.byFile.length;
+  return `${fmtInt(n)} ${noun}${n ? ` (${fmtInt(certain)} certain, ${fmtInt(n - certain)} probable)` : ""} in ${fmtInt(files)} ${files === 1 ? "file" : "files"} · ${fmtInt(r.frontier.length)} unknown`;
+}
+/** The last two segments of a path ("…/task_app/views.py"), so a narrow column still shows which file. */
+function tailPath(p) { const parts = String(p).split("/"); return parts.length > 2 ? "…/" + parts.slice(-2).join("/") : String(p); }
 function frontierBlock(r) {
   const wrap = h("div");
   wrap.append(h("h3", null, "Unknown frontier ", h("span.n", null, `(${r.frontier.length}) may hide more`)));
   if (!r.frontier.length) { wrap.append(h("div.empty", null, "none: every link on the way was resolved")); return wrap; }
-  const rows = r.frontier.map((f) => [h("div.row-item", { onclick: () => focusNode(f.sourceId), title: "Go to the code that makes this call" }, lineSample("unknown", 22), h("span.k", null, f.kind), h("span.t", null, f.rawTarget ?? "?"), h("span.r", null, `${f.anchor?.path ?? ""}${f.anchor?.startLine ? ":" + f.anchor.startLine : ""}`)), f.reason ? h("div.reason", null, f.reason) : null]);
+  const rows = r.frontier.map((f) => [h("div.row-item", { onclick: () => focusNode(f.sourceId), title: "Go to the code that makes this call" }, lineSample("unknown", 22), h("span.k", null, f.kind), h("span.t", { title: f.rawTarget ?? "" }, f.rawTarget ?? "?"), h("span.r", { title: `${f.anchor?.path ?? ""}${f.anchor?.startLine ? ":" + f.anchor.startLine : ""}` }, `${tailPath(f.anchor?.path ?? "")}${f.anchor?.startLine ? ":" + f.anchor.startLine : ""}`)), f.reason ? h("div.reason", null, f.reason) : null]);
   wrap.append(...rows.slice(0, 40).flat());
   if (rows.length > 40) { const more = h("button.link", { onclick: () => { more.replaceWith(...rows.slice(40).flat()); } }, `show ${rows.length - 40} more`); wrap.append(more); }
   return wrap;
@@ -1165,7 +1192,7 @@ function renderEntryTab() {
 function traceBlock(r, e) {
   const fwd = e.category !== "exit_points";
   const t = h("div.trace");
-  t.append(h("div.note", null, fwd ? `Triggers ${fmtInt(r.hops.length)} unit(s) in ${fmtInt(r.byFile.length)} file(s).` : `Reached from ${fmtInt(r.hops.length)} unit(s) in ${fmtInt(r.byFile.length)} file(s).`, " ", h("button.link", { onclick: clearHighlight }, "clear")));
+  t.append(h("div.note", null, fwd ? `Triggers ${countText(r, false)}.` : `Reached from ${countText(r, true)}.`, " ", h("button.link", { onclick: clearHighlight }, "clear")));
   if (r.coverage.limitations.length) t.append(h("div.limits", null, ...r.coverage.limitations.map((l) => h("div", null, l))));
   t.append(h("h3", null, "Files touched"));
   for (const f of r.byFile) t.append(h("div.row-item", { onclick: () => { const i = indexFor(null, f.path); if (i >= 0) select(i, { fly: true, tab: false }); } }, lineSample(f.weakest, 20), h("span.t", null, f.path), h("span.r", null, fmtInt(f.count))));
@@ -1178,10 +1205,22 @@ function traceBlock(r, e) {
 }
 
 let factsCache = null;
+/** Rows shown per facts section before "show more" (Django has about a thousand entry points and failures). */
+const FACTS_SHOWN = 50;
+/** Languages and coverage facts are stored as JSON; show them as the Markdown export does. */
+function factValue(f) {
+  if (/^\d{4,}$/.test(String(f.value ?? ""))) return fmtInt(Number(f.value));
+  let v; try { v = JSON.parse(f.value); } catch { return String(f.value ?? ""); }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return String(f.value ?? "");
+  if (f.category === "languages" && "files" in v) return `${fmtInt(v.files)} ${v.files === 1 ? "file" : "files"}, ${fmtInt(v.lines ?? 0)} lines (${v.share ?? 0}% of bytes)`;
+  if (f.category === "coverage" && f.key === "bridges") return `${fmtInt(v.edges ?? 0)} matched, ${fmtInt(v.providers ?? 0)} providers, ${fmtInt(v.consumers ?? 0)} consumers, ${fmtInt(v.unmatched ?? 0)} unmatched`;
+  if (f.category === "coverage" && "edges" in v) return `${fmtInt(v.edges)} edges: ${fmtInt(v.certain ?? 0)} certain, ${fmtInt(v.probable ?? 0)} probable, ${fmtInt(v.unknown ?? 0)} unknown${v.unknownShare !== undefined ? ` (${v.unknownShare}%)` : ""}`;
+  return Object.entries(v).map(([k, x]) => `${k.replace(/_/g, " ")} ${typeof x === "number" ? fmtInt(x) : String(x)}`).join(", ");
+}
 async function renderFactsTab() {
   const B = body();
   B.append(h("p.muted", null, "Loading…"));
-  let res; try { res = factsCache ?? (factsCache = await api("facts")); } catch (e) { clear(B).append(h("p.muted", null, e.message)); return; }
+  let res; try { res = factsCache ?? (factsCache = await api("facts")); } catch (e) { clear(B).append(h("p.muted", null, e.message)); apiFailed(e); return; }
   if (S.tab !== "facts") return;
   clear(B);
   const { facts, failures } = res;
@@ -1189,11 +1228,16 @@ async function renderFactsTab() {
   B.append(h("div.actions", null, h("button.primary", { onclick: () => dl(false) }, "Download Markdown"), h("button", { onclick: () => dl(true) }, "Copy Markdown")));
   const order = ["size", "languages", "manifests", "dependencies", "build", "environments", "docker", "git", "entry_points", "exit_points", "ai_usage", "walls", "coverage"];
   for (const c of [...order.filter((k) => facts[k]), ...Object.keys(facts).filter((k) => !order.includes(k)).sort()]) {
-    B.append(h("h3", null, c.replace(/_/g, " ")), h("table.facts", null, ...facts[c].map((f) => h("tr", null, h("td", null, f.key), h("td.mono", null, shorten(f.value, 160), f.path ? h("div.muted", null, f.path + (f.line ? ":" + f.line : "")) : null)))));
+    const row = (f) => h("tr", null, h("td", null, c === "languages" ? langLabel(String(f.key)).replace(/_/g, " ") : String(f.key).replace(/_/g, " ")), h("td.mono", null, shorten(factValue(f), 160), f.path ? h("div.muted", null, f.path + (f.line ? ":" + f.line : "")) : null));
+    const table = h("table.facts", null, ...facts[c].slice(0, FACTS_SHOWN).map(row));
+    B.append(h("h3", null, c.replace(/_/g, " "), facts[c].length > FACTS_SHOWN ? h("span.n", null, ` (${fmtInt(facts[c].length)})`) : null), table);
+    if (facts[c].length > FACTS_SHOWN) { const more = h("button.link", { onclick: () => { table.append(...facts[c].slice(FACTS_SHOWN).map(row)); more.remove(); } }, `show ${fmtInt(facts[c].length - FACTS_SHOWN)} more`); B.append(more); }
   }
-  B.append(h("h3", null, "Not fully analysed ", h("span.n", null, `(${failures.length})`)));
+  B.append(h("h3", null, "Not fully analysed ", h("span.n", null, `(${fmtInt(failures.length)})`)));
   if (!failures.length) B.append(h("div.empty", null, "none"));
-  for (const f of failures) B.append(h("div.row-item.static", null, lineSample("unknown", 20), h("span.t", null, f.path), h("span.r", null, f.severity)), h("div.reason", null, f.reason));
+  const failRow = (f) => [h("div.row-item.static", null, lineSample("unknown", 20), h("span.t", { title: f.path }, f.path), h("span.r", null, f.severity)), h("div.reason", null, f.reason)];
+  B.append(...failures.slice(0, FACTS_SHOWN).flatMap(failRow));
+  if (failures.length > FACTS_SHOWN) { const more = h("button.link", { onclick: () => { more.replaceWith(...failures.slice(FACTS_SHOWN).flatMap(failRow)); } }, `show ${fmtInt(failures.length - FACTS_SHOWN)} more`); B.append(more); }
 }
 
 // ---------- search palette ----------
@@ -1257,8 +1301,11 @@ function overlay(kind, msg) {
     if (S.G && !S.loading) return;
     box.append(h("div.spinner"), h("p.muted", null, msg));
   } else if (kind === "noindex") {
-    box.append(h("h2", null, "This folder has not been indexed yet"), h("p.muted", null, "Skein reads the code once, locally, and keeps the result in .skein/index.db. Nothing leaves this machine."),
+    box.append(h("h2", null, "This folder has not been indexed yet"), h("p.muted", null, "Skein reads the code once, locally, and keeps the result in a local index (.skein/index.db, or under SKEIN_INDEX_DIR). Nothing leaves this machine."),
       h("div.actions", { style: { justifyContent: "center" } }, h("button.primary", { onclick: (e) => doReindex(e.target) }, "Index now")), h("p.muted.small", { title: msg ?? "" }, "Or run ", h("code", null, "skein index <folder>"), " in a terminal."));
+  } else if (kind === "offline") {
+    box.append(h("h2", null, "The Skein server has stopped"), h("p.muted", null, "This page talks to the local server started by ", h("code", null, "skein view"), ". Start it again in a terminal, then try again."),
+      h("div.actions", { style: { justifyContent: "center" } }, h("button.primary", { onclick: () => load({ keepCamera: true }) }, "Try again")));
   } else if (kind === "empty") {
     box.append(h("h2", null, "No source files here"), h("p.muted", null, "Skein found no own-code files to show. Library folders (venvs, node_modules, vendored code) are walls and are not opened."),
       h("div.actions", { style: { justifyContent: "center" } }, h("button", { onclick: (e) => doReindex(e.target) }, "Re-index"), h("button", { onclick: () => { o.hidden = true; } }, "Show anyway")));
@@ -1268,11 +1315,17 @@ function overlay(kind, msg) {
   }
   clear(o).append(box); o.hidden = false;
 }
+/** The index was deleted or the server stopped while the page was open: say so in the blocking overlay. True when handled. */
+function apiFailed(e) {
+  if (e?.code === "no_index") { overlay("noindex", e.message); return true; }
+  if (e?.code === "offline") { overlay("offline", e.message); return true; }
+  return false;
+}
 async function doReindex(btn) {
   if (btn) { btn.disabled = true; btn.textContent = "Indexing…"; }
   statusRight("indexing…");
   try { const r = await api("reindex", {}, {}); /* a JSON POST: the server refuses state changes any other way */ factsCache = null; toast(`indexed: ${fmtInt(r.counts.nodes)} nodes, ${fmtInt(r.counts.edges)} edges in ${fmtInt(r.durationMs)} ms`); await load({ keepCamera: true }); }
-  catch (e) { overlay("error", e.message); }
+  catch (e) { if (!apiFailed(e)) overlay("error", e.message); }
   finally { if (btn) { btn.disabled = false; btn.textContent = "Re-index"; } }
 }
 function showHint() {

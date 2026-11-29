@@ -44,12 +44,13 @@ export function rgb(color) {
 
 // Language colours: well-known hues, adjusted for contrast against the current background. Unknown languages get a
 // stable hue from their name, so the ~20 languages being added need no change here.
-const LANG_HUE = { python: "#4b8bbe", c: "#8e9fc7", cpp: "#f34b7d", javascript: "#e8d44d", typescript: "#3178c6", java: "#c07a35", kotlin: "#a97bff", go: "#00add8", rust: "#dea584", csharp: "#239120", ruby: "#cc342d", php: "#777bb4", swift: "#f05138", scala: "#dc322f", lua: "#5a7fd6", dart: "#00b4ab", shell: "#89e051", yaml: "#cb4b4b", json: "#9a9a9a", toml: "#9c4221", xml: "#0060ac", markdown: "#6e8fa6", html: "#e34c26", css: "#7d5bbf", sql: "#e38c00", dockerfile: "#4d8fac", cmake: "#3fa34d", make: "#6d8b3a", proto: "#5c7cfa", launch: "#22a6b3", unknown: "#8a8a8a" };
+// Python is teal rather than its usual blue so that it stays distinct from TypeScript in full-stack projects.
+const LANG_HUE = { python: "#2e9e8a", c: "#8e9fc7", cpp: "#f34b7d", javascript: "#e8d44d", typescript: "#3178c6", java: "#c07a35", kotlin: "#a97bff", go: "#00add8", rust: "#dea584", csharp: "#239120", ruby: "#cc342d", php: "#777bb4", swift: "#f05138", scala: "#dc322f", lua: "#5a7fd6", dart: "#00b4ab", shell: "#89e051", yaml: "#cb4b4b", json: "#9a9a9a", toml: "#9c4221", xml: "#0060ac", markdown: "#6e8fa6", html: "#e34c26", css: "#7d5bbf", sql: "#e38c00", dockerfile: "#4d8fac", cmake: "#3fa34d", make: "#6d8b3a", proto: "#5c7cfa", launch: "#22a6b3", unknown: "#8a8a8a" };
 export function languageColor(lang, dark) {
   let [r, g, b] = rgb(LANG_HUE[lang] ?? hslHex(hashHue(lang), 0.55, 0.55));
   let [h, s, l] = toHsl(r, g, b);
   l = dark ? Math.max(0.58, Math.min(0.78, l)) : Math.min(0.42, Math.max(0.3, l));
-  s = Math.min(0.75, Math.max(0.35, s));
+  s = s < 0.08 ? 0 : Math.min(0.75, Math.max(0.35, s)); // greys (json, files of no known language) stay grey
   return hslHex(h, s, l);
 }
 function hashHue(s) { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return ((x >>> 0) % 360) / 360; }
