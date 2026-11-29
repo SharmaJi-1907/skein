@@ -144,7 +144,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .lbl.folder { font-weight: var(--fw-bold); color: var(--c-text-muted); background: transparent; text-shadow: 0 0 3px var(--c-canvas-fog), 0 0 6px var(--c-canvas-fog); letter-spacing: .01em; }
 .lbl.wall { font-style: italic; color: var(--k-wall); }
 .lbl.stub { color: var(--c-text-muted); }
-.lbl.ghost { color: var(--c-unknown); }
+.lbl.ghost { color: var(--c-unknown); background: var(--c-surface-2); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-unknown) 45%, transparent); z-index: 1; }
 .lbl.sel { font-weight: var(--fw-bold); color: var(--c-accent-fg); background: var(--c-accent-strong); }
 .lbl.hov { box-shadow: 0 0 0 1px var(--c-border-strong); }
 .lbl.hl { font-weight: var(--fw-medium); }
@@ -304,3 +304,63 @@ table.facts td:first-child { color: var(--c-text-muted); width: 38%; }
 
 @media (max-width: 1100px) { .search-field { width: 200px; } .search-field .ph { display: none; } #crumbs { display: none; } }
 @media (max-width: 900px) { :root { --panel-w: 300px; } .seg button { padding: 0 var(--sp-2); } #brand span { display: none; } }
+
+/* ---------- node controls: context menu, panel tools, fields ---------- */
+.menu.ctx { position: absolute; top: 0; left: 0; right: auto; width: 240px; z-index: 30; }
+.menu.ctx .mh { text-transform: none; letter-spacing: 0; font-family: var(--mono); font-weight: var(--fw-medium); color: var(--c-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu .mi { height: 28px; }
+.actions.tools { margin-top: 0; gap: var(--sp-1); }
+.actions.tools button { color: var(--c-text-muted); }
+.ftype { font-family: var(--mono); font-size: var(--fs-xs); color: var(--c-text-muted); flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r.flink { color: var(--c-accent); }
+
+/* ---------- Level 3: flat flowchart ---------- */
+#flowhost { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--c-canvas-flat); }
+.fl-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) var(--sp-2); border-bottom: 1px solid var(--c-border); }
+.fl-title { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.fl-title h2 { margin: 0; font: var(--fw-bold) var(--fs-lg) var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-stats { font-size: var(--fs-xs); white-space: nowrap; }
+#flowhost > .limits { margin: var(--sp-2) var(--sp-4) 0; }
+.fl-scroll { flex: 1; overflow: auto; padding: var(--sp-3) var(--sp-4) var(--sp-5); }
+.fl-canvas { display: flex; align-items: flex-start; }
+.fl-params { position: sticky; left: 0; width: 150px; flex: none; margin-right: -150px; z-index: 1; padding-top: 62px; font-size: var(--fs-xs); }
+.fl-rail-title { font-size: var(--fs-xs); font-weight: var(--fw-bold); text-transform: uppercase; letter-spacing: .06em; color: var(--c-text-muted); margin-bottom: var(--sp-1); }
+.fl-param { font-family: var(--mono); padding: 2px var(--sp-2); margin-bottom: 2px; border-left: 2px solid var(--k-entry); background: var(--c-surface-2); border-radius: 0 var(--r-sm) var(--r-sm) 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-param .t, .fl-param .d { color: var(--c-text-muted); }
+.fl-param .uses { float: right; color: var(--c-text-faint); }
+.fl-more { margin: var(--sp-2) 0 0; font-size: var(--fs-xs); color: var(--c-text-muted); }
+svg.flow { flex: none; overflow: visible; font-family: var(--font); }
+.fl-node { cursor: pointer; }
+.fl-node .fl-shape, .fl-entry rect, .fl-end rect { fill: var(--c-surface-2); stroke: var(--c-border-strong); stroke-width: 1; }
+.fl-node:hover .fl-shape, .fl-node:focus .fl-shape { stroke: var(--c-accent); }
+.fl-entry rect { fill: var(--c-accent-soft); stroke: var(--c-accent); }
+.fl-end rect { fill: var(--c-control); }
+.fl-branch .fl-shape { fill: color-mix(in srgb, var(--k-class) 12%, var(--c-surface-2)); stroke: var(--k-class); }
+.fl-loop .fl-shape { fill: color-mix(in srgb, var(--k-method) 12%, var(--c-surface-2)); stroke: var(--k-method); }
+.fl-exit .fl-shape { stroke-width: 1.5; }
+.fl-exit.ok .fl-shape { stroke: var(--c-certain); fill: color-mix(in srgb, var(--c-certain) 12%, var(--c-surface-2)); }
+.fl-exit.bad .fl-shape { stroke: var(--c-unknown); fill: color-mix(in srgb, var(--c-unknown) 12%, var(--c-surface-2)); }
+.fl-text { fill: var(--c-text); font-size: var(--fs-sm); }
+.fl-text.mono { font-family: var(--mono); }
+.fl-text.strong { font-weight: var(--fw-bold); font-family: var(--mono); }
+.fl-badge { fill: var(--c-text-muted); font-size: var(--fs-xs); font-weight: var(--fw-bold); text-transform: uppercase; letter-spacing: .04em; }
+.fl-line { fill: var(--c-text-faint); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.fl-link { fill: none; stroke: var(--c-text-faint); stroke-width: 1.3; }
+.fl-link.back { stroke: var(--k-method); }
+.fl-arrow { fill: var(--c-text-faint); }
+.fl-label { fill: var(--c-text-muted); font-size: var(--fs-xs); font-style: italic; }
+.fl-lane { stroke: var(--c-border); stroke-width: 1; }
+.fl-lane-name { fill: var(--c-text-muted); font: var(--fs-xs) var(--mono); }
+.fl-tie { stroke: var(--c-border); stroke-width: 1; stroke-dasharray: 1 3; }
+.fl-tick { stroke-width: 1.5; stroke: var(--k-global); fill: var(--c-canvas-flat); }
+.fl-tick.write, .fl-tick.both { fill: var(--k-global); }
+.fl-chip rect { fill: var(--c-surface-3); stroke-width: 1.3; }
+.fl-chip.certain rect { stroke: var(--c-certain); }
+.fl-chip.probable rect { stroke: var(--c-probable); stroke-dasharray: 5 3; }
+.fl-chip.unknown rect { stroke: var(--c-unknown); stroke-dasharray: 1.5 2.5; }
+.fl-chip.link { cursor: pointer; }
+.fl-chip.link:hover rect { fill: var(--c-hover); }
+.fl-chip-text { fill: var(--c-text); font: var(--fs-xs) var(--mono); }
+.fl-chip.unknown .fl-chip-text { fill: var(--c-unknown); }
+.fl-empty { margin: 12vh auto; max-width: 460px; padding: var(--sp-5); text-align: center; }
+.fl-empty h2 { margin: 0 0 var(--sp-2); font-size: var(--fs-xl); }
