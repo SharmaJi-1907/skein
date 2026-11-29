@@ -1,0 +1,5 @@
+<launch>
+  <node pkg="vision" type="detector.py" name="detector">
+    <remap from="image" to="/camera/image_raw"/>
+  </node>
+</launch>
