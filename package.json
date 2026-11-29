@@ -1,0 +1,63 @@
+{
+  "name": "skein-code",
+  "version": "0.1.0",
+  "description": "See how your code is connected. Local, offline, no AI. One graph of a multi-language project, with an impact query, served to agents over MCP and to humans in a 3D viewer.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "skein": "scripts/skein.mjs"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "files": [
+    "dist",
+    "viewer/dist",
+    "skills",
+    "grammars",
+    "server.json",
+    "README.md",
+    "THIRD_PARTY_NOTICES.md",
+    "scripts/skein.mjs",
+    "!dist/**/*.map"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-grammars.mjs && node scripts/gen-notices.mjs && node scripts/build-viewer.mjs",
+    "build:viewer": "node scripts/build-viewer.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "dev": "tsx src/cli/index.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "fflate": "^0.8.2",
+    "web-tree-sitter": "^0.27.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tree-sitter-grammars/tree-sitter-kotlin": "1.1.0",
+    "@tree-sitter-grammars/tree-sitter-lua": "0.4.1",
+    "@tree-sitter-grammars/tree-sitter-zig": "1.1.2",
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.95.0",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.27.0",
+    "three": "^0.187.0",
+    "tree-sitter-bash": "0.25.1",
+    "tree-sitter-c": "0.24.1",
+    "tree-sitter-c-sharp": "0.24.0",
+    "tree-sitter-cpp": "0.23.4",
+    "tree-sitter-go": "0.25.0",
+    "tree-sitter-java": "0.23.5",
+    "tree-sitter-javascript": "0.25.0",
+    "tree-sitter-php": "0.24.2",
+    "tree-sitter-python": "0.25.0",
+    "tree-sitter-ruby": "0.23.1",
+    "tree-sitter-rust": "0.24.0",
+    "tree-sitter-scala": "0.24.0",
+    "tree-sitter-typescript": "0.23.2",
+    "tsx": "^4.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.0.0"
+  }
+}
