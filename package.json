@@ -3,6 +3,15 @@
   "version": "0.1.0",
   "description": "See how your code is connected. Local, offline, no AI. One graph of a multi-language project, with an impact query, served to agents over MCP and to humans in a 3D viewer.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SharmaJi-1907/skein.git"
+  },
+  "bugs": {
+    "url": "https://github.com/SharmaJi-1907/skein/issues"
+  },
+  "homepage": "https://github.com/SharmaJi-1907/skein#readme",
+  "mcpName": "io.github.SharmaJi-1907/skein",
   "type": "module",
   "bin": {
     "skein": "scripts/skein.mjs"
