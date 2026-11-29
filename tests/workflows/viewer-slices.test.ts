@@ -119,6 +119,20 @@ describe("viewer slices on F2", () => {
     for (let i = 0; i < folder.nodes.id.length; i++) if (!["folder", "library_wall"].includes(kindOf(folder, i))) expect(folder.paths[folder.nodes.path[i]!]!.startsWith("robot/control/")).toBe(true);
   });
 
+  it("overview: a file id in expandFolders shows that file's symbols in place, links drawn from them, totals unchanged", () => {
+    const base = graphSlice(store, { scope: "overview" }) as Slice;
+    const fileId = (store.db.prepare("SELECT id FROM nodes WHERE kind = 'file' AND path = 'robot/main.py'").get() as { id: string }).id;
+    const ex = graphSlice(store, { scope: "overview", expandFolders: [fileId] }) as Slice;
+    const inMain = (sl: Slice) => sl.nodes.id.map((_, i) => i).filter((i) => sl.paths[sl.nodes.path[i]!] === "robot/main.py" && kindOf(sl, i) !== "file");
+    expect(inMain(base).length).toBe(0);
+    const syms = inMain(ex);
+    expect(syms.length).toBe(db("SELECT count(*) c FROM nodes WHERE path = 'robot/main.py' AND kind NOT IN ('file','folder','library_wall')"));
+    expect(ex.totals.unknownEdges).toBe(base.totals.unknownEdges);
+    expect(ex.nodes.unk.reduce((a, b) => a + b, 0)).toBe(base.nodes.unk.reduce((a, b) => a + b, 0));
+    expect(ex.edges.src.some((a) => syms.includes(a))).toBe(true); // main's functions call out to other files
+    for (const i of syms) expect(ex.nodes.parent[i]).toBeGreaterThanOrEqual(0);
+  });
+
   it("saved layout is returned aligned with the nodes and ignores ids that are not nodes", () => {
     const s = graphSlice(store, { scope: "overview" }) as Slice;
     const positions = s.nodes.id.slice(0, 3).map((id, k) => [id, k, k * 2, k * 3] as [string, number, number, number]);

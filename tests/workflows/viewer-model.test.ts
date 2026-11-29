@@ -57,3 +57,57 @@ describe("viewer model", () => {
     expect(L2.bundleFrom).toBe(L2.m);
   });
 });
+
+describe("Level 3 flowchart model (contract-shaped sample response)", async () => {
+  // @ts-expect-error -- JavaScript module without type declarations
+  const { buildFlow } = await import("../../viewer/src/flow.js");
+  const { readFileSync } = await import("node:fs");
+  const sample = JSON.parse(readFileSync(new URL("./viewer-level3-sample.json", import.meta.url), "utf8"));
+  it("orders steps as in the source, indents by nesting, finds the loop's back edge and the exits", () => {
+    const f = buildFlow(sample);
+    expect(f.rows.map((r: { id: string }) => r.id)).toEqual(["b11", "s12", "s13", "l14", "s15", "b16", "x17", "s18", "s19", "x20"]);
+    const depth = Object.fromEntries(f.rows.map((r: { id: string; depth: number }) => [r.id, r.depth]));
+    expect(depth).toMatchObject({ b11: 0, s12: 1, s13: 1, l14: 0, s15: 1, b16: 1, x17: 2, s18: 0, x20: 0 });
+    expect(f.links.find((l: { from: string; to: string }) => l.from === "start")?.to).toBe("b11");
+    expect(f.links.filter((l: { back: boolean }) => l.back).map((l: { from: string; to: string }) => `${l.from}>${l.to}`)).toEqual(["b16>l14"]);
+    expect(f.links.some((l: { from: string; to: string }) => l.from === "x20" && l.to === "end")).toBe(true);
+  });
+  it("puts parameters and locals on the rails with read and write ticks", () => {
+    const f = buildFlow(sample);
+    expect(f.params.map((p: { name: string }) => p.name)).toEqual(["value", "limit"]);
+    expect(f.locals.map((p: { name: string }) => p.name)).toEqual(["i", "handler"]);
+    const value = f.rw.get("p_value");
+    const rowOf = (id: string) => f.rows.findIndex((r: { id: string }) => r.id === id);
+    expect(value.get(rowOf("s13"))).toBe("w");
+    expect(value.get(rowOf("s15"))).toBe("rw");
+    expect(value.get(rowOf("b11"))).toBe("r");
+  });
+  it("keeps every call of a step, unknown callees included, and reports recursion and coverage", () => {
+    const f = buildFlow(sample);
+    const calls = f.rows.flatMap((r: { calls: { confidence: string }[] }) => r.calls);
+    expect(calls.length).toBe(5);
+    expect(calls.filter((c: { confidence: string }) => c.confidence === "unknown").length).toBe(2);
+    expect(f.recursive).toBe("direct");
+    expect(f.coverage.status).toBe("partial");
+  });
+  it("tolerates a step kind it does not know (drawn as a statement)", () => {
+    const extra = { ...sample, nodes: [...sample.nodes, { ...sample.nodes[5], id: "w1", kind: "await_point", anchor: { path: "x", startLine: 19, endLine: 19 } }] };
+    const f = buildFlow(extra);
+    expect(f.rows.find((r: { id: string }) => r.id === "w1")?.kind).toBe("statement");
+  });
+});
+
+describe("viewer DOM helpers never print null", async () => {
+  // @ts-expect-error -- JavaScript module without type declarations
+  const { installNullGuard } = await import("../../viewer/src/dom.js");
+  it("append and friends skip null, undefined and false", () => {
+    const got: unknown[][] = [];
+    const P: Record<string, unknown> = {};
+    for (const m of ["append", "prepend", "replaceChildren", "before", "after"]) P[m] = function (...xs: unknown[]) { got.push(xs); };
+    installNullGuard(P);
+    installNullGuard(P); // idempotent
+    (P.append as (...x: unknown[]) => void)("a", null, undefined, false, 0, "");
+    (P.prepend as (...x: unknown[]) => void)(null);
+    expect(got).toEqual([["a", 0, ""], []]);
+  });
+});
