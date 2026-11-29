@@ -87,9 +87,12 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
 
   let store = await GraphStore.open(indexFile, { reset: opts.reset ?? false });
   // An index built for another folder (moved, or shipped inside a cloned repository) is not reused: unchanged-file rows
-  // would otherwise be trusted as they are. The index is a cache, so rebuild it.
+  // would otherwise be trusted as they are. One that records no folder at all is treated the same way (a planted index
+  // with its `root` row deleted). Every run writes `root` in the same transaction as its first row, so only a new, empty
+  // index lacks it; that one is kept, so a second run starting at the same moment does not delete the first run's file.
+  // The index is a cache, so rebuild it.
   const previousRoot = store.getMeta("root");
-  if (previousRoot !== null && previousRoot !== root) { store.close(); store = await GraphStore.open(indexFile, { reset: true }); }
+  if (previousRoot !== root && (previousRoot !== null || store.hasContent())) { store.close(); store = await GraphStore.open(indexFile, { reset: true }); }
   // Read every file once, up front: the content hashes decide what must be parsed, and together with the walk and the
   // code fingerprint (every engine module, grammars, runtime) they are the whole input of this run.
   const code = codeFingerprint();

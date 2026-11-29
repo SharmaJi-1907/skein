@@ -88,6 +88,9 @@ export interface LspMergeResult {
 /** Version of the Level-3 engine (src/adapters/generic/body.ts and the language tables): part of the Level-3 cache key. */
 export const LEVEL3_ENGINE = "3";
 
+/** The tables SCHEMA_SQL creates. */
+const SKEIN_TABLES = ["meta", "files", "nodes", "edges", "parse_failures", "facts", "parse_cache", "layout"];
+
 export class GraphStore {
   readonly db: DatabaseSync;
   readonly file: string;
@@ -125,11 +128,16 @@ export class GraphStore {
     // a second process (viewer + MCP server) writing Level-3 rows at the same moment waits instead of failing
     try { db.exec("PRAGMA busy_timeout = 10000"); } catch { /* not a database: the schema step reports it */ }
     const store = new GraphStore(db, file);
-    const existing = store.getMeta("schema_version");
-    // Skein never creates triggers or views. A database that has them was not written by Skein (for example a crafted
-    // `.skein/index.db` committed to a repository): discard it like an outdated cache, before anything is written to it.
+    // Skein never creates triggers, views or virtual tables. A database that has them, or that uses one of Skein's table
+    // names for something other than a plain table, was not written by Skein (for example a crafted `.skein/index.db`
+    // committed to a repository): discard it like an outdated cache, before anything is read from or written to it. This
+    // check reads sqlite_master only: reading `meta` first ran a planted `CREATE VIEW meta AS WITH RECURSIVE ...` forever.
     let foreign = false;
-    try { foreign = (db.prepare("SELECT count(*) AS c FROM sqlite_master WHERE type IN ('trigger','view')").get() as { c: number }).c > 0; } catch { /* not a database: the schema step reports it */ }
+    try {
+      const own = SKEIN_TABLES.map(() => "?").join(",");
+      foreign = (db.prepare(`SELECT count(*) AS c FROM sqlite_master WHERE type IN ('trigger','view') OR (name IN (${own}) AND type <> 'table') OR (type = 'table' AND upper(sql) LIKE 'CREATE VIRTUAL%')`).get(...SKEIN_TABLES) as { c: number }).c > 0;
+    } catch { /* not a database: the schema step reports it */ }
+    const existing = foreign ? null : store.getMeta("schema_version");
     if ((existing !== null && Number(existing) !== SCHEMA_VERSION) || foreign) {
       // Cache, not source of truth: discard and rebuild (RV-8).
       db.close();
@@ -165,6 +173,13 @@ export class GraphStore {
       const row = this.db.prepare("SELECT value FROM meta WHERE key = ?").get(key) as { value: string } | undefined;
       return row?.value ?? null;
     } catch { return null; }
+  }
+  /** True when the index holds anything beyond what opening a new one writes (the schema version). */
+  hasContent(): boolean {
+    try {
+      if (this.db.prepare("SELECT 1 FROM meta WHERE key <> 'schema_version' LIMIT 1").get()) return true;
+      return SKEIN_TABLES.some((t) => t !== "meta" && !!this.db.prepare(`SELECT 1 FROM ${t} LIMIT 1`).get());
+    } catch { return true; }
   }
   setMeta(key: string, value: string): void {
     this.db.prepare("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key, value);
