@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.skein-code/skein",
+  "name": "io.github.SharmaJi-1907/skein",
   "title": "Skein",
   "description": "See how your code is connected. One graph of a multi-language project with an impact query. Local, offline, no AI, every edge marked certain, probable or unknown.",
-  "repository": { "url": "https://github.com/skein-code/skein", "source": "github" },
+  "repository": { "url": "https://github.com/SharmaJi-1907/skein", "source": "github" },
   "version": "0.1.0",
   "packages": [
     {
