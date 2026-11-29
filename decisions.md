@@ -1,0 +1,227 @@
+# Skein — Decisions
+
+Decisions that are settled, and why. **Locked decisions are not to be reversed by an agent.** If you believe one is wrong, stop and raise it with the human.
+
+Each entry records the reasoning, not just the outcome — so that a future reader can tell whether changed circumstances justify revisiting it.
+
+---
+
+## Locked
+
+### D1 — Three levels, one graph
+**Decision:** The user views the project at three depths: project, file, unit. All three are views onto a single connected graph store, not three separate analyses.
+
+**Why:** Drawing everything at once is unreadable at real project size — this is the failure mode that kills most code visualisers. But the impact query travels across depths: selecting a function may produce an answer that is a file, or a component in another language. Separate per-level data sets cannot answer it.
+
+**Consequence:** Never build a level as an independent data structure.
+
+---
+
+### D2 — Workspace folder, indexed incrementally (revised 2026-11-27)
+**Decision:** The primary input is a workspace folder, indexed into `.skein/index.db` by content hash. Unchanged files are reused; changed files are cleared and re-inserted. A zip remains accepted by the CLI for sharing a project without a checkout.
+
+**Why:** The zip step was a setup barrier, and inside an editor the folder is already open. Incremental indexing by hash gives live use in the VS Code extension without a separate watcher design: a save re-parses one file (adapters are per-file by D17) and re-resolves its neighbours.
+
+**Superseded:** the original "snapshot from a zip, no live updates" decision. The snapshot *semantics* stay: an index is a point-in-time result and says when it was taken.
+
+---
+
+### D3 — One local engine, three front doors (revised 2026-11-27)
+**Decision:** Skein runs as a program on the user's own machine, exposed three ways: an MCP stdio server for coding agents, a CLI, and a VS Code extension whose webview hosts the same viewer the CLI serves on 127.0.0.1. All three call one application layer.
+
+**Why:** A hosted web app would require uploading source. This is product code — robotics firmware, vision pipelines, backends — and serious users will not upload it. A packaged desktop app makes the heavy parsing work harder to build. Running locally with a browser front end gives WebGL for 3D, one interface across Windows, Linux and macOS, and a real local process for analysis. Jupyter and Ollama use this shape.
+
+**Consequence:** No upload, no server, no account.
+
+---
+
+### D4 — No AI in Skein
+**Decision:** Skein contains no AI anywhere in its execution path. No LLM calls, no API keys, no local models, no Ollama, no MCP, no embeddings.
+
+**Why:** A parser gives the same answer every time; a model does not. For a tool whose value is telling you what breaks if you change something, a confident wrong answer is worse than no answer. Every edge in the graph comes from actually reading the code. This is a quality claim, not a limitation — state it publicly.
+
+**Cost accepted:** Links that cannot be resolved by parsing stay unresolved. Nothing guesses at them. They render as `unknown`.
+
+**Note:** Skein *detects* AI usage in the code it analyses. That is a parsing result. It is not Skein using AI.
+
+**Note (2026-11-27):** "no MCP" here means Skein never *consumes* a model through MCP. Skein *serves* parsed facts to agents through its own MCP server (D19). That is not AI in the execution path.
+
+---
+
+### D5 — Nothing leaves the machine
+**Decision:** No uploads, no telemetry, no analytics, no crash reporting, no runtime network calls. Skein works fully offline.
+
+**Why:** Same reasoning as D3. Also makes the privacy claim absolute rather than conditional.
+
+---
+
+### D6 — Libraries are a wall, not a skip
+**Decision:** Comments, markdown, logs, build output and git internals are discarded entirely. Library folders — `node_modules`, `site-packages`, virtual environments, vendored code — are shown at Level 1 as a single boundary node, with the direction of the dependency visible. They are never entered at Level 2 or 3.
+
+**Why:** A real project zip is mostly not the user's code. Analysing library internals would produce hundreds of thousands of irrelevant nodes and turn a ten-second load into a ten-minute one. But hiding libraries completely would lose the fact that a dependency exists at all.
+
+**Exception:** Bridging libraries — see D7.
+
+---
+
+### D7 — Bridge detection by identifier matching
+**Decision:** Some libraries sit in the middle of the user's code rather than at its edge. ROS joins a publisher to a subscriber; an HTTP framework joins an app to a backend route; a queue joins a producer to a consumer. Neither side references the other. For these, Skein matches on the shared identifier — the topic name, the URL path, the queue name — and draws the link across.
+
+**Why:** This is the dependency the user most needs to see, and no existing tool shows it. It is also the same mechanism needed for cross-language links, so one solution covers both.
+
+**Limit accepted:** This works when the identifier is a literal string in the source. It fails when the identifier is built at runtime, read from config, or passed through indirection.
+
+---
+
+### D8 — Most, not all
+**Decision:** Skein's stated goal is to find *most* links and clearly mark the ones it is unsure about. It does not claim to find all of them.
+
+**Why:** Some links cannot be recovered from source alone — this is a theoretical limit, not an engineering gap. If the promise is "all", then every miss is a failure. If the promise is "most, honestly marked", the same output is a success. Never write "complete" or "every link" in project material.
+
+---
+
+### D9 — Confidence is always visible
+**Decision:** Every edge carries `certain`, `probable` or `unknown`, and these render differently.
+
+**Why:** A user who cannot tell a guess from a fact will trust a wrong picture. That is worse than showing nothing. Small feature, decides whether the tool is trusted.
+
+---
+
+### D10 — Entry points are discovered, then presented
+**Decision:** Skein finds entry and exit points itself — mains, `__main__` blocks, ROS launch files, npm scripts, Docker `CMD`, Android activities, server starts. It presents them in a panel where the user selects one and sees the flow from it. The user does not type launch commands.
+
+**Why:** Requiring the user to declare entry points would break the zero-configuration rule. A project like this has many entry points, not one, so the tool must handle several rather than picking one.
+
+---
+
+### D11 — Level 3 is flat in version 1
+**Decision:** Levels 1 and 2 render in 3D. Level 3 renders flat.
+
+**Why:** A single unit's control flow is a flowchart, and flowcharts read better flat — in 3D, parts of the flow hide behind other parts. 3D earns its place where there is a genuine web of connections, which is Levels 1 and 2.
+
+**Revisit:** May change in a later version.
+
+---
+
+### D12 — Build order is not level order
+**Decision:** Build Level 1 first, then the impact query with Level 2, then 3D, then a second language, then bridges and entry points, then Level 3.
+
+**Why:** Levels 1 and 3 are cheap and visually impressive. Level 2 is expensive and is the actual product. Building in level order risks finishing the pretty parts and running out of energy before the useful one. Flat rendering comes before 3D so the graph can be verified correct before 3D starts hiding mistakes behind nodes.
+
+---
+
+### D13 — Two languages before claiming language independence
+**Decision:** The second language adapter is a required phase, not an optional extra.
+
+**Why:** One language lets you fool yourself — the design can be quietly coupled to that language without you noticing. A second language, ideally with different resolution behaviour, is what proves the abstraction is real.
+
+---
+
+### D14 — Language order: Python, then C, then C++
+**Decision:** The first adapter is Python. The second is C. The third is C++.
+
+**Why:** Python first means dynamic resolution is hit on day one rather than discovered in month four — the design is tested at its weakest point before anything is built on top of it. C is a very different language with no classes and no module system, so it proves the abstraction genuinely generalises. C++ is the hardest mainstream language to parse and is deliberately last. The order also matches the author's actual domains: robotics, vision and AI work sits mostly in Python with C and C++ underneath.
+
+---
+
+### D15 — Preprocessor branches are `probable`
+**Decision:** In C and C++, Skein parses **all** `#ifdef` branches and marks every node and edge inside a conditional compilation block as `probable`, never `certain`. The `conditional` flag is set on those rows.
+
+**Why:** `#include` is a textual paste, not an import, and which `#ifdef` branch is active depends on build flags Skein does not have, because Skein never builds anything. Picking one branch would be a guess. Discarding branches would lose real code. Parsing all of them and lowering the confidence is honest and fits the existing confidence rule.
+
+---
+
+### D16 — Stack: TypeScript on Node 22+, web-tree-sitter, node:sqlite, MCP SDK, three.js (revised 2026-11-27)
+**Decision:** The engine is TypeScript on Node 22.5+. Parsing uses `web-tree-sitter` with vendored `.wasm` grammars. The store is the built-in `node:sqlite`. MCP uses the official SDK over stdio. The viewer is three.js bundled once with esbuild and used by both the CLI server and the extension webview.
+
+**Why:** The VS Code extension host is JavaScript, so one language covers engine, server, CLI and extension. REA (github.com/morluto/rea) proves `npx`-distributed Node MCP servers work on Windows, macOS and Linux. WebAssembly grammars need no native compile at install. `node:sqlite` removes the last native dependency. Recursive CTEs still answer the impact query.
+
+**Superseded:** Python as the implementation language. Its reasons were "the author knows it" and "the first adapter is Python"; neither survives the move into the editor, and a second runtime would double install friction. `stack.md` has been rewritten to match.
+
+---
+
+### D17 — Adapters report one file, resolvers link files
+**Decision:** An adapter parses a single file and reports what it sees. It never links files together, never touches the store, and never reads another file. Cross-file resolution is a separate stage. See `adapter-contract.md`.
+
+**Why:** This split is the entire basis of the language independence claim. If the first adapter is allowed to reach outside it, the first adapter becomes the project, and adding C in phase 4 means a rewrite. A test enforces the import boundary automatically.
+
+---
+
+### D18 — three.js from phase 1, flat until phase 3
+**Decision:** The renderer is three.js from the start. Phase 1 locks the camera overhead and fixes every node's depth to zero. Phase 3 releases the depth axis.
+
+**Why:** Avoids writing the renderer twice. Picking, highlighting and interaction are built once, and phase 3 becomes a camera and layout change rather than a rewrite. Flat first still gives the correctness check that 3D would hide.
+
+---
+
+### D19 — MCP server and skill are first-class interfaces (added 2026-11-27)
+**Decision:** The MCP server ships from phase 2 with at most twelve tools, and a `SKILL.md` that teaches agents when to call `impact_of` is installed by `skein setup`. The earlier `features.md` §G exclusion of an MCP server is withdrawn.
+
+**Why:** Coding agents are the users who most need "what breaks if I change this" before an edit, and they are the only users who will call it every time. REA's catalog of 172 tools weighs ~496 KB and breaks some clients; the cap keeps Skein's catalog small. Skein still contains no AI (D4): the agent is a consumer of parsed facts.
+
+---
+
+### D20 — Every edge carries authority as well as confidence (added 2026-11-27)
+**Decision:** Edges record `authority` (structure, static-syntax, static-inference, lsp, identifier-match, user-assertion) next to `confidence`. Identifier matching can never yield `certain`; the schema enforces it.
+
+**Why:** Two edges can both be `probable` for very different reasons. The user, and the agent, need to see *how* an edge was found to judge it. Copied from REA's separation of authority and epistemic state.
+
+---
+
+### D21 — Clients live in one registry; setup is a reviewed transaction (added 2026-11-27)
+**Decision:** Supported agents and IDEs are rows in `src/application/clients.ts`. `setup`, `doctor` and `uninstall` read that table. Setup is dry-run by default, prints every file it would touch, backs up before writing, is additive and idempotent, and never installs anything else.
+
+**Why:** Adding a client must cost one row, not one code path. Users must be able to see what will change before it changes.
+
+---
+
+### D22 — Resolution is tiered and coverage is measured (added 2026-11-27)
+**Decision:** Inside the VS Code extension, language servers resolve references first (`authority: lsp`). Everywhere, Skein's static resolver runs (`static-syntax`, `static-inference`). What remains is `unknown`. The share of each is recorded as a `coverage` fact and shown in the panel and README.
+
+**Why:** Tree-sitter sees syntax only. Language servers see types. Claiming language independence honestly means measuring how much each tier resolves on real projects rather than asserting it.
+
+---
+
+### D23 — Every language gets a tier; a generic syntax tier covers the long tail (added 2026-11-28)
+**Decision:** Language support is no longer one hand-written adapter and resolver per language in a fixed order. There are four tiers, and every file in a workspace falls into one:
+
+| Tier | What it is | Languages |
+|---|---|---|
+| Deep | Hand-written adapter and resolver | Python, C |
+| Generic | One shared adapter and one shared resolver, driven by a small declarative spec per language (tree-sitter node types, import style, scoping) | JavaScript, TypeScript, C++, Java, Kotlin, Go, Rust, C# and the others listed in `docs/stack.md` |
+| Language server | Inside an editor, symbols and call edges reported by the language server already installed for that language (`authority: lsp`) | Any language the editor supports |
+| Structure | File node, size, facts | Everything else |
+
+The generic resolver follows the same honesty rules as the deep ones. A same-file or explicitly imported definition may be `certain`. A link that rests on a declared type or on a name being unique in the project is `probable` with its reason. Anything else is `unknown`. Each generic language ships a tripwire fixture, like F3, that must stay all-unknown.
+
+**Why:** The author's projects are several languages at once (firmware, vision, backend, Android, web), and Skein now lives in editors where the user may open any language. One adapter per language in sequence could never catch up. Tree-sitter grammars exist for all of these, and most of what differs between languages at the level Skein needs (definitions, calls, imports, inheritance) can be described as data.
+
+**Supersedes:** D14 (fixed order Python, C, C++). D13 still holds and is now tested harder: adding a generic language must change nothing outside its spec file, its fixture and one registry line. D17 still holds: the generic adapter reads one file.
+
+---
+
+### D24 — The viewer opens on the whole project in 3D (added 2026-11-28)
+**Decision:** The viewer's default is a 3D overview of every own-code file, clustered by folder, with a project-wide symbols scope and Level 2 for one file. Layout runs off the main thread. The collapsed-folder view remains only as the fallback above a measured node budget.
+
+**Why:** A view that shows ten folder dots does not answer "what shape is this project". D18's reason for flat-first (check correctness before 3D hides mistakes) is met by the golden graphs, which now do that job.
+
+**Supersedes:** the "flat until phase 3" half of D18. Flat stays as a toggle.
+
+---
+
+### D25 — Dynamic dispatch is an edge from the declared method to each override (added 2026-11-29)
+**Decision:** When a class or struct provably implements an interface, trait or base class from syntax (an `extends`/`implements`/`impl Trait for`/base-list clause that resolves to a project node), and it defines a method with the same name as a method declared on that base, the resolver emits a `calls` edge from the base method to the overriding method, with `meta.dispatch = "override"`, confidence `probable`, authority `static-inference`, and a reason that names the base and says a call through it may run this implementation. Go interfaces, which are satisfied implicitly, get the edge only when every method of the interface is defined on the type (method-set match, also `probable`). No edge is emitted on a name match alone, and none for bases outside the project.
+
+**Why:** Callers usually reach an implementation through its interface or base type (`IOrderService.Find`, `Repository.save`, a trait object). Without this edge, "what breaks if I change `OrderService.Find`" answers "nothing", which is the most dangerous wrong answer Skein can give. The edge models what dynamic dispatch can do; `probable` says it is not proof that this implementation runs. Reusing `calls` keeps impact, the viewer and the twelve MCP tools unchanged; `meta.dispatch` lets anyone tell these edges apart.
+
+---
+
+## Open
+
+Not yet decided. Do not assume an answer.
+
+| # | Question | Notes |
+|---|---|---|
+| O1 | Whether Level 3 moves to 3D later | Deferred until Level 3 exists. |
+| O2 | Maximum project size supported before readability breaks | Needs measurement, not guessing. |
+| ~~O3~~ | ~~Whether analysis results are cached between runs~~ | Resolved by D2 (2026-11-27): yes, by content hash in `.skein/index.db`. |
