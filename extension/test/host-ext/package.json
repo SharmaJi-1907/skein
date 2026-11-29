@@ -1,0 +1,9 @@
+{
+  "name": "skein-test-host",
+  "displayName": "Skein test host",
+  "description": "Test-only: contributes a toy language (.skt) so the integration tests can act as a language server for a language Skein has no parser for.",
+  "version": "0.0.1",
+  "publisher": "skein-test",
+  "engines": { "vscode": "^1.101.0" },
+  "contributes": { "languages": [{ "id": "skeintest", "extensions": [".skt"], "aliases": ["Skein Test Language"] }] }
+}
