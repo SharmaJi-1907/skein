@@ -22,6 +22,12 @@ export class CResolver implements LanguageResolver {
   readonly language = "c";
   readonly stats: ResolveStats = { edges: 0, certain: 0, probable: 0, unknown: 0, builtinCallsSkipped: 0 };
   private defsByName: Map<string, Def[]> | null = null;
+  /** Each header's exports as a set: scanning the export arrays of every transitive header for every call was a third of index time on the Linux drivers. */
+  private exportSets = new Map<string, Set<string> | undefined>();
+  private exportSet(path: string, ctx: ResolveContext): Set<string> | undefined {
+    if (!this.exportSets.has(path)) { const r = ctx.files.get(path)?.result; this.exportSets.set(path, r ? new Set(r.exports) : undefined); }
+    return this.exportSets.get(path);
+  }
   private includesOf = new Map<string, { path: string; conditional: boolean }[]>();
   private missingIncludes = new Map<string, string[]>();
   private sysIncludes = new Map<string, Set<string>>();
@@ -78,7 +84,7 @@ export class CResolver implements LanguageResolver {
       if (local) { this.emit(ctx, { ...base, targetId: local.id, confidence: local.conditional ? "probable" : condConf, authority: "static-syntax", reason: local.conditional ? CONDITIONAL_DEF : condReason }); continue; }
       if (kind !== "calls") { this.emit(ctx, { ...base, targetId: null, confidence: "unknown", authority: "static-syntax", reason: `'${ref.target}' is not defined in this file` }); continue; }
       // 2. declared in an included header (transitively) → definition elsewhere
-      const declaring = headers.filter((h) => ctx.files.get(h.path)?.result.exports.includes(ref.target));
+      const declaring = headers.filter((h) => this.exportSet(h.path, ctx)?.has(ref.target));
       const candidates = (defs.get(ref.target) ?? []).filter((d) => !d.isStatic || d.file === file.relPath);
       // Several headers declare it: an unconditionally included one wins. If every one is reached only under some
       // #if (FreeRTOS includes each port's portmacro.h under its own #ifdef), the build decides: unknown, never the first one.
