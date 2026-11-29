@@ -38,7 +38,7 @@ export interface IndexReport {
 
 // Programming languages: a file in one of these with no adapter makes coverage partial. Config and doc formats (json,
 // yaml, toml, markdown, html, css, ...) are file nodes by design and never do.
-const CODE_LANGUAGES = new Set(["python", "c", "cpp", "javascript", "typescript", "java", "kotlin", "scala", "c_sharp", "go", "rust", "zig", "ruby", "php", "lua", "shell", "swift", "dart", "objc", "sql"]);
+const CODE_LANGUAGES = new Set(["python", "c", "cpp", "javascript", "typescript", "java", "kotlin", "scala", "c_sharp", "go", "rust", "zig", "ruby", "php", "lua", "shell", "swift", "dart", "objc", "vue", "svelte", "sql"]);
 const adapters: Record<string, () => Adapter> = { python: () => new PythonAdapter(), c: () => new CAdapter() };
 // Generic tier (D23): every language in the registry. Grammars load lazily, on the first file of that language.
 for (const spec of GENERIC_LANGUAGES) adapters[spec.language] ??= () => new GenericAdapter(spec);
@@ -151,7 +151,12 @@ export async function indexWorkspace(input: string, opts: IndexOptions = {}): Pr
     // Every file is re-resolved on every run, and a change in one file can change how an unchanged file's references
     // resolve (a name gains a definition, a re-export moves). So drop all resolver and bridge edges first; otherwise
     // stale edges survive beside the new ones and an incremental index differs from a fresh one. Language-server edges stay.
-    store.transaction(() => { store.db.prepare("DELETE FROM edges WHERE kind NOT IN ('contains','flows_to','reads_local','writes_local') AND authority <> 'lsp'").run(); /* Level-3 edges are syntax of unchanged files; a changed file's are cleared with its contents */ });
+    // Synthetic walls (standard library, external packages) are made by the resolver and list the packages imported this
+    // run; dropped too, so a package no longer imported anywhere (or the whole wall) does not survive an incremental run.
+    store.transaction(() => {
+      store.db.prepare("DELETE FROM edges WHERE kind NOT IN ('contains','flows_to','reads_local','writes_local') AND authority <> 'lsp'").run(); /* Level-3 edges are syntax of unchanged files; a changed file's are cleared with its contents */
+      store.db.prepare("DELETE FROM nodes WHERE kind = 'library_wall' AND json_extract(meta, '$.synthetic') = 1 AND id NOT IN (SELECT target_id FROM edges WHERE kind <> 'contains' AND target_id IS NOT NULL)").run();
+    });
     const resolution = resolveAll(store, walk, files);
 
     progress("detecting bridges");
@@ -181,7 +186,7 @@ export async function indexWorkspace(input: string, opts: IndexOptions = {}): Pr
 
     const failures = store.listFailures();
     const unknownTotal = Object.values(resolution).reduce((a, s) => a + s.unknown, 0);
-    if (bridges.ambiguous > 0) limitations.push(`${bridges.ambiguous} HTTP call(s) match several routes declared in the project; they are recorded as unknown bridges naming the candidates`);
+    if (bridges.ambiguous > 0) limitations.push(`${bridges.ambiguous} cross-boundary reference(s) (an HTTP path, a table name or a ROS service name) match several definitions in the project; they are recorded as unknown bridges naming the candidates`);
     if (unknownTotal > 0) limitations.push(`${unknownTotal} references could not be resolved from source and are recorded as unknown edges`);
     // Only source languages count as unanalysed code; config and documents (toml, yaml, markdown…) never had an adapter to miss.
     const unsupported = [...new Set(walk.files.filter((f) => !adapters[f.language] && CODE_LANGUAGES.has(f.language)).map((f) => f.language))];

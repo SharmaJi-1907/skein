@@ -107,7 +107,7 @@ const SQL_IDENT = String.raw`[\`"\[]?([A-Za-z_][\w$]*(?:[\`"\]]?\.[\`"\[]?[A-Za-
 const CREATE = new RegExp(String.raw`\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:GLOBAL\s+|LOCAL\s+)?TEMP(?:ORARY)?\s+|UNLOGGED\s+|VIRTUAL\s+)?(TABLE|VIEW|MATERIALIZED\s+VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?${SQL_IDENT}`, "gi");
 const USE = new RegExp(String.raw`\b(FROM|JOIN|INTO|UPDATE|(?:ALTER|DROP|TRUNCATE|LOCK)\s+TABLE(?:\s+IF\s+EXISTS)?)\s+(?:ONLY\s+|IGNORE\s+)?${SQL_IDENT}`, "gi");
 const SQL_START = /^\s*\(?\s*(SELECT|INSERT|UPDATE|DELETE|WITH|CREATE|ALTER|DROP|REPLACE|MERGE|TRUNCATE|UPSERT)\b/i;
-const NOT_TABLES = new Set(["select", "lateral", "unnest", "values", "set", "where", "dual", "generate_series", "json_each", "json_table", "jsonb_each", "the", "a", "an", "this", "that", "if", "exists", "only"]);
+const NOT_TABLES = new Set(["select", "lateral", "unnest", "values", "set", "where", "dual", "generate_series", "json_each", "json_table", "jsonb_each", "the", "a", "an", "this", "that", "if", "exists", "only", "fetch"]); // JPQL `JOIN FETCH o.pets`: an association path, not a table
 
 /** ORM and migration declarations that name a table literally (the provider side). */
 const TABLE_DECLS: { framework: string; ext: RegExp; re: RegExp }[] = [

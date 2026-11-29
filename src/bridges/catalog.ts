@@ -70,6 +70,11 @@ export interface CatalogRow {
   handlerString?: "rails" | "laravel";
   /** HTTP consumers: a path without a leading slash is relative to a base URL configured elsewhere (Retrofit, .NET BaseAddress). */
   relative?: boolean;
+  /**
+   * The fewest arguments a call of this shape has (calls written with `args` only). A route registration names a handler,
+   * so `r.GET("/x", h)` has two; `req.Header.Get("Origin")`, `url.Query().Get("state")`, `c.Get(key)` have one.
+   */
+  minArgs?: number;
 }
 
 const PY = ["python"];
@@ -94,7 +99,12 @@ export const CATALOG: CatalogRow[] = [
   { framework: "flask", kind: "http", role: "provider", ref: "call", languages: PY, target: /(^|\.)add_url_rule$/, ident: [{ index: 0 }, { key: "rule" }],
     handler: { index: 2, key: "view_func" }, method: "key:methods", onReceiver: true, proof: { modules: PY_WEB, inits: /(^|\.)(Flask|Blueprint)$/, fileImport: true } },
   { framework: "fastapi/starlette", kind: "http", role: "provider", ref: "call", languages: PY, target: /(^|\.)(add_api_route|add_route|add_websocket_route)$/, ident: [{ index: 0 }, { key: "path" }],
-    handler: { index: 1, key: "endpoint" }, method: "key:methods", onReceiver: true, proof: { modules: PY_WEB, inits: /(^|\.)(FastAPI|APIRouter|Starlette)$/, fileImport: true } },
+    handler: { index: 1, key: "endpoint" }, method: "key:methods", onReceiver: true, proof: { modules: /^(fastapi|starlette)(\.|$)/, inits: /(^|\.)(FastAPI|APIRouter|Starlette)$/, fileImport: true } },
+  // aiohttp `app.router.add_get("/x", handler)` and `add_route("GET", "/x", handler)` (the method comes first, unlike Starlette)
+  { framework: "aiohttp", kind: "http", role: "provider", ref: "call", languages: PY, target: /(^|\.)add_(get|post|put|delete|patch|head|options)$/, ident: [{ index: 0 }, { key: "path" }],
+    handler: { index: 1, key: "handler" }, method: "name", proof: { modules: /^aiohttp(\.|$)/, fileImport: true } },
+  { framework: "aiohttp", kind: "http", role: "provider", ref: "call", languages: PY, target: /(^|\.)add_route$/, ident: [{ index: 1 }, { key: "path" }],
+    handler: { index: 2, key: "handler" }, method: "arg:0", proof: { modules: /^aiohttp(\.|$)/, fileImport: true } },
   { framework: "django", kind: "http", role: "provider", ref: "call", languages: PY, target: /^(django\.urls\.)?(re_)?path$|^(django\.conf\.urls\.)?url$/, ident: [{ index: 0 }, { key: "route" }],
     handler: { index: 1, key: "view" }, pathFilter: /(^|\/)urls\.py$|(^|\/)urls\/[^/]+\.py$/, specific: true },
   { framework: "express/koa-router/fastify/hono", kind: "http", role: "provider", ref: "call", languages: JS,
@@ -145,7 +155,7 @@ export const CATALOG: CatalogRow[] = [
   { framework: "go net/http", kind: "http", role: "provider", ref: "call", languages: ["go"], target: /(^|\.)(HandleFunc|Handle)$/, ident: [{ index: 0 }], handler: { index: 1 },
     partialIf: { re: /\.(Route|Mount)\(\s*"/, reason: "chi Route()/Mount() nesting is not followed" }, groups: true, proof: { modules: /^(net\/http|github\.com\/gorilla\/mux|github\.com\/go-chi\/chi(\/v5)?)$/, fileImport: true } },
   { framework: "gin/echo/fiber/chi", kind: "http", role: "provider", ref: "call", languages: ["go"], target: /(^|\.)(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|Get|Post|Put|Delete|Patch|Head|Options|Any|All)$/,
-    ident: [{ index: 0 }], method: "name", handler: { index: -1 }, groups: true, partialIf: { re: /\.(Route|Mount)\(\s*"/, reason: "chi Route()/Mount() nesting is not followed" },
+    ident: [{ index: 0 }], method: "name", handler: { index: -1 }, groups: true, minArgs: 2, partialIf: { re: /\.(Route|Mount)\(\s*"/, reason: "chi Route()/Mount() nesting is not followed" },
     proof: { modules: /^github\.com\/(gin-gonic\/gin|labstack\/echo(\/v4)?|gofiber\/fiber(\/v2)?|go-chi\/chi(\/v5)?)$/, fileImport: true } },
   { framework: "go net/http client", kind: "http", role: "consumer", ref: "call", languages: ["go"], target: /^http\.(Get|Post|Head|PostForm)$/, ident: [{ index: 0 }], method: "name", proof: { modules: /^net\/http$/, fileImport: true } },
   { framework: "go net/http client", kind: "http", role: "consumer", ref: "call", languages: ["go"], target: /^http\.NewRequest(WithContext)?$/, ident: [{ index: 1 }], method: "arg:0", proof: { modules: /^net\/http$/, fileImport: true } },
@@ -194,10 +204,11 @@ export const CATALOG: CatalogRow[] = [
   { framework: "roscpp", kind: "ros", role: "provider", ref: "call", languages: C, target: /(^|\.|::)advertiseService$/, ident: [{ index: 0 }], service: true, proof: { modules: ROS_MODULES, fileImport: true } },
   { framework: "roscpp", kind: "ros", role: "consumer", ref: "call", languages: C, target: /(^|\.|::)serviceClient$/, ident: [{ index: 0 }], service: true, proof: { modules: ROS_MODULES, fileImport: true } },
   { framework: "roscpp", kind: "ros", role: "consumer", ref: "call", languages: C, target: /(^|\.|::)subscribe$/, ident: [{ index: 0 }], proof: { modules: ROS_MODULES, fileImport: true } },
-  { framework: "rclc (micro-ROS)", kind: "ros", role: "provider", ref: "call", languages: C, target: /^(rclc_publisher_init\w*|rcl_publisher_init)$/, specific: true },
-  { framework: "rclc (micro-ROS)", kind: "ros", role: "consumer", ref: "call", languages: C, target: /^(rclc_subscription_init\w*|rcl_subscription_init)$/, specific: true },
-  { framework: "rclc (micro-ROS)", kind: "ros", role: "provider", ref: "call", languages: C, target: /^rclc_service_init\w*$/, service: true, specific: true },
-  { framework: "rclc (micro-ROS)", kind: "ros", role: "consumer", ref: "call", languages: C, target: /^rclc_client_init\w*$/, service: true, specific: true },
+  // rclc/rcl: (&entity, &node, type_support, "name", ...): the name is the fourth argument
+  { framework: "rclc (micro-ROS)", kind: "ros", role: "provider", ref: "call", languages: C, target: /^(rclc_publisher_init\w*|rcl_publisher_init)$/, ident: [{ index: 3 }], specific: true },
+  { framework: "rclc (micro-ROS)", kind: "ros", role: "consumer", ref: "call", languages: C, target: /^(rclc_subscription_init\w*|rcl_subscription_init)$/, ident: [{ index: 3 }], specific: true },
+  { framework: "rclc (micro-ROS)", kind: "ros", role: "provider", ref: "call", languages: C, target: /^rclc_service_init\w*$/, ident: [{ index: 3 }], service: true, specific: true },
+  { framework: "rclc (micro-ROS)", kind: "ros", role: "consumer", ref: "call", languages: C, target: /^rclc_client_init\w*$/, ident: [{ index: 3 }], service: true, specific: true },
 
   // ---------------- MQTT ----------------
   { framework: "paho/mqtt.js/aiomqtt", kind: "queue", role: "provider", ref: "call", languages: [...PY, ...JS], target: /(^|\.)(publish|publishAsync)$/, ident: [{ index: 0 }, { key: "topic" }],

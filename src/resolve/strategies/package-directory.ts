@@ -56,6 +56,19 @@ function index(ctx: ResolveContext, family: readonly string[]): Index {
   return ix;
 }
 
+/**
+ * Is a dotted import path inside this project's own packages (so a miss is unknown, not an external library)? It must share
+ * three leading segments with a project package (`org.springframework.samples.petclinic.rest.dto.VetDto` in a project of
+ * `org.springframework.samples.petclinic.*`), or sit under a declared one- or two-segment package. Sharing only the
+ * organisation prefix (`org.springframework.dao`, `com.google.common` from `com.google.android.app`) is not enough.
+ */
+function underProjectPackage(ix: Index, p: string): boolean {
+  const segs = p.split(".");
+  if (segs.length < 2) return false;
+  if (segs.length >= 3 && ix.pkgRoots.has(segs.slice(0, 3).join("."))) return true;
+  return ix.filesByPkg.has(segs[0]!) || ix.filesByPkg.has(segs.slice(0, 2).join("."));
+}
+
 function commonDir(files: string[]): string {
   const split = files.map((f) => f.split("/").slice(0, -1));
   const out: string[] = [];
@@ -86,7 +99,7 @@ export const packageDirectoryStrategy: ImportStrategy = {
       const owner = ix.fqn.get(p.slice(0, p.lastIndexOf(".")));
       if (owner?.length === 1) return { kind: "file", relPath: owner[0]!.file }; // static import of a member
     }
-    if (ix.pkgRoots.has(p.split(".").slice(0, 2).join(".")) && p.split(".").length > 1 && !env.spec.resolve.stdlibModules?.has(p.split(".")[0]!)) {
+    if (underProjectPackage(ix, p) && !env.spec.resolve.stdlibModules?.has(p.split(".")[0]!)) {
       return { kind: "unresolved", reason: `'${p}' is under a package of this project but no such declaration was found` };
     }
     return wallFor(fromPath, p, env);
@@ -228,6 +241,23 @@ function member(L: Look, cls: Def, name: string, depth = 0): { def: Def; inherit
     else if (!c && L.api.spec.builtinTypes.has(b)) external ??= { wall: L.api.env.stdlibWall(), reason: `'${name}' is assumed to be inherited from ${b}` };
   }
   return external;
+}
+
+/** A field with a declared type on a project base class of cls (not on cls itself), with the Look of the base's file. */
+function inheritedField(L: Look, cls: Def, name: string, depth = 0): { type: string; L: Look; owner: string; ownerQn: string } | null {
+  if (depth > 8) return null;
+  const bases = [...((cls.node.meta?.bases as string[] | undefined) ?? []), ...((cls.node.meta?.implements as string[] | undefined) ?? [])];
+  for (const b of bases) {
+    const L2 = cls.file === L.fi.rec.relPath ? L : look(L.api.info(cls.file)!, L.ctx, L.api);
+    const c = findClass(L2, b, [cls.node.qualifiedName]);
+    if (!c || !("def" in c)) continue;
+    const L3 = c.def.file === L2.fi.rec.relPath ? L2 : look(L.api.info(c.def.file)!, L.ctx, L.api);
+    const t = (c.def.node.meta?.fieldTypes as Record<string, string> | undefined)?.[name];
+    if (t) return { type: t, L: L3, owner: c.def.node.name, ownerQn: c.def.node.qualifiedName };
+    const deeper = inheritedField(L3, c.def, name, depth + 1);
+    if (deeper) return deeper;
+  }
+  return null;
 }
 
 /** Kotlin extension functions `fun T.name()` visible here (same file, same package, imported by name, wildcard). */
@@ -375,6 +405,13 @@ function resolveJvm(ref: RawReference, fi: FileInfo, ctx: ResolveContext, api: S
     } else if (parts.length === 2) {
       const ft = (def.node.meta?.fieldTypes as Record<string, string> | undefined)?.[head];
       if (ft) return typed(L, ft, parts[1]!, `the field ${head}`, enclQns);
+      // a field declared with its type on a project base class (`protected Vehicle vehicle;` in ControlsFragment, used
+      // by its subclasses): the type is read in the base's own file, where its imports apply
+      const inh = inheritedField(L, def, head);
+      if (inh) {
+        const r = typed(inh.L, inh.type, parts[1]!, `the field ${head} inherited from ${inh.owner}`, [inh.ownerQn]);
+        return r.kind === "node" ? { ...r, reason: `resolved through the declared type ${inh.type} of the field ${head}, inherited from ${inh.owner}; an override in a subclass may run instead` } : r;
+      }
     }
   }
 

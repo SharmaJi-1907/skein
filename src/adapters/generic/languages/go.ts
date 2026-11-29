@@ -186,6 +186,12 @@ function methodValues(n: SyntaxNode, h: SpecHelpers): HookResult {
     if (a.type !== "selector_expression") continue;
     const op = h.field(a, "operand"); const f = h.field(a, "field");
     if (op?.type === "identifier" && f && h.isLocal(op.text)) h.addReference({ target: `${op.text}.${f.text}`, node: a, form: "value", localHead: true });
+    // a method of a field of a local or the receiver (`s.auth.RequireClient`): resolved like the call `s.auth.RequireClient()`
+    // through the field's declared type; a value that resolves to no function or method is never an edge
+    if (op?.type === "selector_expression" && f) {
+      const root = h.field(op, "operand"); const mid = h.field(op, "field");
+      if (root?.type === "identifier" && mid && h.isLocal(root.text)) h.addReference({ target: `${root.text}.${mid.text}.${f.text}`, node: a, form: "value", localHead: true });
+    }
   }
   return "continue";
 }
