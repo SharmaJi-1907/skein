@@ -10,36 +10,70 @@ const HELP = `skein — see how your code is connected. Local, offline, no AI.
 Usage:
   skein index <folder|zip> [--reset] [--json]      build or refresh the index (.skein/index.db)
   skein facts [<folder>] [--markdown|--json]        project facts panel
-  skein find <name> [<folder>] [--kind k]           find symbols
+  skein find <name> [<folder>] [--kind k] [--limit n] [--json]   find symbols (node ids for the other commands)
   skein impact <name|nodeId> [<folder>] [--depth n] [--limit n] [--min certain] [--json]   what breaks if this changes
-  skein deps <name|nodeId> [<folder>] [--depth n] [--limit n]   what this depends on
-  skein bridges [<folder>] [--kind http|ros|queue|config|db] [--framework f] [--unmatched] [--dynamic] [--json]   HTTP, ROS and queue links found by literal identifiers
-  skein show <name|nodeId> [<folder>] [--source]    one node with its edges
+  skein deps <name|nodeId> [<folder>] [--depth n] [--limit n] [--min certain] [--json]   what this depends on
+  skein bridges [<folder>] [--kind http|ros|queue|config|db] [--framework f] [--unmatched] [--dynamic] [--json]   HTTP, ROS, queue, config and table links found by literal identifiers
+  skein show <name|nodeId> [<folder>] [--source] [--json]   one node with its edges
   skein view [<folder>] [--port n] [--no-open]      open the graph viewer on 127.0.0.1
   skein setup [--client id] [--dry-run] [--yes]     register the MCP server and skill in your agents
   skein doctor [--client id] [--json]               check registrations without changing anything
   skein uninstall [--client id] [--yes]             remove what setup added
   skein mcp                                         start the MCP stdio server (clients launch this)
 
+<folder> defaults to the current folder. \`skein <command> --help\` explains one command.
 Confidence on every edge: certain · probable · unknown. Skein finds most links and marks the ones it is unsure about.`;
+
+/** One paragraph per command for `skein <command> --help`, under its usage line from HELP. */
+const DETAIL: Record<string, string> = {
+  index: "Parses every file of the folder (or zip) and stores the graph in .skein/index.db inside it, or under $SKEIN_INDEX_DIR when that is set. Run it again after edits: unchanged files are reused. --reset rebuilds from scratch. Files that could not be parsed are listed, never skipped silently.",
+  facts: "Languages, manifests, dependencies, environments, Docker, git, entry and exit points, config keys and tables with no definition, AI usage in the analysed code, library walls, resolution coverage and the files not fully analysed. Markdown by default; save it with `skein facts > facts.md`.",
+  find: "Matches names, qualified names (Class.method), module paths (pkg.module.func) and file paths by substring, exact names first. Prints one node per line: id, kind, qualified name, path:line. Exits 1 when nothing matches.",
+  impact: "Everything that depends on the symbol, transitively: one line per dependent, indented by hops, with [certain] or [probable] for the weakest link on the way. The unknown frontier lists calls Skein could not resolve near it; they may hide more dependents. A name that matches several symbols uses the first and lists the others with their ids; pass an id (n_...) to pick one. --min certain hides probable results; --limit caps the lines printed (default 200); --depth caps the hops walked (default 12).",
+  deps: "Everything the symbol depends on, transitively. Same output and options as impact.",
+  bridges: "Links between pieces of code that never reference each other in the syntax: an HTTP call and the route that serves it, a ROS or MQTT publisher and its subscribers, a config key and where it is defined, a table and its definition. Always probable. --unmatched lists sides with no partner, --dynamic identifiers built at runtime that could not be checked.",
+  show: "One node: where it is, its metadata, and every incoming and outgoing edge with its confidence and reason. --source prints its code.",
+  view: "Serves the 3D viewer on 127.0.0.1 only and opens the browser (--no-open to skip). --port 0 picks a free port. Stop with Ctrl+C.",
+  setup: "Registers the MCP server and copies the skill for the coding agents found on this machine. Without --yes it only shows the plan. Each changed config file is backed up next to itself as <file>.skein.backup. Restart the agent afterwards.",
+  doctor: "Shows, for each supported agent, whether Skein is registered and the skill installed. Changes nothing.",
+  uninstall: "Removes exactly what setup added. Without --yes it only shows the plan.",
+  mcp: "Speaks MCP over stdin and stdout; agents launch this. Logs go to stderr.",
+};
+
+function commandHelp(cmd: string): string | null {
+  const usage = HELP.split("\n").filter((l) => l.startsWith(`  skein ${cmd} `) || l === `  skein ${cmd}`);
+  if (!usage.length) return null;
+  return `${usage.map((l) => l.trim().replace(/\s{3,}/, "\n    ")).join("\n")}\n\n${DETAIL[cmd] ?? ""}`.trimEnd();
+}
 
 export async function runCli(argv: string[]): Promise<number> {
   const { cmd, positional, flags } = parse(argv);
   const out = (s: string) => process.stdout.write(s + "\n");
   const err = (s: string) => process.stderr.write(s + "\n");
+  if ((cmd === undefined && flags.version) || cmd === "-v") { out("skein 0.1.0"); return 0; }
+  if (cmd === "-h") { out(HELP); return 0; }
+  if (cmd === "help" && positional[0] && commandHelp(positional[0])) { out(commandHelp(positional[0])!); return 0; }
+  if (cmd !== undefined && cmd !== "help" && (flags.help || positional.includes("-h"))) {
+    const h = commandHelp(cmd); if (h) { out(h); return 0; }
+  }
+  const usage = (c: string) => { err(commandHelp(c) ?? `usage: skein ${c}`); return 2; };
   try {
     switch (cmd) {
-      case undefined: case "help": case "--help": case "-h": out(HELP); return 0;
-      case "version": case "--version": out("skein 0.1.0"); return 0;
+      case undefined: case "help": out(HELP); return 0;
+      case "version": out("skein 0.1.0"); return 0;
       case "index": {
         const target = positional[0] ?? ".";
         const rep = await indexWorkspace(target, flags.json ? { reset: !!flags.reset } : { reset: !!flags.reset, onProgress: (m) => { err(`  ${m}`); } });
         if (flags.json) { out(JSON.stringify(rep, null, 2)); return 0; }
-        out(`indexed ${rep.root}`);
+        const st = await fs.stat(path.resolve(target)).catch(() => null);
+        out(st?.isFile() ? `indexed ${path.resolve(target)} (extracted to ${rep.root})` : `indexed ${rep.root}`);
         out(`  ${rep.counts.files} files, ${rep.counts.folders} folders, ${rep.counts.walls} library walls → ${rep.counts.nodes} nodes, ${rep.counts.edges} edges in ${rep.durationMs} ms (${rep.counts.parsed} parsed, ${rep.counts.reused} unchanged)`);
         for (const [lang, s] of Object.entries(rep.resolution)) if (s.edges > 0) out(`  ${lang}: ${s.certain} certain, ${s.probable} probable, ${s.unknown} unknown edges`);
         if (rep.bridges.edges) out(`  bridges: ${rep.bridges.edges} probable links by literal identifier (skein bridges to list them)`);
-        if (rep.failures.length) { out(`  ${rep.failures.length} file(s) not fully analysed:`); for (const f of rep.failures.slice(0, 20)) out(`    ${f.path}${f.line ? ":" + f.line : ""}  ${f.severity}: ${f.reason}`); }
+        if (rep.failures.length) {
+          out(`  ${rep.failures.length} file(s) not fully analysed:`); for (const f of rep.failures.slice(0, 20)) out(`    ${f.path}${f.line ? ":" + f.line : ""}  ${f.severity}: ${f.reason}`);
+          if (rep.failures.length > 20) out(`    … ${rep.failures.length - 20} more (skein facts, or --json, lists them all)`);
+        }
         for (const l of rep.coverage.limitations) out(`  note: ${l}`);
         out(`  index: ${rep.indexFile}`);
         return 0;
@@ -50,20 +84,27 @@ export async function runCli(argv: string[]): Promise<number> {
         return 0;
       }
       case "find": {
-        const q = positional[0]; if (!q) { err("usage: skein find <name> [<folder>]"); return 2; }
+        const q = positional[0]; if (!q) return usage("find");
+        const limit = Number(flags.limit ?? 50);
+        if (!Number.isInteger(limit) || limit < 1) { err(`--limit must be a whole number of 1 or more (got '${flags.limit}')`); return 2; }
         const store = await openIndex(positional[1] ?? ".");
-        try { for (const m of findSymbol(store, q, flags.kind as never, Number(flags.limit ?? 50))) out(`${m.id}  ${m.kind.padEnd(11)} ${m.qualifiedName}  ${m.path ?? ""}${m.line ? ":" + m.line : ""}`); } finally { store.close(); }
+        try {
+          const ms = findSymbol(store, q, flags.kind as never, limit);
+          if (flags.json) { out(JSON.stringify(ms, null, 2)); return ms.length ? 0 : 1; }
+          if (!ms.length) { err(`nothing matches '${q}'${flags.kind ? ` with kind ${flags.kind}` : ""}; matching is by substring, so try a shorter part of the name or a file path`); return 1; }
+          for (const m of ms) out(`${m.id}  ${m.kind.padEnd(11)} ${m.qualifiedName}  ${m.path ?? ""}${m.line ? ":" + m.line : ""}`);
+        } finally { store.close(); }
         return 0;
       }
       case "impact": case "deps": {
-        const q = positional[0]; if (!q) { err(`usage: skein ${cmd} <name|nodeId> [<folder>]`); return 2; }
+        const q = positional[0]; if (!q) return usage(cmd);
         const store = await openIndex(positional[1] ?? ".");
         try {
           const depth = Number(flags.depth ?? 12); const limit = Number(flags.limit ?? 200);
           if (!Number.isInteger(depth) || depth < 1) { err(`--depth must be a whole number of 1 or more (got '${flags.depth}')`); return 2; }
           if (!Number.isInteger(limit) || limit < 1) { err(`--limit must be a whole number of 1 or more (got '${flags.limit}')`); return 2; }
           if (flags.min !== undefined && flags.min !== "certain" && flags.min !== "probable") { err(`--min must be 'certain' or 'probable' (got '${flags.min}')`); return 2; }
-          const id = resolveId(store, q); if (!id) { err(`no node matches '${q}'`); return 1; }
+          const id = resolveId(store, q); if (!id) { err(`no node matches '${q}'; skein find <part of the name> lists candidates`); return 1; }
           const r = impactReport(store, id, cmd === "impact" ? "backward" : "forward", depth, flags.min as never);
           if (!r) { err("node not found"); return 1; }
           if ("refused" in r) { err(r.refused); return 1; }
@@ -71,9 +112,9 @@ export async function runCli(argv: string[]): Promise<number> {
           const certainN = r.hops.filter((h) => h.pathConfidence === "certain").length;
           const origin = `${r.origin.kind} ${r.origin.qualifiedName} (${r.origin.anchor?.path}:${r.origin.anchor?.startLine})`;
           out((cmd === "impact" ? `what depends on ${origin}` : `what ${origin} depends on`) +
-            (r.hops.length ? ` — ${r.hops.length} ${cmd === "impact" ? "dependents" : "dependencies"} (${certainN} certain, ${r.hops.length - certainN} probable) in ${r.byFile.length} files` : ""));
-          if (!r.hops.length) out("  nothing found");
-          for (const h of r.hops.slice(0, limit)) out(`  ${"  ".repeat(h.depth - 1)}${h.depth}. ${h.node.kind.padEnd(11)} ${h.node.qualifiedName.padEnd(36)} ${h.node.anchor?.path}:${h.node.anchor?.startLine}  [${h.pathConfidence}${h.via.kind !== "calls" ? ", via " + h.via.kind : ""}]`);
+            (r.hops.length ? ` — ${plural(r.hops.length, cmd === "impact" ? "dependent" : "dependency", cmd === "impact" ? "dependents" : "dependencies")} (${certainN} certain, ${r.hops.length - certainN} probable) in ${plural(r.byFile.length, "file", "files")}` : ""));
+          if (!r.hops.length) out(`  no ${cmd === "impact" ? "dependents" : "dependencies"} found`);
+          for (const h of r.hops.slice(0, limit)) out(`  ${"  ".repeat(h.depth - 1)}${h.depth}. ${h.node.kind.padEnd(11)} ${h.node.qualifiedName.padEnd(36)} ${h.node.anchor?.path}${h.node.anchor?.startLine ? ":" + h.node.anchor.startLine : ""}  [${h.pathConfidence}${h.via.kind !== "calls" ? ", via " + h.via.kind : ""}]`);
           if (r.hops.length > limit) out(`  … ${r.hops.length - limit} more not shown (--limit ${r.hops.length} to see all, or --json)`);
           if (r.frontier.length) { out(`  unknown frontier (${r.frontier.length}) — may hide more:`); for (const f of r.frontier.slice(0, 15)) out(`    ${f.anchor?.path}:${f.anchor?.startLine}  ${f.rawTarget}  — ${f.reason}`); }
           for (const l of r.coverage.limitations) out(`  note: ${l}`);
@@ -81,10 +122,10 @@ export async function runCli(argv: string[]): Promise<number> {
         return 0;
       }
       case "show": {
-        const q = positional[0]; if (!q) { err("usage: skein show <name|nodeId> [<folder>]"); return 2; }
+        const q = positional[0]; if (!q) return usage("show");
         const root = positional[1] ?? "."; const store = await openIndex(root);
         try {
-          const id = resolveId(store, q); if (!id) { err(`no node matches '${q}'`); return 1; }
+          const id = resolveId(store, q); if (!id) { err(`no node matches '${q}'; skein find <part of the name> lists candidates`); return 1; }
           const d = await nodeDetail(store, await sourceRoot(store, root), id, !!flags.source);
           if (!d) { err("node not found"); return 1; }
           if (flags.json) { out(JSON.stringify(d, null, 2)); return 0; }
@@ -97,6 +138,7 @@ export async function runCli(argv: string[]): Promise<number> {
         return 0;
       }
       case "bridges": {
+        if (flags.kind !== undefined && !["http", "ros", "queue", "config", "db"].includes(String(flags.kind))) { err(`--kind must be one of http, ros, queue, config, db (got '${flags.kind}')`); return 2; }
         const store = await openIndex(positional[0] ?? ".");
         try {
           const kind = flags.kind as string | undefined;
@@ -116,21 +158,28 @@ export async function runCli(argv: string[]): Promise<number> {
       }
       case "view": {
         const root = positional[0] ?? ".";
+        const port = Number(flags.port ?? 0);
+        if (!Number.isInteger(port) || port < 0 || port > 65535) { err(`--port must be a whole number from 0 to 65535, 0 picks a free port (got '${flags.port}')`); return 2; }
         const exists = await fs.stat(path.resolve(root)).catch(() => null);
         if (!exists) { err(`path not found: ${root}`); return 1; }
-        await serveViewer(root, { port: Number(flags.port ?? 0), open: !flags["no-open"], log: err });
+        await serveViewer(root, { port, open: !flags["no-open"], log: err });
         return 0;
       }
-      case "setup": return runSetup({ client: flags.client as string | undefined, dryRun: !!flags["dry-run"] || !flags.yes, yes: !!flags.yes, json: !!flags.json }, out);
-      case "doctor": return runDoctor({ client: flags.client as string | undefined, json: !!flags.json }, out);
-      case "uninstall": return runUninstall({ client: flags.client as string | undefined, yes: !!flags.yes, json: !!flags.json }, out);
+      case "setup": return await runSetup({ client: flags.client as string | undefined, dryRun: !!flags["dry-run"] || !flags.yes, yes: !!flags.yes, json: !!flags.json }, out);
+      case "doctor": return await runDoctor({ client: flags.client as string | undefined, json: !!flags.json }, out);
+      case "uninstall": return await runUninstall({ client: flags.client as string | undefined, yes: !!flags.yes, json: !!flags.json }, out);
       default: err(`unknown command: ${cmd}\n`); out(HELP); return 2;
     }
   } catch (e) {
-    err(`error: ${(e as Error).message}`);
+    const msg = (e as Error).message;
+    err(`error: ${msg}`);
+    const m = /^no index for (.+?) yet/.exec(msg);
+    if (m) err(`  run: skein index "${m[1]}"`);
     return 1;
   }
 }
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function resolveId(store: Awaited<ReturnType<typeof openIndex>>, q: string): string | null {
   if (store.getNode(q)) return q;
@@ -140,7 +189,7 @@ function resolveId(store: Awaited<ReturnType<typeof openIndex>>, q: string): str
   if (byName.length === 1) return byName[0]!.id;
   const matches = findSymbol(store, q, undefined, 10);
   if (matches.length === 0) return null;
-  if (matches.length > 1 && matches[0]!.name !== q) {
+  if (matches.length > 1 && (matches[0]!.name !== q || matches[1]!.name === q)) {
     process.stderr.write(`'${q}' is ambiguous; using ${matches[0]!.qualifiedName} (${matches[0]!.path}). Others:\n`);
     for (const m of matches.slice(1, 6)) process.stderr.write(`  ${m.id}  ${m.qualifiedName}  ${m.path}\n`);
   }
@@ -155,6 +204,7 @@ function parse(argv: string[]): { cmd: string | undefined; positional: string[];
     if (a.startsWith("--")) {
       const key = a.slice(2); const next = argv[i + 1];
       if (next !== undefined && !next.startsWith("--") && ["client", "port", "depth", "kind", "limit", "min", "framework"].includes(key)) { flags[key] = next; i++; }
+      else if (a === "--") { positional.push(...argv.slice(i + 1)); break; }
       else flags[key] = true;
     } else if (cmd === undefined) cmd = a;
     else positional.push(a);
