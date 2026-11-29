@@ -1,5 +1,6 @@
 import { Parser, loadGrammar, type SyntaxNode } from "../grammar.js";
-import { emptyResult, type Adapter, type AdapterResult, type LocalNode, type RawArg, type RawReference } from "../contract.js";
+import { emptyResult, type Adapter, type AdapterResult, type LocalNode, type RawArg, type RawReference, type UnitBody } from "../contract.js";
+import { buildUnitBody, findUnitNode, type BodySpec } from "./body.js";
 import type { ClassRule, DeclarationRule, FieldRef, FunctionRule, LanguageSpec, SpecHelpers, CallRule } from "./spec.js";
 
 /**
@@ -18,7 +19,11 @@ export class GenericAdapter implements Adapter {
   readonly language: LanguageSpec["language"];
   private parsers = new Map<string, Parser>();
 
-  constructor(readonly spec: LanguageSpec) { this.language = spec.language; }
+  constructor(readonly spec: LanguageSpec) {
+    this.language = spec.language;
+    // Level 3 is offered only by languages whose spec has a `body` section (callers test `adapter.parseUnit`)
+    if (!spec.body) (this as { parseUnit?: unknown }).parseUnit = undefined;
+  }
 
   async init(): Promise<void> {
     const names = new Set<string>([this.spec.grammar, ...Object.values(this.spec.grammarByExtension ?? {})]);
@@ -53,6 +58,74 @@ export class GenericAdapter implements Adapter {
     }
     return result;
   }
+
+  /** Level 3 (docs/level3.md): the inside of one unit, from spec.body plus the spec's own scope rules. */
+  parseUnit(relPath: string, text: string, startLine: number, endLine: number, qualifiedName: string): UnitBody | null {
+    if (!this.spec.body) return null;
+    const dot = relPath.lastIndexOf(".");
+    const grammar = this.spec.grammarByExtension?.[dot >= 0 ? relPath.slice(dot).toLowerCase() : ""] ?? this.spec.grammar;
+    const parser = this.parsers.get(grammar);
+    if (!parser) throw new Error(`GenericAdapter(${this.spec.language}).init() not awaited`);
+    const tree = parser.parse(this.spec.prepareText ? this.spec.prepareText(text) : text);
+    if (!tree) return null;
+    try {
+      const walker = new FileWalker(this.spec, relPath, emptyResult(this.spec.language, 0));
+      const bs = bodySpecOf(this.spec, walker);
+      const root = tree.rootNode;
+      let r: UnitBody;
+      if (qualifiedName === "<module>") r = buildUnitBody(root, root.namedChildren, bs, { module: true });
+      else {
+        const fnTypes = new Set([...Object.keys(this.spec.functions), ...this.spec.functionValues]);
+        const fn = findUnitNode(root, startLine, endLine, fnTypes);
+        if (!fn) return null;
+        const rule = this.spec.functions[fn.type];
+        r = buildUnitBody(fn, fieldOf(fn, rule?.body ?? "body"), bs);
+        if (fn.hasError) r.limitations.push("the unit has syntax errors; steps come from the part the parser could read");
+      }
+      return r;
+    } finally { tree.delete(); }
+  }
+}
+
+/** The BodySpec of a generic language: spec.body (control flow) plus tables derived from the spec's own scope rules. */
+function bodySpecOf(spec: LanguageSpec, w: FileWalker): BodySpec {
+  const b = spec.body!;
+  const h = w.specHelpers();
+  const declares: BodySpec["declares"] = {};
+  for (const [t, rule] of Object.entries(spec.declarations)) {
+    if (rule.field && !rule.alsoLocal) continue;
+    declares[t] = (n) => {
+      if (rule.onlyIf && !rule.onlyIf(n, h)) return null;
+      const nameNode = fieldOf(n, rule.name);
+      if (!nameNode) return null;
+      const typeNode = rule.type ? fieldOf(n, rule.type) : null;
+      const kw = n.parent?.children[0]?.type ?? "";
+      const form = rule.localOnly ? (/catch|rescue|except/.test(n.type) ? "catch" : "for") : rule.isConst?.(n, h) ? "const" : /^(let|var|val|const|local|my)$/.test(kw) ? kw : "var";
+      return { names: w.patternNames(nameNode), form, type: typeNode ? spec.typeName(typeNode, h) : null, value: rule.value ? fieldOf(n, rule.value) : null };
+    };
+  }
+  for (const [t, f] of Object.entries(b.declares ?? {})) declares[t] = f;
+  const assigns: BodySpec["assigns"] = {};
+  for (const [t, a] of Object.entries(spec.assignments)) assigns[t] = { left: a.left, compound: /augmented|update|compound|operator/.test(t) };
+  for (const [t, a] of Object.entries(b.assigns ?? {})) assigns[t] = a;
+  const members: BodySpec["members"] = {};
+  for (const [t, m] of Object.entries(spec.members)) members[t] = m.object;
+  return {
+    flow: b.flow,
+    blocks: [...spec.blocks, ...(b.blocks ?? [])],
+    opaque: [...Object.keys(spec.functions), ...spec.functionValues, ...Object.keys(spec.classes), ...(spec.classValues ?? []), ...(b.opaque ?? [])],
+    identifiers: spec.identifiers,
+    members,
+    skip: [...spec.skip.filter((x) => !/^(template_string|interpolated)/.test(x)), ...(b.skip ?? [])],
+    params: (fn) => spec.parameters(fn, h).map((p) => ({ name: p.name, node: p.node, type: p.type })),
+    declares, assigns,
+    patternNames: (n) => w.patternNames(n),
+    blockScoped: b.blockScoped,
+    ...(b.assignDeclares ? { assignDeclares: true } : {}),
+    ...(b.nameOf ? { nameOf: b.nameOf } : {}),
+    ...(b.closureWrites ? { closureWrites: true } : {}),
+    ...(b.limitations ? { limitations: b.limitations } : {}),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -953,6 +1026,8 @@ class FileWalker {
   }
 
   private helpers(ctx: Ctx | null): SpecHelpers { return new Helpers(this, ctx); }
+  /** Helpers with no walk context, for Level 3 (parseUnit) readers. */
+  specHelpers(): SpecHelpers { return this.helpers(null); }
 
   // ---------- finish ----------
 

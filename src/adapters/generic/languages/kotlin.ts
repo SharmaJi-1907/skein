@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "../../grammar.js";
+
 import type { Declared, Heritage, HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
 /**
@@ -201,6 +202,35 @@ export const kotlin: LanguageSpec = {
   members: { navigation_expression: { object: (n) => n.namedChildren[0] ?? null, property: (n) => (n.namedChildren.length > 1 ? n.namedChildren[n.namedChildren.length - 1]! : null) } },
   transparent: ["parenthesized_expression", "value_argument", "annotated_lambda"],
   receivers: { this_expression: "self", super_expression: "super" },
+  // Level 3 (docs/level3.md): control flow inside a unit
+  body: {
+    blockScoped: true,
+    blocks: ["function_body"],
+    flow: {
+      if_expression: { kind: "branch", form: "if", condition: "condition", arms: (n) => {
+        const cond = n.childForFieldName("condition");
+        const rest = n.namedChildren.filter((c) => c.id !== cond?.id && !/comment/.test(c.type));
+        return [{ label: "then", body: rest[0] ?? null }, ...(rest[1] ? [{ label: "else", body: rest[1] }] : [])];
+      } },
+      for_statement: { kind: "loop", form: "for", body: (n) => n.namedChildren.find((c) => c.type === "block" || c.type === "control_structure_body") ?? null },
+      while_statement: { kind: "loop", form: "while", body: (n) => n.namedChildren.find((c) => c.type === "block" || c.type === "control_structure_body") ?? null },
+      do_while_statement: { kind: "loop", form: "do-while", body: (n) => n.namedChildren.find((c) => c.type === "block" || c.type === "control_structure_body") ?? null, postTest: true },
+      when_expression: { kind: "branch", form: "when", condition: (n) => n.namedChildren.find((c) => c.type === "when_subject") ?? null, arms: (n) => n.namedChildren.filter((c) => c.type === "when_entry").map((c) => {
+        const conds = [...c.childrenForFieldName("condition"), ...c.namedChildren.filter((x) => x.type === "when_condition")].filter((x): x is NonNullable<typeof x> => !!x);
+        const body = c.namedChildren.filter((x) => !conds.some((y) => y.id === x.id) && !/comment/.test(x.type));
+        return { label: conds.length ? `case ${conds.map((x) => x.text).join(", ").slice(0, 40)}` : "else", body };
+      }) },
+      try_expression: { kind: "try", body: (n) => n.namedChildren.find((c) => c.type === "block") ?? null, finally: (n) => n.namedChildren.find((c) => c.type === "finally_block")?.namedChildren.find((c) => c.type === "block") ?? null,
+        handlers: (n) => n.namedChildren.filter((c) => c.type === "catch_block").map((c) => ({ label: "catch", body: c.namedChildren.find((x) => x.type === "block") ?? null, binds: c.namedChildren.find((x) => x.type === "identifier") ?? null })) },
+      return_expression: { kind: "exit", form: "return" },
+      throw_expression: { kind: "exit", form: "throw" },
+      jump_expression: (n) => (/^return/.test(n.text) ? { kind: "exit", form: "return" } : /^throw/.test(n.text) ? { kind: "exit", form: "throw" } : /^break/.test(n.text) ? { kind: "exit", form: "break" } : /^continue/.test(n.text) ? { kind: "exit", form: "continue" } : null),
+      // `break` / `continue` alone on a line are read as plain names by this grammar
+      identifier: (n) => (n.text === "break" ? { kind: "exit", form: "break" } : n.text === "continue" ? { kind: "exit", form: "continue" } : null),
+      line_comment: { kind: "ignore" }, block_comment: { kind: "ignore" },
+    },
+    declares: { for_statement: (n) => { const v = n.namedChildren.find((c) => c.type === "variable_declaration"); const id = v?.namedChildren.find((c) => c.type === "identifier"); return id ? { names: [id], form: "for", value: null } : null; } },
+  },
   stringValue: (n) => kotlinString(n),
   arguments: {
     items: { value_argument: { key: (n) => (n.children.some((c) => c?.type === "=") ? n.namedChildren[0] ?? null : null), value: (n) => n.namedChildren[n.namedChildren.length - 1] ?? null } },

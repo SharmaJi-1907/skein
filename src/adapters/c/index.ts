@@ -1,5 +1,7 @@
 import { Parser, loadGrammar, type Language, type SyntaxNode } from "../grammar.js";
-import { emptyResult, type Adapter, type AdapterResult, type LocalNode, type RawReference } from "../contract.js";
+import { emptyResult, type Adapter, type AdapterResult, type UnitBody, type LocalNode, type RawReference } from "../contract.js";
+import { buildUnitBody, findUnitNode } from "../generic/body.js";
+import { C_BODY } from "./body.js";
 
 /**
  * C adapter. One file in, facts out (D17). Works for .c and .h.
@@ -21,6 +23,23 @@ export class CAdapter implements Adapter {
     this.lang = await loadGrammar("c");
     this.parser = new Parser();
     this.parser.setLanguage(this.lang);
+  }
+
+  /** Level 3 (docs/level3.md): the inside of one function (or "<module>"), from the c body tables. */
+  parseUnit(relPath: string, text: string, startLine: number, endLine: number, qualifiedName: string): UnitBody | null {
+    if (!this.parser) throw new Error("adapter init() not awaited");
+    const tree = this.parser.parse(text);
+    if (!tree) return null;
+    try {
+      const root = tree.rootNode;
+      if (qualifiedName === "<module>") return buildUnitBody(root, root.namedChildren, C_BODY, { module: true });
+      const fn = findUnitNode(root, startLine, endLine, new Set(["function_definition"]));
+      if (!fn) return null;
+      const r = buildUnitBody(fn, fn.childForFieldName("body"), C_BODY);
+      if (fn.hasError) r.limitations.push("the unit has syntax errors; steps come from the part the parser could read");
+      void relPath;
+      return r;
+    } finally { tree.delete(); }
   }
 
   parse(relPath: string, text: string): AdapterResult {

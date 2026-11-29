@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { indexWorkspace } from "../application/index.js";
-import { openIndex, sourceRoot, impactReport, nodeDetail, explainEdge, findSymbol, groupedFacts, factsMarkdown, listBridges, bridgeSides, viewSlice, graphSlice, saveViewLayout } from "../application/query.js";
+import { openIndex, sourceRoot, impactReport, nodeDetail, explainEdge, findSymbol, groupedFacts, factsMarkdown, listBridges, bridgeSides, viewSlice, graphSlice, saveViewLayout, level3Slice } from "../application/query.js";
 import { ExplainEdgeInput, FindSymbolInput, GetNodeInput, GetViewInput, ImpactInput, IndexRefInput, IndexWorkspaceInput, ListBridgesInput, MergeLspEdgesInput, TraceEntryInput, toolError } from "../contracts/index.js";
 import { NODE_KINDS } from "../domain/kinds.js";
 import { GENERIC_LANGUAGES } from "../adapters/generic/languages/index.js";
@@ -116,14 +116,20 @@ export function createServer(): McpServer {
   }, async (args) => withIndex(args.root, (store) => { const r = explainEdge(store, args.edgeId); if (!r) throw new Error(`edge ${args.edgeId} not found`); return r; }));
 
   server.registerTool("get_view", {
-    title: "View slice", description: "The exact nodes and edges the Skein viewer draws at Level 1 (project) or Level 2 (one file). Useful to describe what the user is looking at. Optional `scope` returns the viewer's compact slices (overview, symbols, file).",
+    title: "View slice", description: "The exact nodes and edges the Skein viewer draws at Level 1 (project), Level 2 (one file) or Level 3 (the inside of one function: parameters, locals, steps, branches, loops, exits, control flow, reads/writes of locals, calls per step). Useful to describe what the user is looking at. Optional `scope` returns the viewer's compact slices (overview, symbols, file).",
     inputSchema: GetViewInput.shape,
-  }, async (args) => withIndex(args.root, (store) => {
+  }, async (args) => withIndex(args.root, async (store) => {
     if (args.saveLayout) return { ...saveViewLayout(store, args.saveLayout.level, args.saveLayout.positions), coverage: { status: "complete", limitations: [] } };
     if (args.scope) {
       const s = graphSlice(store, { scope: args.scope, focus: args.focusNodeId, folder: args.folder, expandFolders: args.expandFolders, maxFiles: args.maxFiles, maxSymbols: args.maxSymbols, maxEdges: args.maxEdges });
       if (!s) throw new Error("view unavailable: for scope file pass a file node id (or path) as focusNodeId");
       return s;
+    }
+    if (args.level === 3) {
+      if (!args.focusNodeId) throw new Error("view unavailable: for level 3 pass a function, method or module-code node id as focusNodeId");
+      const v3 = await level3Slice(store, await sourceRoot(store, args.root), args.focusNodeId);
+      if (!v3) throw new Error("view unavailable: level 3 needs a function, method or module-code node id as focusNodeId");
+      return v3;
     }
     const v = viewSlice(store, args.level, args.focusNodeId, args.expandFolders ?? []); if (!v) throw new Error("view unavailable: for level 2 pass a file node id as focusNodeId"); return v;
   }));

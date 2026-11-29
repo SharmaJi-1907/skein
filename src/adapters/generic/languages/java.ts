@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "../../grammar.js";
+import { ifRule, stmtsAfter, caseLabel } from "../body.js";
 import type { Declared, Heritage, HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
 /**
@@ -149,6 +150,34 @@ export const java: LanguageSpec = {
   transparentFields: { generic_type: (n) => n.namedChildren.find((c) => c.type === "type_identifier" || c.type === "scoped_type_identifier") ?? null },
   receivers: { this: "self", super: "super" },
   stringValue: (n) => javaString(n),
+  // Level 3 (docs/level3.md): control flow inside a unit
+  body: {
+    blockScoped: true,
+    flow: {
+      if_statement: ifRule("condition", "consequence", "alternative"),
+      for_statement: { kind: "loop", form: "for", body: "body" },
+      enhanced_for_statement: { kind: "loop", form: "for-each", body: "body" },
+      while_statement: { kind: "loop", form: "while", body: "body" },
+      do_statement: { kind: "loop", form: "do-while", body: "body", postTest: true },
+      switch_expression: { kind: "branch", form: "switch", condition: "condition", fallthrough: true, arms: (n) => (n.childForFieldName("body")?.namedChildren ?? []).filter((c) => c.type === "switch_block_statement_group" || c.type === "switch_rule").map((c) => {
+        const lab = c.namedChildren.find((x) => x.type === "switch_label") ?? null;
+        return { label: caseLabel(lab, !!lab && /^default/.test(lab.text)), body: stmtsAfter(c, (x) => x.type === "switch_label") };
+      }) },
+      try_statement: { kind: "try", body: "body", finally: (n) => n.namedChildren.find((c) => c.type === "finally_clause")?.namedChildren.find((c) => c.type === "block") ?? null,
+        handlers: (n) => n.namedChildren.filter((c) => c.type === "catch_clause").map((c) => ({ label: "catch", body: c.childForFieldName("body"), binds: c.namedChildren.find((x) => x.type === "catch_formal_parameter")?.childForFieldName("name") ?? null })) },
+      try_with_resources_statement: { kind: "try", body: "body", finally: (n) => n.namedChildren.find((c) => c.type === "finally_clause")?.namedChildren.find((c) => c.type === "block") ?? null,
+        handlers: (n) => n.namedChildren.filter((c) => c.type === "catch_clause").map((c) => ({ label: "catch", body: c.childForFieldName("body"), binds: c.namedChildren.find((x) => x.type === "catch_formal_parameter")?.childForFieldName("name") ?? null })) },
+      return_statement: { kind: "exit", form: "return" },
+      throw_statement: { kind: "exit", form: "throw" },
+      break_statement: { kind: "exit", form: "break" },
+      continue_statement: { kind: "exit", form: "continue" },
+      yield_statement: { kind: "exit", form: "yield" },
+      labeled_statement: { kind: "wrap", body: (n) => n.namedChildren[n.namedChildCount - 1] ?? null },
+      synchronized_statement: { kind: "wrap", body: "body", header: (n) => n.namedChildren.find((c) => c.type === "parenthesized_expression") ?? null },
+      line_comment: { kind: "ignore" }, block_comment: { kind: "ignore" },
+    },
+    declares: { enhanced_for_statement: (n) => { const nm = n.childForFieldName("name"); return nm ? { names: [nm], form: "for", value: n.childForFieldName("value") } : null; } },
+  },
   // bridge detection (RawReference.args): annotation `key = value` pairs are keywords
   arguments: { items: { element_value_pair: { key: "key", value: "value" } }, lists: ["element_value_array_initializer", "array_initializer"], concat: ["+"], implicitFields: true, formatCallees: /(^|\.)(format|formatted)$/ },
   conditionals: [],

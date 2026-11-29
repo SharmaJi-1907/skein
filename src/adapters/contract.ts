@@ -137,6 +137,25 @@ export interface Adapter {
   /** Load grammar. Idempotent. */
   init(): Promise<void>;
   parse(relPath: string, text: string): AdapterResult;
+  /**
+   * Opt-in, Level 3 (docs/level3.md): the inside of the unit spanning startLine..endLine (a function, a method, or
+   * "<module>" for module code) — parameters, locals, steps in order and how control flows between them, and which
+   * steps read or write which local. One file in, nothing resolved (D17). Null when the unit cannot be found.
+   */
+  parseUnit?(relPath: string, text: string, startLine: number, endLine: number, qualifiedName: string): UnitBody | null;
+}
+
+/** Level 3 of one unit. `vars` and `steps` are referred to by index. Lines are 1-based, columns 0-based. */
+export interface UnitBody {
+  vars: { kind: "parameter" | "local"; name: string; line: number; col: number; endLine: number; meta: Record<string, unknown> }[];
+  steps: { kind: "statement" | "branch" | "loop" | "exit"; label: string; line: number; col: number; endLine: number; endCol: number; meta: Record<string, unknown> }[];
+  /** Control flow in syntactic order. `from` -1 is the unit itself (the entry; label "start"). */
+  flows: { from: number; to: number; label: string }[];
+  /** [step index, var index] pairs. */
+  reads: [number, number][];
+  writes: [number, number][];
+  /** Sentences for coverage: syntax errors in the unit, constructs not modelled. */
+  limitations: string[];
 }
 
 export function emptyResult(language: Language, lineCount: number): AdapterResult {

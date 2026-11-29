@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "../../grammar.js";
+import { ifRule, caseLabel } from "../body.js";
 import type { Declared, Heritage, HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
 /**
@@ -151,6 +152,28 @@ export const scala: LanguageSpec = {
   transparent: ["parenthesized_expression"],
   transparentFields: { generic_type: "type", generic_function: "function" },
   receivers: { this: "self", super: "super" },
+  // Level 3 (docs/level3.md): control flow inside a unit
+  body: {
+    blockScoped: true,
+    flow: {
+      if_expression: ifRule("condition", "consequence", "alternative"),
+      for_expression: { kind: "loop", form: "for", body: "body" },
+      while_expression: { kind: "loop", form: "while", body: "body" },
+      do_while_expression: { kind: "loop", form: "do-while", body: "body", postTest: true },
+      match_expression: { kind: "branch", form: "match", condition: "value", arms: (n) => (n.childForFieldName("body")?.namedChildren ?? []).filter((c) => c.type === "case_clause").map((c) => {
+        const p = c.childForFieldName("pattern");
+        return { label: p?.type === "wildcard" ? "default" : caseLabel(p, false), body: c.childForFieldName("body") };
+      }) },
+      try_expression: { kind: "try", body: "body", finally: (n) => n.namedChildren.find((c) => c.type === "finally_clause")?.namedChildren[0] ?? null,
+        handlers: (n) => n.namedChildren.filter((c) => c.type === "catch_clause").flatMap((c) => c.descendantsOfType("case_clause").map((cc) => ({ label: "catch", body: cc.childForFieldName("body"), binds: cc.childForFieldName("pattern")?.namedChildren.find((x) => x.type === "identifier") ?? null }))) },
+      return_expression: { kind: "exit", form: "return" },
+      throw_expression: { kind: "exit", form: "throw" },
+      comment: { kind: "ignore" }, block_comment: { kind: "ignore" },
+    },
+    // `x += 1` is an infix call of `+=` in this grammar
+    assigns: { infix_expression: { left: (n) => (/^[-+*\/%|&^]=$|^(<<|>>|\+\+)=$/.test(n.childForFieldName("operator")?.text ?? "") ? n.childForFieldName("left") : null), compound: true } },
+    declares: { for_expression: (n) => { const body = n.childForFieldName("body"); const names = n.descendantsOfType("enumerator").filter((x) => !body || x.startIndex < body.startIndex).flatMap((x) => { const p = x.namedChildren[0]; return p?.type === "identifier" ? [p] : []; }); return names.length ? { names, form: "for", value: null } : null; } },
+  },
   stringValue: (n) => scalaString(n),
   arguments: {
     items: { assignment_expression: { key: "left", value: "right" } },

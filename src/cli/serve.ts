@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { openIndex, viewSlice, impactReport, nodeDetail, findSymbol, groupedFacts, factsMarkdown, graphSlice, saveViewLayout, type ViewScope } from "../application/query.js";
+import { openIndex, viewSlice, impactReport, nodeDetail, findSymbol, groupedFacts, factsMarkdown, graphSlice, saveViewLayout, level3Slice, sourceRoot, type ViewScope } from "../application/query.js";
 import { indexWorkspace } from "../application/index.js";
 
 /**
@@ -34,6 +34,14 @@ export async function viewerApi(abs: string, p: string, q: (k: string) => string
           return s;
         }
         const level = Number(q("level") ?? 1) as 1 | 2;
+        // Level 3 (the inside of one unit) is answered by the engine's viewSlice when it supports it; until then this
+        // returns null and the viewer says so
+        if ((level as number) === 3) {
+          const f = q("focus"); if (!f) throw new ApiError("bad_request", "level 3 needs focus=<function, method or module-code node id>");
+          const v3 = await level3Slice(store, await sourceRoot(store, abs), f);
+          if (!v3) throw new ApiError("not_found", "level 3 needs a function, method or module-code node id as focus", 404);
+          return v3;
+        }
         let focus = q("focus");
         if (focus && !store.getNode(focus)) focus = store.fileNode(focus)?.id ?? focus; // allow a file path as focus
         return viewSlice(store, level, focus, (q("expand") ?? "").split(",").filter(Boolean));

@@ -1,6 +1,7 @@
 import type { Language } from "../../domain/kinds.js";
 import type { SyntaxNode } from "../grammar.js";
 import type { ImportStyle } from "../contract.js";
+import type { BodySpec } from "./body.js";
 
 /**
  * Declarative description of one language for the generic tier (D23).
@@ -268,6 +269,30 @@ export interface LanguageSpec {
    * Absent: no `args` for this language. Every field is optional; see docs/adding-a-language.md §Arguments.
    */
   arguments?: ArgumentsSpec;
+  /**
+   * Opt-in, Level 3 (docs/level3.md): control flow inside a unit. Variables come from the spec's own declarations,
+   * assignments, parameters and patterns; nested functions/lambdas/classes are opaque statements.
+   */
+  body?: {
+    /** Node type → branch / loop / try / exit / block / wrap / ignore, or a function of the node choosing one (see FlowRule in body.ts). */
+    flow: BodySpec["flow"];
+    /** Locals live in `{ }` blocks (JS let/const, C, Java, Go, Rust...) rather than in the whole function (Python, Ruby, PHP). */
+    blockScoped: boolean;
+    /** Assigning a plain name makes it a local (Ruby, PHP). */
+    assignDeclares?: boolean;
+    /** Extra statement-list node types, opaque node types, unscanned node types, declaration readers. */
+    blocks?: string[];
+    opaque?: string[];
+    skip?: string[];
+    declares?: BodySpec["declares"];
+    /** Extra assignment-like node types (Go `inc_statement`): their left side is written. */
+    assigns?: BodySpec["assigns"];
+    nameOf?: (n: SyntaxNode) => string | null;
+    /** Assigning an outer local inside a closure assigns it (Ruby blocks). */
+    closureWrites?: boolean;
+    /** Sentences always reported in coverage (what this language's Level 3 does not model). */
+    limitations?: string[];
+  };
   /**
    * Opt-in: the callee text of an initialiser that builds a value, for RawReference.recvInit, when the call rules cannot see it
    * (a builder chain, a macro). Return null to fall back to the call rules (`new Foo()` → "Foo", `axios.create()` → "axios.create").

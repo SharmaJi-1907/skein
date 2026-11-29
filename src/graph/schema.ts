@@ -1,6 +1,7 @@
 /** Graph store schema (docs/graph-schema.md, extended per skein-v2-plan.md §4.2). The store is a cache: on schema change, bump and rebuild, never migrate. */
 // 5: QA pass 2026-11-28 — adapter output changed (C recovery, Python scopes) and unchanged files now skip node writes, so old indexes must be rebuilt.
-export const SCHEMA_VERSION = 5;
+// 6: Level 3 (docs/level3.md): node kinds parameter/local/statement/branch/loop/exit, edge kinds flows_to/reads_local/writes_local.
+export const SCHEMA_VERSION = 6;
 
 export const SCHEMA_SQL = `
 PRAGMA journal_mode = WAL;
@@ -23,7 +24,7 @@ CREATE TABLE IF NOT EXISTS files (
 
 CREATE TABLE IF NOT EXISTS nodes (
   id TEXT PRIMARY KEY,
-  kind TEXT NOT NULL CHECK (kind IN ('folder','file','library_wall','class','function','method','module_code','global','endpoint','entry_point')),
+  kind TEXT NOT NULL CHECK (kind IN ('folder','file','library_wall','class','function','method','module_code','global','endpoint','entry_point','parameter','local','statement','branch','loop','exit')),
   name TEXT NOT NULL,
   qualified_name TEXT NOT NULL,
   language TEXT NOT NULL,
@@ -43,7 +44,7 @@ CREATE INDEX IF NOT EXISTS idx_nodes_kind ON nodes(kind);
 
 CREATE TABLE IF NOT EXISTS edges (
   id TEXT PRIMARY KEY,
-  kind TEXT NOT NULL CHECK (kind IN ('contains','imports','uses_library','calls','inherits','reads_global','writes_global','bridges_to')),
+  kind TEXT NOT NULL CHECK (kind IN ('contains','imports','uses_library','calls','inherits','reads_global','writes_global','bridges_to','flows_to','reads_local','writes_local')),
   source_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
   target_id TEXT REFERENCES nodes(id) ON DELETE CASCADE,
   raw_target TEXT,

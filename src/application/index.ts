@@ -43,6 +43,9 @@ const adapters: Record<string, () => Adapter> = { python: () => new PythonAdapte
 // Generic tier (D23): every language in the registry. Grammars load lazily, on the first file of that language.
 for (const spec of GENERIC_LANGUAGES) adapters[spec.language] ??= () => new GenericAdapter(spec);
 
+/** A fresh adapter for a language, or null when the language has none (Level 3 re-parses one file on demand). */
+export function adapterFor(language: string): Adapter | null { const make = adapters[language]; return make ? make() : null; }
+
 /**
  * The index workflow: walk → structure → parse → resolve → facts. Shared by CLI, MCP and the extension.
  * Re-running on an unchanged workspace rewrites nothing; changed files are cleared and re-inserted.
@@ -148,7 +151,7 @@ export async function indexWorkspace(input: string, opts: IndexOptions = {}): Pr
     // Every file is re-resolved on every run, and a change in one file can change how an unchanged file's references
     // resolve (a name gains a definition, a re-export moves). So drop all resolver and bridge edges first; otherwise
     // stale edges survive beside the new ones and an incremental index differs from a fresh one. Language-server edges stay.
-    store.transaction(() => { store.db.prepare("DELETE FROM edges WHERE kind <> 'contains' AND authority <> 'lsp'").run(); });
+    store.transaction(() => { store.db.prepare("DELETE FROM edges WHERE kind NOT IN ('contains','flows_to','reads_local','writes_local') AND authority <> 'lsp'").run(); /* Level-3 edges are syntax of unchanged files; a changed file's are cleared with its contents */ });
     const resolution = resolveAll(store, walk, files);
 
     progress("detecting bridges");

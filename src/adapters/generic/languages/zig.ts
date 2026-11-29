@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "../../grammar.js";
+import { ifRule } from "../body.js";
 import type { Declared, HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
 /**
@@ -198,6 +199,34 @@ export const zig: LanguageSpec = {
   members: { field_expression: { object: "object", property: "member" } },
   transparent: ["try_expression", "parenthesized_expression"],
   receivers: {},
+  // Level 3 (docs/level3.md): control flow inside a unit
+  body: {
+    blockScoped: true,
+    blocks: ["block_expression"],
+    flow: {
+      if_statement: ifRule("condition", "body", (n) => n.namedChildren.find((c) => c.type === "else_clause")?.childForFieldName("alternative") ?? n.namedChildren.find((c) => c.type === "else_clause")?.namedChildren[0] ?? null),
+      if_expression: ifRule("condition", "body", (n) => n.namedChildren.find((c) => c.type === "else_clause")?.childForFieldName("alternative") ?? n.namedChildren.find((c) => c.type === "else_clause")?.namedChildren[0] ?? null),
+      for_statement: { kind: "loop", form: "for", body: "body" },
+      while_statement: { kind: "loop", form: "while", body: "body" },
+      switch_expression: { kind: "branch", form: "switch", exhaustive: true, condition: (n) => n.namedChildren.find((c) => c.type !== "switch_case" && !/comment/.test(c.type)) ?? null, arms: (n) => n.namedChildren.filter((c) => c.type === "switch_case").map((c) => {
+        const val = c.namedChildren[c.namedChildCount - 1] ?? null;
+        const pats = c.namedChildren.filter((x) => x.id !== val?.id).map((x) => x.text).join(", ");
+        return { label: /^else/.test(c.text.trim()) ? "else" : `case ${pats.slice(0, 40)}`, body: val };
+      }) },
+      return_expression: { kind: "exit", form: "return" },
+      break_expression: { kind: "exit", form: "break" },
+      continue_expression: { kind: "exit", form: "continue" },
+      labeled_statement: { kind: "wrap", body: (n) => n.namedChildren[n.namedChildCount - 1] ?? null },
+      defer_statement: { kind: "wrap", body: (n) => null, header: (n) => n },
+      comment: { kind: "ignore" },
+    },
+    declares: {
+      for_statement: (n) => { const p = n.namedChildren.find((c) => c.type === "payload"); return p ? { names: p.descendantsOfType("identifier"), form: "for", value: null } : null; },
+      // this grammar also reads `x += y;` as a variable_declaration, without `var` / `const`: that one is an assignment
+      variable_declaration: (n) => { if (!n.children.some((c) => c?.type === "var" || c?.type === "const")) return null; const nm = declName(n); return nm ? { names: [nm], form: n.children.some((c) => c?.type === "const") ? "const" : "var", value: declValue(n) } : null; },
+    },
+    assigns: { variable_declaration: { left: (n) => (n.children.some((c) => c?.type === "var" || c?.type === "const") ? null : declName(n)) } },
+  },
   stringValue: (n) => zigString(n),
   // bridge detection (RawReference.args, filled by the call_expression hook)
   arguments: { concat: ["++"], formatCallees: /(^|\.)(allocPrint|bufPrint|comptimePrint)$/ },

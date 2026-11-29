@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "../../grammar.js";
+import { ifRule, stmtsAfter, caseLabel } from "../body.js";
 import type { Declared, Heritage, HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
 /**
@@ -331,6 +332,26 @@ export const go: LanguageSpec = {
   transparent: ["parenthesized_expression", "unary_expression"],
   receivers: {},
   stringValue: (n) => goString(n),
+  // Level 3 (docs/level3.md): control flow inside a unit
+  body: {
+    blockScoped: true,
+    blocks: ["statement_list"],
+    flow: {
+      if_statement: ifRule("condition", "consequence", "alternative"),
+      for_statement: { kind: "loop", form: "for", body: "body" },
+      expression_switch_statement: { kind: "branch", form: "switch", condition: "value", arms: (n) => n.namedChildren.filter((c) => c.type === "expression_case" || c.type === "default_case").map((c) => ({ label: caseLabel(c.childForFieldName("value"), c.type === "default_case"), body: stmtsAfter(c, (x) => x.id === c.childForFieldName("value")?.id) })) },
+      type_switch_statement: { kind: "branch", form: "type-switch", arms: (n) => n.namedChildren.filter((c) => c.type === "type_case" || c.type === "default_case").map((c) => ({ label: caseLabel(c.childForFieldName("type"), c.type === "default_case"), body: stmtsAfter(c, (x) => x.id === c.childForFieldName("type")?.id) })) },
+      select_statement: { kind: "branch", form: "select", arms: (n) => n.namedChildren.filter((c) => c.type === "communication_case" || c.type === "default_case").map((c) => ({ label: caseLabel(c.childForFieldName("communication"), c.type === "default_case"), body: stmtsAfter(c, (x) => x.id === c.childForFieldName("communication")?.id) })) },
+      return_statement: { kind: "exit", form: "return" },
+      break_statement: { kind: "exit", form: "break" },
+      continue_statement: { kind: "exit", form: "continue" },
+      goto_statement: { kind: "exit", form: "goto" },
+      labeled_statement: { kind: "wrap", body: (n) => n.namedChildren[n.namedChildCount - 1] ?? null },
+      comment: { kind: "ignore" }, empty_statement: { kind: "ignore" },
+    },
+    assigns: { inc_statement: { left: (n) => n.namedChildren[0] ?? null, compound: true }, dec_statement: { left: (n) => n.namedChildren[0] ?? null, compound: true } },
+    declares: { for_statement: (n) => { const rc = n.namedChildren.find((c) => c.type === "range_clause"); const left = rc?.childForFieldName("left"); if (!rc || !left || !/:=/.test(rc.text)) return null; return { names: left.namedChildren.filter((c) => c.type === "identifier" && c.text !== "_"), form: "for", value: rc.childForFieldName("right") }; } },
+  },
   // bridge detection (RawReference.args): composite-literal `Key: value` elements are keywords
   arguments: {
     items: { keyed_element: { key: "key", value: "value" }, literal_element: { value: (n) => n.namedChildren[0] ?? null } },

@@ -112,6 +112,23 @@ Scopes and `localHead` (a call whose first segment is a parameter or local), sha
 References carry `form` (`"value"` callback / method reference, `"construct"`, `"jsx"`), copied to the edge as `meta.form`;
 decorator edges carry `meta.decorator: true`.
 
+### Level 3: control flow inside a unit (`spec.body`)
+
+Declare `body` and the language gets Level 3 (docs/level3.md). Only control flow is new; variables come from the spec's
+existing `declarations`, `assignments`, `parameters` and `patterns`.
+
+| `body` field | What to put |
+|---|---|
+| `blockScoped` | true when locals live in `{ }` blocks (JS let/const, C, Java, Go, Rust, Kotlin...); false for function scope (Ruby, PHP) |
+| `flow` | node type → `FlowRule` (src/adapters/generic/body.ts): `branch` {form, condition, arms(n) → [{label, body, binds?}], fallthrough?, exhaustive?}, `loop` {form, body, header?, else?}, `try` {body, handlers(n), finally?}, `exit` {form: return/throw/break/continue/yield/goto}, `wrap` (labelled/using/synchronized), `block`, `ignore`; or a function of the node that picks one (shell commands, Kotlin `break`) |
+| `blocks`, `opaque`, `skip` | extra statement-list types, extra nested-definition types, unscanned types |
+| `declares`, `assigns` | extra binders the spec's rules do not cover: loop variables (`for x in xs`), Go `x++` |
+| `assignDeclares`, `closureWrites`, `limitations` | Ruby/PHP assignment creates a local; Ruby blocks write outer locals; sentences always reported |
+
+Helpers: `ifRule(cond, then, alt)`, `chainedIf({...})` (sibling `elif`/`else` clauses), `caseLabel`, `stmtsAfter`, `elseBody`.
+Add a function `f` with the usual shape to `tests/fixtures/f60_level3/` and its expected chart to
+`tests/workflows/level3.test.ts` (written by reading the source).
+
 ### Arguments for bridge detection (`spec.arguments`, opt-in)
 
 Declare `arguments` and every call and decorator/annotation reference of the language carries `RawReference.args`
