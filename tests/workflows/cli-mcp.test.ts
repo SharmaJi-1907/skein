@@ -54,7 +54,7 @@ describe("MCP workflow", () => {
     expect(imp.structuredContent.hops.map((h) => h.node.qualifiedName)).toContain("SafeDriver.set_speed");
     expect(imp.structuredContent.coverage.status).toBe("partial");
     const missing = await client.callTool({ name: "impact_of", arguments: { root: path.join(root, "nowhere"), nodeId: "x" } }) as { isError?: boolean; structuredContent: { error: { code: string } } };
-    expect(missing.structuredContent.error.code).toBe("no_index");
+    expect(missing.structuredContent.error.code).toBe("not_found"); // the folder does not exist (was no_index before QA 2c)
     const bridges = await client.callTool({ name: "list_bridges", arguments: { root } }) as { structuredContent: { bridges: unknown[]; coverage: { status: string } } };
     expect(bridges.structuredContent.bridges).toEqual([]); // F2 has a client call but no route: an exit point, not a bridge
     expect(bridges.structuredContent.coverage.status).toBe("partial");

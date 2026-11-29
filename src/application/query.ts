@@ -10,16 +10,17 @@ import { indexPathFor } from "./paths.js";
 export async function openIndex(root: string): Promise<GraphStore> {
   const abs = path.resolve(root);
   const st = await fs.stat(abs).catch(() => null);
-  const file = st?.isFile() ? indexPathFor(abs, { external: true }) : indexPathFor(abs);
+  if (!st) throw new Error(`path not found: ${abs}`);
+  const file = st.isFile() ? indexPathFor(abs, { external: true }) : indexPathFor(abs);
   const exists = await fs.stat(file).catch(() => null);
-  if (!exists) throw new Error(`no index for ${abs}; run index_workspace (CLI: skein index "${abs}") first`);
+  if (!exists) throw new Error(`no index for ${abs} yet; index the folder first`);
   const store = await GraphStore.open(file);
   // A folder's index must have been built for this folder by Skein on this machine; one that names another root was
   // copied in (for example committed to the repository) and its rows cannot be trusted.
   const built = store.getMeta("root");
-  if (!st?.isFile() && built !== null && built !== abs) {
+  if (!st.isFile() && built !== null && built !== abs) {
     store.close();
-    throw new Error(`no index for ${abs} (the index found there was built for another folder); run index_workspace (CLI: skein index "${abs}") first`);
+    throw new Error(`no index for ${abs} yet (the index found there was built for another folder and was ignored); index the folder first`);
   }
   return store;
 }
@@ -47,7 +48,7 @@ export function impactReport(store: GraphStore, nodeId: string, direction: "back
   if (r.depthLimitReached) limitations.push(`stopped at depth ${maxDepth}; deeper impact was not explored`);
   if (hops.some((h) => h.pathConfidence === "probable")) limitations.push("some paths pass through a probable edge; treat those results as likely, not certain");
   if (direction === "backward" && node.language === "python" && (node.kind === "function" || node.kind === "method" || node.kind === "class"))
-    limitations.push("code that passes this as a value (a callback, a Django urls.py view, add_url_rule view_func) is not tracked; only calls, decorators and inheritance are");
+    limitations.push("code that keeps this in a variable, list or dict and calls it later is not tracked; calls, decorators, inheritance and passing it directly as an argument (a callback, a Django urls.py view) are");
   return {
     origin: node, direction, hops,
     byDepth: [...byDepth.entries()].sort((a, b) => a[0] - b[0]).map(([depth, count]) => ({ depth, count })),
@@ -169,8 +170,38 @@ export function summary(n: GraphNode) {
 
 export function findSymbol(store: GraphStore, query: string, kind?: GraphNode["kind"], limit = 50) {
   let nodes = store.searchNodes(query, limit * 2);
+  // A module-qualified name (`robot.util.clamp`, `crate::util::clamp`, `pkg/util.clamp`): the last part is the symbol,
+  // the parts before it must appear in its file path. Tried only when the text as written matches nothing.
+  if (!nodes.length) {
+    const parts = query.split(/::|\.|\//).filter(Boolean);
+    if (parts.length > 1) {
+      const name = parts[parts.length - 1]!; const dirs = parts.slice(0, -1).map((x) => x.toLowerCase());
+      nodes = store.searchNodes(name, 500).filter((n) => n.name === name || n.qualifiedName.endsWith("." + name))
+        .filter((n) => { const p = (n.anchor?.path ?? "").toLowerCase().replace(/\.[^./]+$/, ""); const segs = p.split("/").concat(n.qualifiedName.toLowerCase().split(".")); return dirs.every((d) => segs.includes(d)); });
+    }
+  }
+  // A file path: the file itself first, then what it contains.
+  const file = /[/\\.]/.test(query) ? store.fileNode(query.replace(/^\.\//, "")) : null;
+  if (file) nodes = [file, ...nodes.filter((n) => n.id !== file.id)];
   if (kind) nodes = nodes.filter((n) => n.kind === kind);
   return nodes.slice(0, limit).map(summary);
+}
+
+/**
+ * What a node reference given by a caller stands for: a node id, or a name / qualified name that matches exactly one
+ * symbol. Several matches are returned as candidates so the caller can pick; nothing is ever chosen for it.
+ */
+export function resolveNodeRef(store: GraphStore, ref: string): { id: string } | { candidates: ReturnType<typeof summary>[] } {
+  if (store.getNode(ref)) return { id: ref };
+  const exact = store.findNodes({ qualifiedName: ref, limit: 20 }).filter((n) => n.kind !== "folder");
+  if (exact.length === 1) return { id: exact[0]!.id };
+  if (exact.length > 1) return { candidates: exact.map(summary) };
+  const byName = store.findNodes({ name: ref, limit: 20 }).filter((n) => n.kind !== "folder" && n.kind !== "file");
+  if (byName.length === 1) return { id: byName[0]!.id };
+  if (byName.length > 1) return { candidates: byName.map(summary) };
+  const file = store.fileNode(ref.replace(/^\.\//, ""));
+  if (file) return { id: file.id };
+  return { candidates: [] };
 }
 
 export function groupedFacts(store: GraphStore): Record<string, Fact[]> {

@@ -24,27 +24,33 @@ export const IndexWorkspaceInput = z.object({
   root: z.string().describe("Absolute path to the workspace folder or to a .zip of source code"),
   reset: z.boolean().optional().describe("Discard the existing index and rebuild from scratch"),
 });
-export const IndexRefInput = z.object({ root: z.string().describe("Absolute path to the workspace folder that was indexed") });
+export const IndexRefInput = z.object({ root: z.string().describe("Absolute path to the workspace folder (or .zip) that was indexed with index_workspace") });
 export const FindSymbolInput = IndexRefInput.extend({
   query: z.string().min(1).describe("Name, qualified name or path fragment"),
-  kind: z.enum(NODE_KINDS).optional(),
-  limit: z.number().int().min(1).max(200).optional(),
+  kind: z.enum(NODE_KINDS).optional().describe("Only nodes of this kind"),
+  limit: z.number().int().min(1).max(200).optional().describe("Most matches to return (default 50)"),
 });
-export const GetNodeInput = IndexRefInput.extend({ nodeId: z.string(), includeSource: z.boolean().optional() });
+const NodeRef = z.string().min(1).describe("Node id from find_symbol (n_...), or a name or path matching exactly one node");
+export const GetNodeInput = IndexRefInput.extend({
+  nodeId: NodeRef, includeSource: z.boolean().optional().describe("Also return the node's source text"),
+  limit: z.number().int().min(1).max(100000).optional().describe("Max edges per direction (default 100)"),
+});
 export const ImpactInput = IndexRefInput.extend({
-  nodeId: z.string().describe("Node to analyse. Use find_symbol to get ids."),
-  maxDepth: z.number().int().min(1).max(30).optional(),
+  nodeId: NodeRef,
+  maxDepth: z.number().int().min(1).max(30).optional().describe("Default 12"),
   minConfidence: z.enum(["certain", "probable"]).optional().describe("Drop results whose path confidence is below this"),
+  limit: z.number().int().min(1).max(100000).optional().describe("Max hops, frontier edges and byFile rows (default 100, nearest first); totals count all"),
 });
 export const ListBridgesInput = IndexRefInput.extend({
-  kind: z.string().optional().describe("http | ros | queue | config | db"),
+  kind: z.enum(["http", "ros", "queue", "config", "db"]).optional().describe("Only links of this kind"),
   framework: z.string().optional().describe("Substring of the framework that declared the provider side (flask, fastapi, django, express, nestjs, rclpy, paho, esp_mqtt, ...)"),
   unmatchedOnly: z.boolean().optional().describe("Instead of links, list the sides with no partner in the project: routes nobody calls, calls to nothing in the project, topics with one side, routes whose prefix is unknown"),
   dynamic: z.boolean().optional().describe("Also list identifiers built at runtime (f-strings, template literals, variables) that could not be checked, with file:line"),
+  limit: z.number().int().min(1).max(100000).optional().describe("Max rows per list (default 100)"),
 });
-export const ExplainEdgeInput = IndexRefInput.extend({ edgeId: z.string() });
+export const ExplainEdgeInput = IndexRefInput.extend({ edgeId: z.string().min(1).describe("Edge id (starts with e_) from impact_of hops[].via or frontier, or from get_node") });
 export const GetViewInput = IndexRefInput.extend({
-  level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional().describe("1 = project (default), 2 = one file, 3 = inside one function (focusNodeId)"),
   focusNodeId: z.string().optional().describe("Level 2: the file node to open. Level 3: the function, method or module-code node whose inside to show (docs/level3.md)"),
   expandFolders: z.array(z.string()).optional(),
   scope: z.enum(["overview", "symbols", "file"]).optional().describe("Viewer scopes (compact columnar format): overview = every file clustered by folder; symbols = every class/function/method grouped by file; file = Level 2. When set, `level` is ignored."),
@@ -55,10 +61,13 @@ export const GetViewInput = IndexRefInput.extend({
   saveLayout: z.object({ level: z.number().int().min(1).max(3), positions: z.array(z.tuple([z.string(), z.number(), z.number(), z.number()])).max(300000) }).optional()
     .describe("Viewer only: persist node positions in the layout cache and return { saved } instead of a slice"),
 });
-export const TraceEntryInput = IndexRefInput.extend({ nodeId: z.string(), maxDepth: z.number().int().min(1).max(30).optional() });
+export const TraceEntryInput = IndexRefInput.extend({
+  nodeId: NodeRef, maxDepth: z.number().int().min(1).max(30).optional().describe("Default 12"),
+  limit: z.number().int().min(1).max(100000).optional().describe("Max steps and frontier edges (default 100)"),
+});
 export const MergeLspEdgesInput = IndexRefInput.extend({
   edges: z.array(z.object({ kind: z.enum(["calls", "inherits"]), fromPath: z.string(), fromLine: z.number().int().min(1), toPath: z.string(), toLine: z.number().int().min(1),
-    callee: z.string().max(200).optional().describe("The identifier at the call site the server reported (used only to pick which static unknown edge this call supersedes)") })).max(5000)
+    callee: z.string().max(200).optional().describe("The identifier at the call site the server reported (used only to pick which static unknown edge this call supersedes)") })).max(5000).optional()
     .describe("Edges reported by a language server, as workspace-relative paths and 1-based lines of the call site and the definition"),
   symbols: z.array(z.object({ path: z.string(), kind: z.enum(["class", "function", "method"]), name: z.string().min(1).max(300), container: z.string().max(1000).optional(),
     startLine: z.number().int().min(1), endLine: z.number().int().min(1), detail: z.string().max(300).optional() })).max(20000).optional()
