@@ -54,6 +54,7 @@ export function detectBridges(store: GraphStore, files: Map<string, FileRecord>,
       for (const row of CATALOG) {
         if (row.ref !== ref.kind || !row.languages.includes(f.language) || !row.target.test(ref.target)) continue;
         if (row.pathFilter && !row.pathFilter.test(f.relPath)) continue;
+        if (row.minArgs && ref.args && ref.args.length < row.minArgs) continue;
         const proof = proves(row, ref, f, imports, ctx);
         if (!proof) continue;
         if (proof === true) { pick = { row, proof }; break; }
@@ -336,11 +337,20 @@ function httpMethod(row: CatalogRow, ref: RawReference): string | null {
   if (row.method?.startsWith("argcall:")) { const c = argAt(ref, { index: Number(row.method.slice(8)) })?.call?.callee.split(/\.|::/).pop()?.toLowerCase(); return c && VERBS.has(c) ? c.toUpperCase() : null; }
   if (row.method === "sibling") return ref.target.toUpperCase(); // JAX-RS: the annotation is the method
   // fetch(url) is a GET unless its options name another method
+  if (row.method === "fetch" && ref.args) {
+    // the options object's `method` member; with a URL held in a variable, the first literal is not the URL (`fetch(url, { method: "POST" })`)
+    const opt = argAt(ref, { index: 1 });
+    if (opt?.entries) { const v = opt.entries.find((e) => e.key === "method"); if (!v) return "GET"; const m = v.str?.toLowerCase(); return m && VERBS.has(m) ? m.toUpperCase() : null; }
+    if (opt === undefined) return "GET";
+  }
   if (row.method === "fetch") { const v = (ref.literalArgs ?? []).slice(1).map((x) => x.toLowerCase()).find((x) => VERBS.has(x)); return (v ?? "get").toUpperCase(); }
   if (row.method === "name") {
     const last = ref.target.split(".").pop()!;
     const m = last.toLowerCase();
     if (VERBS.has(m)) return m.toUpperCase();
+    // aiohttp add_get / add_post
+    const added = m.match(/^add_(get|post|put|delete|patch|head|options)$/)?.[1];
+    if (added) return added.toUpperCase();
     // GetMapping, HttpPost, getForObject, PostAsync, GetFromJsonAsync: the verb leads or follows a known affix
     const v = last.match(/^(?:Http)?(Get|Post|Put|Delete|Patch|Head|Options)(?:Mapping|Async|ForObject|ForEntity|ForLocation|FromJsonAsync|AsJsonAsync|StringAsync|ByteArrayAsync|StreamAsync)?$/i)?.[1] ?? last.match(/^(get|post|put|delete|patch)/)?.[1];
     return v ? v.toUpperCase() : null;
@@ -399,6 +409,21 @@ function identifierOf(row: CatalogRow, ref: RawReference, f: FileRecord, ctx: Ct
   return lits.length ? { value: lits[0]! } : {};
 }
 
+/**
+ * The line of the value reference for a handler named in a call's arguments. A call written over several lines
+ * (`create_subscription(\n Msg,\n "odom",\n self.on_odom,\n 10)`) records the handler on its own line, not the call's:
+ * take the first value reference with that text in the same unit at or after the call's line.
+ */
+function valueLine(f: FileRecord, ref: RawReference, name: string): number {
+  let best = ref.line;
+  let found = false;
+  for (const r of f.result.references) {
+    if (r.form !== "value" || r.target !== name || r.fromQualifiedName !== ref.fromQualifiedName || r.line < ref.line) continue;
+    if (!found || r.line < best) { best = r.line; found = true; }
+  }
+  return best;
+}
+
 /** The unit a route or callback is attributed to: the decorated function, or the function passed as the handler. */
 function handlerUnit(row: CatalogRow, ref: RawReference, f: FileRecord, ctx: Ctx): { id: string; qn: string } | null {
   if (row.handlerString) {
@@ -414,7 +439,7 @@ function handlerUnit(row: CatalogRow, ref: RawReference, f: FileRecord, ctx: Ctx
   // axum `.route("/x", get(handler))`: the handler is the argument of the method-router call
   if (!row.handler && row.method?.startsWith("argcall:") && ref.args) {
     const name = argAt(ref, { index: Number(row.method.slice(8)) })?.call?.args[0]?.name;
-    if (name) return ctx.valueEdgeTarget(f, ref.fromQualifiedName, ref.line, name) ?? (() => { const r = ctx.resolveDotted(f, name); return r ? ctx.nodeOf(r.file, r.qn) : null; })();
+    if (name) return ctx.valueEdgeTarget(f, ref.fromQualifiedName, valueLine(f, ref, name), name) ?? (() => { const r = ctx.resolveDotted(f, name); return r ? ctx.nodeOf(r.file, r.qn) : null; })();
   }
   if (!row.handler || row.handler === "decorated") return null; // decorated: the reference's own unit is the handler
   if (ref.args) {
@@ -422,7 +447,7 @@ function handlerUnit(row: CatalogRow, ref: RawReference, f: FileRecord, ctx: Ctx
     let name = a?.name;
     if (!name && a?.call) name = a.call.callee.replace(/\.as_view$/, ""); // Django class-based view: `Views.as_view()`
     if (!name) return null;
-    const viaEdge = ctx.valueEdgeTarget(f, ref.fromQualifiedName, ref.line, name);
+    const viaEdge = ctx.valueEdgeTarget(f, ref.fromQualifiedName, valueLine(f, ref, name), name);
     if (viaEdge) return viaEdge;
     const r = ctx.resolveDotted(f, name);
     return r ? ctx.nodeOf(r.file, r.qn) : null;
@@ -568,6 +593,8 @@ class RouteComposer {
       if (/^~?\//.test(raw) && row.framework === "asp.net") return [{ path: tok(raw.replace(/^~/, "")) }];
       return [{ path: joinPath(pre ?? "", tok(raw)) }];
     }
+    // `g.Group("/user").Use(auth).POST("", h)`: the group is built inline in a call chain whose arguments are not kept
+    if (row.groups && /(^|\.)(Group|MapGroup|group|Route|Subrouter|PathPrefix)\(/.test(ref.target)) return [{ path: raw, partial: `the route is registered on a group built inline (${ref.target.split(".").slice(0, -1).join(".")}), whose prefix is not followed` }];
     if (row.groups) return this.groupPrefixes(f, ref, 0).map((p) => ({ path: joinPath(p.path, raw), ...(p.partial ? { partial: p.partial } : {}) }));
     if (!row.onReceiver) return [{ path: raw }];
     const parts = ref.target.split(".");
@@ -582,7 +609,18 @@ class RouteComposer {
   private groupPrefixes(f: FileRecord, ref: RawReference, depth: number): Composed[] {
     const init = ref.recvInit;
     if (!init || !/(^|\.)(Group|MapGroup|group|Route|Subrouter|PathPrefix)$/.test(init) || depth > 5) return [{ path: "" }];
-    const makers = f.result.references.filter((r) => r.kind === "call" && r.target === init && r.fromQualifiedName === ref.fromQualifiedName);
+    let makers = f.result.references.filter((r) => r.kind === "call" && r.target === init && r.fromQualifiedName === ref.fromQualifiedName);
+    // `api := g.Group("/api")` and `admin := g.Group("/admin")` in one unit: the maker of this receiver is the call on the
+    // line where the variable is assigned
+    if (makers.length > 1) {
+      const v = ref.target.split(".")[0]!;
+      const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const text = this.ctx.texts.get(f.relPath) ?? "";
+      const lines = new Set<number>();
+      for (const m of text.matchAll(new RegExp(`(^|[^\\w.$])${esc(v)}\\s*:?=\\s*${esc(init)}\\s*\\(`, "gm"))) lines.add(text.slice(0, m.index! + m[1]!.length).split("\n").length);
+      const bound = makers.filter((m) => lines.has(m.line));
+      if (bound.length) makers = bound;
+    }
     const prefixes = new Set(makers.map((m) => m.args?.[0]?.str ?? m.literalArgs?.[0] ?? null));
     if (prefixes.size !== 1 || prefixes.has(null)) return [{ path: "", partial: `the group '${init.split(".")[0]}' gets its prefix from ${makers.length ? "a value that is not one literal" : "code that is not visible here"}` }];
     const own = [...prefixes][0]!;
@@ -771,7 +809,9 @@ class Ctx {
   argTextAt(f: FileRecord, ref: RawReference, index: number): { kind: "str" | "dyn" | "ident" | "other"; value: string } | null {
     const text = this.texts.get(f.relPath); if (!text) return null;
     const allLines = text.split("\n");
-    const lines = allLines.slice(ref.line - 1, ref.line + 3).join("\n");
+    // a call laid out one argument per line (`rclc_publisher_init_default(\n &pub,\n &node,\n type,\n "odom")`) needs more
+    // than four lines; reading stops at the closing parenthesis, so a wider window never reads past the call
+    const lines = allLines.slice(ref.line - 1, ref.line + 11).join("\n");
     const name = ref.target.split(/\.|::|->/).pop()!;
     const re = new RegExp(`\\b${name.replace(/[$]/g, "\\$")}\\s*(<[^()]*>)?\\s*\\(`, "g");
     const first = allLines[ref.line - 1] ?? "";

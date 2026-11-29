@@ -67,6 +67,8 @@ export type Authority = (typeof AUTHORITIES)[number];
 export const LANGUAGES = [
   "python", "c", "cpp", "javascript", "typescript", "java", "kotlin", "go", "rust",
   "c_sharp", "ruby", "php", "lua", "scala", "zig",
+  // detected so the coverage report can name them; no adapter yet (file nodes only)
+  "swift", "dart", "objc", "vue", "svelte",
   "shell", "yaml", "json", "toml", "xml", "markdown", "html", "css", "sql", "dockerfile",
   "cmake", "make", "proto", "launch", "unknown",
 ] as const;
