@@ -1,0 +1,440 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "file",
+   "q": "Cargo.toml",
+   "path": "Cargo.toml"
+  },
+  {
+   "kind": "file",
+   "q": "app/Cargo.toml",
+   "path": "app/Cargo.toml"
+  },
+  {
+   "kind": "class",
+   "q": "Mode",
+   "path": "app/src/config.rs"
+  },
+  {
+   "kind": "class",
+   "q": "Settings",
+   "path": "app/src/config.rs"
+  },
+  {
+   "kind": "file",
+   "q": "app/src/config.rs",
+   "path": "app/src/config.rs"
+  },
+  {
+   "kind": "function",
+   "q": "extra",
+   "path": "app/src/config.rs"
+  },
+  {
+   "kind": "function",
+   "q": "helper",
+   "path": "app/src/config.rs"
+  },
+  {
+   "kind": "function",
+   "q": "load",
+   "path": "app/src/config.rs"
+  },
+  {
+   "kind": "function",
+   "q": "pick",
+   "path": "app/src/config.rs"
+  },
+  {
+   "kind": "method",
+   "q": "Settings.default",
+   "path": "app/src/config.rs"
+  },
+  {
+   "kind": "method",
+   "q": "Settings.validate",
+   "path": "app/src/config.rs"
+  },
+  {
+   "kind": "file",
+   "q": "app/src/handlers.rs",
+   "path": "app/src/handlers.rs"
+  },
+  {
+   "kind": "function",
+   "q": "health",
+   "path": "app/src/handlers.rs"
+  },
+  {
+   "kind": "function",
+   "q": "run",
+   "path": "app/src/handlers.rs"
+  },
+  {
+   "kind": "file",
+   "q": "app/src/main.rs",
+   "path": "app/src/main.rs"
+  },
+  {
+   "kind": "function",
+   "q": "main",
+   "path": "app/src/main.rs"
+  },
+  {
+   "kind": "file",
+   "q": "shapes/Cargo.toml",
+   "path": "shapes/Cargo.toml"
+  },
+  {
+   "kind": "class",
+   "q": "Circle",
+   "path": "shapes/src/geo.rs"
+  },
+  {
+   "kind": "class",
+   "q": "tests",
+   "path": "shapes/src/geo.rs"
+  },
+  {
+   "kind": "file",
+   "q": "shapes/src/geo.rs",
+   "path": "shapes/src/geo.rs"
+  },
+  {
+   "kind": "method",
+   "q": "Circle.area",
+   "path": "shapes/src/geo.rs"
+  },
+  {
+   "kind": "method",
+   "q": "Circle.check",
+   "path": "shapes/src/geo.rs"
+  },
+  {
+   "kind": "method",
+   "q": "Circle.diameter",
+   "path": "shapes/src/geo.rs"
+  },
+  {
+   "kind": "method",
+   "q": "Circle.new",
+   "path": "shapes/src/geo.rs"
+  },
+  {
+   "kind": "method",
+   "q": "tests.it_works",
+   "path": "shapes/src/geo.rs"
+  },
+  {
+   "kind": "class",
+   "q": "Shape",
+   "path": "shapes/src/lib.rs"
+  },
+  {
+   "kind": "file",
+   "q": "shapes/src/lib.rs",
+   "path": "shapes/src/lib.rs"
+  },
+  {
+   "kind": "function",
+   "q": "square!",
+   "path": "shapes/src/lib.rs"
+  },
+  {
+   "kind": "function",
+   "q": "total",
+   "path": "shapes/src/lib.rs"
+  },
+  {
+   "kind": "method",
+   "q": "Shape.area",
+   "path": "shapes/src/lib.rs"
+  },
+  {
+   "kind": "method",
+   "q": "Shape.describe",
+   "path": "shapes/src/lib.rs"
+  },
+  {
+   "kind": "file",
+   "q": "shapes/src/util.rs",
+   "path": "shapes/src/util.rs"
+  },
+  {
+   "kind": "function",
+   "q": "sum",
+   "path": "shapes/src/util.rs"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "Circle.area",
+   "target": "Circle.check",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Circle.check",
+   "target": "Circle.diameter",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Circle.new",
+   "target": "Circle",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Settings.default",
+   "target": "Settings",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Shape.area",
+   "target": "Circle.area",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "extra",
+   "target": "helper",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "load",
+   "target": "Mode",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "load",
+   "target": "Settings.default",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "load",
+   "target": "Settings.validate",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "load",
+   "target": "helper",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "load",
+   "target": "pick",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "<external-packages>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "?Router.new(...).route",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "Circle.area",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "Circle.diameter",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "Circle.new",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "Circle.new",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "health",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "load",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "run",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "square!",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "total",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "run",
+   "target": "Settings.default",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "run",
+   "target": "Shape.area",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "run",
+   "target": "Shape.describe",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "sum",
+   "target": "?it.sum",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "tests.it_works",
+   "target": "Circle.new",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "total",
+   "target": "?s.area",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "total",
+   "target": "?shapes.iter",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "total",
+   "target": "?shapes.iter(...).map",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "total",
+   "target": "sum",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "app/src/handlers.rs",
+   "target": "app/src/config.rs",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "app/src/handlers.rs",
+   "target": "shapes/src/lib.rs",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "app/src/main.rs",
+   "target": "app/src/config.rs",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "app/src/main.rs",
+   "target": "app/src/handlers.rs",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "app/src/main.rs",
+   "target": "shapes/src/geo.rs",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "app/src/main.rs",
+   "target": "shapes/src/lib.rs",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "shapes/src/geo.rs",
+   "target": "shapes/src/lib.rs",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "shapes/src/lib.rs",
+   "target": "shapes/src/geo.rs",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "shapes/src/lib.rs",
+   "target": "shapes/src/geo.rs",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "shapes/src/lib.rs",
+   "target": "shapes/src/util.rs",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "Circle",
+   "target": "Shape",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "app/src/main.rs",
+   "target": "<external-packages>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "app/src/main.rs",
+   "target": "<external-packages>",
+   "confidence": "certain"
+  }
+ ]
+}

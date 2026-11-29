@@ -1,0 +1,11 @@
+.{
+    .name = .app,
+    .version = "0.1.0",
+    .dependencies = .{
+        .clap = .{
+            .url = "https://example.invalid/clap.tar.gz",
+            .hash = "1220aaaa",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}
