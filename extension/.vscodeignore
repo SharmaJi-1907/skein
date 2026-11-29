@@ -1,0 +1,10 @@
+src/**
+test/**
+node_modules/**
+build.mjs
+tsconfig.json
+vitest.config.mts
+**/*.map
+*.vsix
+.vscode-test/**
+.build-stage/**
