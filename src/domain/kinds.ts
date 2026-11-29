@@ -14,8 +14,21 @@ export const NODE_KINDS = [
   "global",
   "endpoint",
   "entry_point",
+  // Level 3 (the inside of one unit; computed on demand, docs/level3.md)
+  "parameter",
+  "local",
+  "statement",
+  "branch",
+  "loop",
+  "exit",
 ] as const;
 export type NodeKind = (typeof NODE_KINDS)[number];
+
+/** Level-3 node kinds: children of one unit, cached on demand. Never part of Level 1/2 slices, impact, search or counts. */
+export const LEVEL3_NODE_KINDS = ["parameter", "local", "statement", "branch", "loop", "exit"] as const;
+export type Level3NodeKind = (typeof LEVEL3_NODE_KINDS)[number];
+/** SQL list of LEVEL3_NODE_KINDS, for `kind NOT IN (...)` filters. */
+export const LEVEL3_NODE_KINDS_SQL = LEVEL3_NODE_KINDS.map((k) => `'${k}'`).join(",");
 
 export const EDGE_KINDS = [
   "contains",
@@ -26,8 +39,15 @@ export const EDGE_KINDS = [
   "reads_global",
   "writes_global",
   "bridges_to",
+  // Level 3
+  "flows_to",
+  "reads_local",
+  "writes_local",
 ] as const;
 export type EdgeKind = (typeof EDGE_KINDS)[number];
+
+export const LEVEL3_EDGE_KINDS = ["flows_to", "reads_local", "writes_local"] as const;
+export const LEVEL3_EDGE_KINDS_SQL = LEVEL3_EDGE_KINDS.map((k) => `'${k}'`).join(",");
 
 /** How sure Skein is that the edge exists. D9: always visible, never the same on screen. */
 export const CONFIDENCES = ["certain", "probable", "unknown"] as const;
