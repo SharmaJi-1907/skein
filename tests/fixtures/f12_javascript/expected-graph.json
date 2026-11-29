@@ -1,0 +1,529 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<node-builtins>",
+   "path": "<node-builtins>"
+  },
+  {
+   "kind": "library_wall",
+   "q": "node_modules",
+   "path": "node_modules"
+  },
+  {
+   "kind": "file",
+   "q": "package.json",
+   "path": "package.json"
+  },
+  {
+   "kind": "file",
+   "q": "public/app.js",
+   "path": "public/app.js"
+  },
+  {
+   "kind": "function",
+   "q": "boot",
+   "path": "public/app.js"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "public/app.js"
+  },
+  {
+   "kind": "file",
+   "q": "public/render.js",
+   "path": "public/render.js"
+  },
+  {
+   "kind": "function",
+   "q": "render",
+   "path": "public/render.js"
+  },
+  {
+   "kind": "file",
+   "q": "src/legacy/compat.cjs",
+   "path": "src/legacy/compat.cjs"
+  },
+  {
+   "kind": "function",
+   "q": "describe",
+   "path": "src/legacy/compat.cjs"
+  },
+  {
+   "kind": "function",
+   "q": "legacyTotal",
+   "path": "src/legacy/compat.cjs"
+  },
+  {
+   "kind": "file",
+   "q": "src/legacy/helpers.cjs",
+   "path": "src/legacy/helpers.cjs"
+  },
+  {
+   "kind": "function",
+   "q": "price",
+   "path": "src/legacy/helpers.cjs"
+  },
+  {
+   "kind": "function",
+   "q": "sum",
+   "path": "src/legacy/helpers.cjs"
+  },
+  {
+   "kind": "function",
+   "q": "unused",
+   "path": "src/legacy/helpers.cjs"
+  },
+  {
+   "kind": "class",
+   "q": "Cart",
+   "path": "src/lib/cart.js"
+  },
+  {
+   "kind": "class",
+   "q": "DiscountCart",
+   "path": "src/lib/cart.js"
+  },
+  {
+   "kind": "file",
+   "q": "src/lib/cart.js",
+   "path": "src/lib/cart.js"
+  },
+  {
+   "kind": "method",
+   "q": "Cart.add",
+   "path": "src/lib/cart.js"
+  },
+  {
+   "kind": "method",
+   "q": "Cart.constructor",
+   "path": "src/lib/cart.js"
+  },
+  {
+   "kind": "method",
+   "q": "Cart.total",
+   "path": "src/lib/cart.js"
+  },
+  {
+   "kind": "method",
+   "q": "Cart.touch",
+   "path": "src/lib/cart.js"
+  },
+  {
+   "kind": "method",
+   "q": "DiscountCart.addAll",
+   "path": "src/lib/cart.js"
+  },
+  {
+   "kind": "method",
+   "q": "DiscountCart.total",
+   "path": "src/lib/cart.js"
+  },
+  {
+   "kind": "file",
+   "q": "src/lib/format.js",
+   "path": "src/lib/format.js"
+  },
+  {
+   "kind": "function",
+   "q": "formatPrice",
+   "path": "src/lib/format.js"
+  },
+  {
+   "kind": "function",
+   "q": "round",
+   "path": "src/lib/format.js"
+  },
+  {
+   "kind": "file",
+   "q": "src/lib/index.js",
+   "path": "src/lib/index.js"
+  },
+  {
+   "kind": "file",
+   "q": "src/lib/logger.js",
+   "path": "src/lib/logger.js"
+  },
+  {
+   "kind": "function",
+   "q": "log",
+   "path": "src/lib/logger.js"
+  },
+  {
+   "kind": "file",
+   "q": "src/lib/pricing.js",
+   "path": "src/lib/pricing.js"
+  },
+  {
+   "kind": "function",
+   "q": "applyDiscount",
+   "path": "src/lib/pricing.js"
+  },
+  {
+   "kind": "file",
+   "q": "src/server.js",
+   "path": "src/server.js"
+  },
+  {
+   "kind": "function",
+   "q": "health",
+   "path": "src/server.js"
+  },
+  {
+   "kind": "function",
+   "q": "listItems",
+   "path": "src/server.js"
+  },
+  {
+   "kind": "function",
+   "q": "start",
+   "path": "src/server.js"
+  },
+  {
+   "kind": "global",
+   "q": "app",
+   "path": "src/server.js"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "src/server.js"
+  },
+  {
+   "kind": "file",
+   "q": "src/ui/widget.jsx",
+   "path": "src/ui/widget.jsx"
+  },
+  {
+   "kind": "function",
+   "q": "Basket",
+   "path": "src/ui/widget.jsx"
+  },
+  {
+   "kind": "function",
+   "q": "Price",
+   "path": "src/ui/widget.jsx"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?app.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?app.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "boot",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "health",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "listItems",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "node_modules",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "start",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Basket",
+   "target": "?items.map",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Basket",
+   "target": "Price",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.add",
+   "target": "?this.items.push",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.add",
+   "target": "Cart.touch",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.total",
+   "target": "?this.items.reduce",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.total",
+   "target": "DiscountCart.total",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "DiscountCart.addAll",
+   "target": "?items.forEach",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "DiscountCart.addAll",
+   "target": "Cart.add",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "DiscountCart.total",
+   "target": "Cart.total",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Price",
+   "target": "formatPrice",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "boot",
+   "target": "render",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "describe",
+   "target": "<node-builtins>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "describe",
+   "target": "?applyDiscount(...).toString",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "describe",
+   "target": "applyDiscount",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "describe",
+   "target": "legacyTotal",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "formatPrice",
+   "target": "round",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "health",
+   "target": "?res.json",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "health",
+   "target": "log",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "legacyTotal",
+   "target": "?items.map",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "legacyTotal",
+   "target": "price",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "legacyTotal",
+   "target": "sum",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "listItems",
+   "target": "?res.send",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "listItems",
+   "target": "Cart",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "listItems",
+   "target": "Cart.add",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "listItems",
+   "target": "Cart.total",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "listItems",
+   "target": "applyDiscount",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "listItems",
+   "target": "formatPrice",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "start",
+   "target": "<node-builtins>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "start",
+   "target": "?app.listen",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "start",
+   "target": "legacyTotal",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "start",
+   "target": "log",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "sum",
+   "target": "?xs.reduce",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "imports",
+   "source": "src/legacy/compat.cjs",
+   "target": "src/legacy/helpers.cjs",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/legacy/compat.cjs",
+   "target": "src/lib/pricing.js",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/lib/index.js",
+   "target": "src/lib/cart.js",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/lib/index.js",
+   "target": "src/lib/format.js",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/server.js",
+   "target": "src/legacy/compat.cjs",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/server.js",
+   "target": "src/lib/index.js",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/server.js",
+   "target": "src/lib/logger.js",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/server.js",
+   "target": "src/lib/pricing.js",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/ui/widget.jsx",
+   "target": "src/lib/index.js",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "DiscountCart",
+   "target": "Cart",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "start",
+   "target": "app",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/legacy/compat.cjs",
+   "target": "<node-builtins>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/server.js",
+   "target": "<node-builtins>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/server.js",
+   "target": "node_modules",
+   "confidence": "certain"
+  }
+ ]
+}

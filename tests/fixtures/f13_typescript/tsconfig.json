@@ -1,0 +1,8 @@
+{
+  // JSON with comments, as tsc allows
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@core/*": ["src/core/*"] },
+    "jsx": "react-jsx",
+  },
+}
