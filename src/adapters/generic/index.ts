@@ -283,7 +283,7 @@ class FileWalker {
         }
         if (value) visit(value, depth + 1);
         // loop/catch declarations: their bodies still hold declarations of this scope
-        if (decl.localOnly) for (const c of n.namedChildren) if (c !== nameNode && c !== value) visit(c, depth + 1);
+        if (decl.localOnly) for (const c of n.namedChildren) if (c.id !== nameNode?.id && c.id !== value?.id) visit(c, depth + 1);
         return;
       }
       const d = this.sets.blocks.has(t) || this.sets.conditionals.has(t) ? depth + 1 : depth;
@@ -437,7 +437,7 @@ class FileWalker {
     if (mods.static || ownerOverride?.static) meta.static = true;
     if (mods.local) meta.local = true;
     const bodyNode = fieldOf(n, rule?.body ?? (!rule && this.s.functionValueBody && this.sets.fnValues.has(n.type) ? this.s.functionValueBody : "body"));
-    const bodyStmts = bodyNode && bodyNode === n ? n.namedChildren : bodyNode ? [bodyNode] : []; // opt-in functionValueBody: statements are children
+    const bodyStmts = bodyNode && bodyNode.id === n.id ? n.namedChildren : bodyNode ? [bodyNode] : []; // opt-in functionValueBody: statements are children
     if (mods.abstract || (!bodyNode && !rule?.emptyBodyOk)) meta.abstract = true;
     const retField = rule?.returns ? n.childForFieldName(rule.returns) : null;
     if (retField) { const rt = this.s.typeName(retField, h); if (rt) meta.returns = rt; }
@@ -482,7 +482,7 @@ class FileWalker {
     const fvb = this.s.functionValueBody;
     const body = fvb ? fieldOf(n, fvb) : n.childForFieldName("body");
     // opt-in: a body field that returns the function value itself means "its statements are its direct children" (Kotlin lambdas)
-    const stmts = body && body === n ? n.namedChildren : body ? [body] : [];
+    const stmts = body && body.id === n.id ? n.namedChildren : body ? [body] : [];
     for (const b of stmts) this.collectScope(b, scope, false, ctx.owner);
     const thisClass = this.sets.lexicalThis.has(n.type) ? ctx.thisClass : null;
     const inner: Ctx = { ...ctx, scope, thisClass, classBody: null, atTop: false, exporting: false };
@@ -507,7 +507,7 @@ class FileWalker {
     const h = this.helpers(ctx);
     const declared = typeNode ? this.s.typeName(typeNode, h) : null;
     const sub: Ctx = { ...ctx, atTop: false, exporting: false };
-    if (rule.localOnly) { for (const c of n.namedChildren) if (c !== nameNode) this.walk(c, sub); return; }
+    if (rule.localOnly) { for (const c of n.namedChildren) if (c.id !== nameNode?.id) this.walk(c, sub); return; }
     if (rule.field && ctx.classBody) {
       const name = names[0];
       // a field holding a function is a method, unless the spec says the binding can be reassigned (Kotlin `var`)
@@ -664,7 +664,7 @@ class FileWalker {
       this.pushRef({ kind: "call", fromQualifiedName: ctx.owner, target: p.parts.join("."), line: line(n), receiver: null, dynamic: false, localHead: this.isLocalHead(p.parts[0]!, ctx), conditional: ctx.conditional, form: "jsx" });
     }
     for (const c of n.namedChildren) {
-      if (c === nameNode) continue;
+      if (c.id === nameNode?.id) continue;
       // onClick={handler}: an event handler registration is a value reference
       const expr = c.namedChildren.length === 2 && c.namedChildren[1]!.namedChildren.length === 1 ? c.namedChildren[1]!.namedChildren[0]! : null;
       if (expr && c.namedChildren[1]!.type.includes("expression") && this.valueRef(expr, ctx)) continue;

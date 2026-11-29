@@ -62,7 +62,7 @@ function useClauses(n: SyntaxNode): UseClause[] {
   for (const cl of clauses) {
     const kind = group && kindOf(cl) !== "class" ? kindOf(cl) : declKind;
     const alias = cl.childForFieldName("alias");
-    const target = cl.namedChildren.find((c) => c !== alias && (c.type === "name" || c.type === "qualified_name"));
+    const target = cl.namedChildren.find((c) => c.id !== alias?.id && (c.type === "name" || c.type === "qualified_name"));
     if (!target) continue;
     const fq = (prefix ? `${prefix}\\${target.text}` : target.text).replace(/^\\/, "");
     const short = fq.split("\\").pop()!;

@@ -94,7 +94,7 @@ export const GLOBAL_USING = "global using: applies to every file of the project"
 
 function usingHook(n: SyntaxNode, h: SpecHelpers): HookResult {
   const alias = n.childForFieldName("name");
-  const target = n.namedChildren.find((c) => c !== alias && (c.type === "qualified_name" || c.type === "identifier" || c.type === "generic_name"));
+  const target = n.namedChildren.find((c) => c.id !== alias?.id && (c.type === "qualified_name" || c.type === "identifier" || c.type === "generic_name"));
   if (!target) return "handled";
   const module = target.text.replace(/\s+/g, "");
   // `global using X;` applies to every file of the project (src/resolve/strategies/package-directory.ts reads this reason)

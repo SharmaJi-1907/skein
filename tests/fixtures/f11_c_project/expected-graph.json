@@ -202,12 +202,6 @@
   },
   {
    "kind": "reads_global",
-   "source": "robot_init",
-   "target": "g_tick",
-   "confidence": "certain"
-  },
-  {
-   "kind": "reads_global",
    "source": "robot_set_speed",
    "target": "g_tick",
    "confidence": "certain"

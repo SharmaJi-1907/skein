@@ -257,8 +257,11 @@ class CFile {
           if (left && left.type === "identifier" && !locals.has(left.text) && (this.globals.has(left.text))) {
             this.out.references.push({ kind: "write_global", fromQualifiedName: owner, target: left.text, line: n.startPosition.row + 1, receiver: null, dynamic: false, localHead: false, conditional: cond });
           }
-          for (const c of n.namedChildren) if (c !== left || left.type !== "identifier") visit(c, cond);
-          if (left && left.type === "identifier" && n.type === "update_expression") visit(left, cond);
+          // A plain `g = …` only writes g; `g += …` and `g++` also read it (visited once). Compared by id: web-tree-sitter
+          // returns a new wrapper object on every access, so `!==` between nodes was always true.
+          const leftId = left && left.type === "identifier" ? left.id : null;
+          for (const c of n.namedChildren) if (c.id !== leftId) visit(c, cond);
+          if (left && leftId !== null && (n.type === "update_expression" || (n.childForFieldName("operator")?.text ?? "=") !== "=")) visit(left, cond);
           return;
         }
         case "identifier": {
