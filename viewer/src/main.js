@@ -10,6 +10,7 @@ import { h, $, $$, clear, lineSample, fmtInt, shorten } from "./dom.js";
 import { readTheme, rgb, languageColor, applyThemeClass } from "./theme.js";
 import { runLayout } from "./layout-run.js";
 import { initialPlacement } from "./layout-core.js";
+import { buildFlow, renderFlow } from "./flow.js";
 
 const CONF_NAMES = ["certain", "probable", "unknown", "structure"];
 const KIND_LABEL = { folder: "folder", file: "file", library_wall: "library wall", class: "class", function: "function", method: "method", module_code: "module code", global: "global", endpoint: "endpoint", entry_point: "entry point", unknown: "unresolved" };
@@ -32,6 +33,7 @@ const S = {
   hidden: { kinds: new Set(), langs: new Set(), conf: new Set(), walls: false },
   G: null, LI: null, pos: null, selected: -1, hovered: -1, highlight: null, inspect: null, history: [],
   linkMode: ["auto", "all", "bundled"].includes(q.get("links")) ? q.get("links") : prefs.get("linkMode", "auto"),
+  view: null, // per-scope edits by the user: hidden, pinned, collapsed and expanded nodes (see viewKey)
   tab: q.get("tab") || "node", entryPoints: [], perf: {}, userCamera: false, loading: false, detail: null,
 };
 if (q.get("file")) S.scope = "file";
@@ -68,9 +70,91 @@ const langRGB = (l) => { let c = theme.rgb.langs.get(l); if (!c) { c = rgb(langu
 new MutationObserver(() => applyTheme()).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", () => applyTheme());
 
+// ---------- Level 3: the inside of one unit, flat (D11) ----------
+function openUnit(u) { pushHistory(); S.scope = "unit"; S.unit = u; S.highlight = null; S.inspect = null; load(); }
+function showFlow(on) {
+  let host = $("#flowhost");
+  if (!host && on) { host = h("div", { id: "flowhost" }); $("#stage").append(host); }
+  if (host) host.hidden = !on;
+  for (const sel of ["#gl", "#labels", "#legend"]) { const el = $(sel); if (el) el.style.visibility = on ? "hidden" : ""; }
+  const ln = $("#linknote"); if (ln && on) ln.hidden = true;
+  $("#dim-btn").parentElement.hidden = on; // the whole view group (3D/flat, fit, filters): Level 3 is a flat page
+  if (on) statusRight("");
+  if (on) toggleFilters(false);
+}
+async function loadUnit() {
+  const my = ++loadSeq; stopLayout();
+  overlay("loading", "Reading the inside of this unit…");
+  let resp;
+  try { resp = await api("view", { level: 3, focus: S.unit.id }); }
+  catch (e) { if (my !== loadSeq) return; return overlay("error", e.message); }
+  if (my !== loadSeq) return;
+  overlay(null);
+  if (!resp || resp.level !== 3) {
+    showFlow(true); clear($("#flowhost")).append(h("div.fl-empty.card", null, h("h2", null, "The inside of a unit is not available yet"), h("p.muted", null, "This engine does not answer Level 3 (the flowchart of one function). Update Skein; Levels 1 and 2 are unaffected."), h("div.actions", null, h("button.primary", { onclick: goBack }, "Back"))));
+    renderCrumbs(); return;
+  }
+  showUnit(resp);
+}
+/** Draws a Level-3 response (also used with a hand-made response during development: window.__skein.showUnit). */
+function showUnit(resp) {
+  S.unitData = resp; S.scope = "unit";
+  if (!S.unit) S.unit = { id: resp.focus?.id, name: resp.focus?.qualifiedName ?? resp.focus?.name, path: resp.focus?.anchor?.path };
+  const flow = buildFlow(resp);
+  showFlow(true);
+  const host = $("#flowhost");
+  const head = h("div.fl-head", null,
+    h("div.fl-title", null, h("span.tag", null, kindIcon(resp.focus?.kind ?? "function", kindColor(resp.focus?.kind ?? "function"), 14), kindLabel(resp.focus?.kind ?? "function")), h("h2", null, resp.focus?.qualifiedName ?? resp.focus?.name ?? ""),
+      flow.recursive ? h("span.tag.warn", { title: flow.recursive === "direct" ? "calls itself" : "on a cycle of calls through other functions" }, `recursive (${flow.recursive})`) : null),
+    h("div.fl-stats.muted", null, `${flow.params.length} parameter(s) · ${flow.locals.length} local(s) · ${flow.rows.length} step(s) · ${flow.rows.reduce((n, r) => n + r.calls.length, 0)} call(s)`));
+  const limits = flow.coverage?.limitations?.length ? h("div.limits", null, ...flow.coverage.limitations.map((l) => h("div", null, l))) : null;
+  clear(host).append(head, limits ?? "", h("div.fl-scroll"));
+  renderFlow(host.querySelector(".fl-scroll"), flow, {
+    select: (node, row) => renderStepPanel(node, row, flow),
+    call: (targetId) => focusNode(targetId),
+    open: (path, line) => inWebview ? openInEditor(path, line) : copyText(`${path}:${line}`).then((ok) => toast(ok ? `Copied ${path}:${line}` : "Copy failed")),
+  });
+  renderCrumbs(); renderStatusUnit(flow); renderStepPanel(resp.focus, null, flow);
+  $("#banner").hidden = true;
+}
+function renderStatusUnit(flow) {
+  $("#status-text").textContent = [S.unit?.path ?? "", `${flow.rows.length} steps`, `${flow.rows.reduce((n, r) => n + r.calls.filter((c) => c.confidence === "unknown").length, 0)} unknown call(s)`, flow.coverage?.status === "partial" ? "partial" : ""].filter(Boolean).join("  ·  ");
+}
+function renderStepPanel(node, row, flow) {
+  if (S.tab !== "node") setTab("node", false);
+  const B = body(); if (!node) return;
+  B.append(h("div.tags", null, h("span.tag", null, kindLabel(row?.kind ?? node.kind)), row?.form ? h("span.tag", null, row.form) : null), h("h2", null, node.qualifiedName ?? node.name));
+  B.append(locationBox(node.anchor?.path, node.anchor?.startLine, node.anchor?.endLine));
+  if (node.meta?.text) B.append(h("pre.src", null, h("span.ln", { "data-n": String(node.anchor?.startLine ?? "") }, String(node.meta.text))));
+  if (row) {
+    B.append(h("h3", null, "Calls ", h("span.n", null, `(${row.calls.length})`)));
+    if (!row.calls.length) B.append(h("div.empty", null, "none"));
+    for (const c of row.calls) B.append(h("div.row-item" + (c.targetId ? "" : ".static"), { onclick: c.targetId ? () => focusNode(c.targetId) : null }, lineSample(c.confidence, 22), h("span.t", null, c.rawTarget ?? "?"), h("span.r", null, c.targetId ? "go" : "unresolved")));
+    const uses = []; for (const v of [...flow.params, ...flow.locals]) { const m = flow.rw.get(v.id)?.get(row.row); if (m) uses.push([v, m]); }
+    B.append(h("h3", null, "Reads and writes ", h("span.n", null, `(${uses.length})`)));
+    if (!uses.length) B.append(h("div.empty", null, "none"));
+    for (const [v, m] of uses) B.append(h("div.row-item.static", null, h("span.k", null, m === "w" ? "writes" : m === "r" ? "reads" : "reads, writes"), h("span.t", null, v.name), h("span.r", null, v.kind)));
+  } else {
+    B.append(h("p.note", null, "Click a step to see its calls and the variables it reads and writes. Double-click a step to open it in the editor. Esc goes back."));
+    B.append(h("h3", null, "Parameters ", h("span.n", null, `(${flow.params.length})`)), ...flow.params.map((p) => h("div.row-item.static", null, h("span.t", null, p.name), h("span.r", null, p.meta?.type ?? ""))));
+    B.append(h("h3", null, "Locals ", h("span.n", null, `(${flow.locals.length})`)), ...flow.locals.map((p) => h("div.row-item.static", null, h("span.t", null, p.name), h("span.r", null, [p.meta?.type, p.meta?.form].filter(Boolean).join(" · ")))));
+  }
+}
+
+// ---------- the user's edits to a view (hide, pin, collapse, expand), kept per scope until "Reset view" ----------
+function viewKey() { return `view:${S.scope}:${S.folder ?? ""}:${S.scope === "file" ? (S.file?.path ?? S.file?.id ?? "") : ""}`; }
+function loadViewEdits() {
+  const v = prefs.get(viewKey(), null) ?? {};
+  return { hidden: new Set(v.hidden ?? []), pinned: new Set(v.pinned ?? []), collapsed: new Set(v.collapsed ?? []), expanded: new Set(v.expanded ?? []) };
+}
+function saveViewEdits() { const v = S.view; prefs.set(viewKey(), { hidden: [...v.hidden], pinned: [...v.pinned], collapsed: [...v.collapsed], expanded: [...v.expanded] }); }
+function viewEdited() { const v = S.view; return !!v && (v.hidden.size + v.pinned.size + v.collapsed.size + v.expanded.size) > 0; }
+
 // ---------- loading a scope ----------
 let loadSeq = 0;
 async function load({ keepCamera = false, then = null } = {}) {
+  if (S.scope === "unit") return loadUnit();
+  showFlow(false);
   const my = ++loadSeq;
   stopLayout();
   S.loading = true;
@@ -78,7 +162,10 @@ async function load({ keepCamera = false, then = null } = {}) {
   overlay("loading", S.G ? "Loading…" : "Reading the graph…");
   let slice;
   try {
-    slice = await api("view", { scope: S.scope, level: S.scope === "file" ? 2 : 1, focus: S.scope === "file" ? S.file?.id : undefined, folder: S.scope === "symbols" ? S.folder : undefined, expand: [...S.expand].join(","), maxFiles: q.get("budget") || undefined });
+    S.view = loadViewEdits();
+    // files expanded in place travel in `expand` with the folders (the engine tells them apart), so no new parameter
+    const expand = [...S.expand, ...(S.scope === "overview" ? S.view.expanded : [])];
+    slice = await api("view", { scope: S.scope, level: S.scope === "file" ? 2 : 1, focus: S.scope === "file" ? S.file?.id : undefined, folder: S.scope === "symbols" ? S.folder : undefined, expand: expand.join(","), maxFiles: q.get("budget") || undefined });
   } catch (e) {
     if (my !== loadSeq) return;
     S.loading = false;
@@ -122,8 +209,11 @@ function getWorker() {
 function stopLayout() { if (layoutJob?.kind === "worker") worker?.postMessage({ type: "stop" }); else layoutJob?.stop?.(); layoutJob = null; }
 function startLayout(fit, t0) {
   const G = S.G;
+  if (S.freshLayout) { G.saved = null; S.freshLayout = false; } // Reset view: lay out again from scratch
   const LI = buildLayoutInput(G, S.dims);
-  S.LI = LI; S.pos = new Float32Array(G.n * 3);
+  // pinned nodes keep their saved place; the rest of the layout settles around them
+  if (S.view?.pinned.size) { LI.L.fixed = new Uint8Array(LI.L.n); for (const id of S.view.pinned) { const i = G.index.get(id); if (i !== undefined && LI.simIdx[i] >= 0 && LI.L.hasPos[LI.simIdx[i]]) LI.L.fixed[LI.simIdx[i]] = 1; } }
+  S.LI = LI; S.pos = new Float32Array(G.n * 3); S.room = null;
   const id = ++layoutId;
   S.layoutState = { id, fit, t0, first: true, started: performance.now(), progress: 0 };
   const maxMs = LI.L.n > 3000 ? 7000 : LI.L.n > 600 ? 5000 : 2500;
@@ -147,22 +237,28 @@ function layoutMessage(m) {
   if (m.id !== layoutId || !S.G || m.type === "alive") return;
   const st = S.layoutState;
   if (m.type === "progress") {
+    S.simPos = m.pos;
     expandPositions(S.G, S.LI, m.pos, S.pos);
     // Project scopes in 3D are drawn as a landscape: height is compressed so clusters sit over the floor (not saved).
     const sq = ySquash(); if (sq !== 1) for (let i = 1; i < S.pos.length; i += 3) S.pos[i] *= sq;
     scene.updateNodes(S.pos, null, null);
     if (st.first) {
       st.first = false;
-      applyStyle(); setSceneGroups(); setSceneEntries();
+      computeSpacing(); applyStyle(); setSceneGroups(); setSceneEntries();
       if (st.fit) { scene.fit(visibleSet(), false, !S.userCamera); st.lastFit = performance.now(); }
       S.perf.firstFrameMs = Math.round(performance.now() - st.t0);
       restoreAfterLoad();
     }
-    else if (st.fit && !S.userCamera && !S.highlight && !S.inspect && performance.now() - st.lastFit > 400) { scene.fit(visibleSet(), false); st.lastFit = performance.now(); } // keep framing while it spreads out
+    else if (performance.now() - (st.lastSpacing ?? 0) > 400) {
+      // sizes follow the spacing while the layout spreads out, and the framing follows too (unless the user moved the camera)
+      st.lastSpacing = performance.now(); computeSpacing(); applyStyle();
+      if (st.fit && !S.userCamera && !S.highlight && !S.inspect) { scene.fit(visibleSet(), false); st.lastFit = performance.now(); }
+    }
     st.progress = Math.max(st.progress, 1 - Math.log(Math.max(m.alpha, 0.004)) / Math.log(0.004));
     statusRight(`arranging ${Math.round(Math.min(1, Math.max(0, 1 - m.alpha / (S.LI.L.alpha || 1))) * 100)}%`);
   } else if (m.type === "done") {
     layoutJob = null;
+    computeSpacing(); applyStyle();
     S.perf.layoutMs = Math.round(m.info.ms); S.perf.ticks = m.info.ticks; S.perf.layoutCapped = m.info.capped;
     if (st.fit && !S.userCamera) scene.fit(S.highlight ? [...S.highlight.nodes.keys()].filter((i) => nodeVisible(i)) : visibleSet(), true);
     statusRight(`layout ${(m.info.ms / 1000).toFixed(1)} s${m.info.capped ? " (time cap)" : ""} · first frame ${(S.perf.firstFrameMs / 1000).toFixed(2)} s`);
@@ -171,9 +267,47 @@ function layoutMessage(m) {
     if (S.selected >= 0) scene.setRings(S.hovered, S.selected);
   }
 }
-function saveLayout() {
+/**
+ * Room around each node: 0.36 × the distance (shapes reach up to 1.25 × their radius, so neighbours keep a 10% gap) to its nearest neighbour (ghost markers excluded, since they sit next to
+ * their source on purpose). Node radii are capped by it, so two neighbours can never overlap whatever the project size;
+ * small projects still get big shapes when there is space for them. Uniform grid, about O(n).
+ */
+function computeSpacing() {
+  const G = S.G, P = S.pos; if (!G || !P) return;
+  const n = G.n, room = new Float32Array(n).fill(Infinity);
+  const ids = []; for (let i = 0; i < n; i++) if (!(G.flags[i] & FLAG_GHOST)) ids.push(i);
+  if (ids.length < 2) { S.room = null; return; }
+  // cell size from the bounding box and the count (about one node per cell on average)
+  let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (const i of ids) for (let a = 0; a < 3; a++) { const v = P[i * 3 + a]; if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
+  const ext = [0, 1, 2].map((a) => Math.max(hi[a] - lo[a], 1e-3));
+  const dims = ext.filter((e) => e > 1).length || 1;
+  const cell = Math.max(1e-3, Math.pow(ext.reduce((x, y) => x * Math.max(y, 1)), 1 / dims) / Math.pow(ids.length, 1 / dims)) * 1.5;
+  const key = (x, y, z) => `${Math.floor((x - lo[0]) / cell)},${Math.floor((y - lo[1]) / cell)},${Math.floor((z - lo[2]) / cell)}`;
+  const grid = new Map();
+  for (const i of ids) { const k = key(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(i); }
+  for (const i of ids) {
+    const cx = Math.floor((P[i * 3] - lo[0]) / cell), cy = Math.floor((P[i * 3 + 1] - lo[1]) / cell), cz = Math.floor((P[i * 3 + 2] - lo[2]) / cell);
+    let best = Infinity;
+    for (let r = 1; r <= 3 && best === Infinity; r++) {
+      for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) for (let dz = -r; dz <= r; dz++) {
+        const l = grid.get(`${cx + dx},${cy + dy},${cz + dz}`); if (!l) continue;
+        for (const j of l) { if (j === i) continue; const d = Math.hypot(P[i * 3] - P[j * 3], P[i * 3 + 1] - P[j * 3 + 1], P[i * 3 + 2] - P[j * 3 + 2]); if (d < best) best = d; }
+      }
+    }
+    room[i] = best === Infinity ? cell * 3 * 0.36 : Math.max(best * 0.36, 0.02);
+  }
+  // an unresolved-link marker sits beside its source: the source must leave room for it, and the marker stays small
+  for (let i = 0; i < n; i++) if (G.flags[i] & FLAG_GHOST) {
+    const p = G.parent[i]; if (p < 0) continue;
+    const d = Math.hypot(P[i * 3] - P[p * 3], P[i * 3 + 1] - P[p * 3 + 1], P[i * 3 + 2] - P[p * 3 + 2]);
+    room[p] = Math.min(room[p], Math.max(d * 0.55, 0.25)); room[i] = Math.min(1.2, Math.max(d * 0.25, 0.2));
+  }
+  S.room = room;
+}
+function saveLayout(force = false) {
   const G = S.G, LI = S.LI;
-  if (S.dims !== 3 || !G || LI.savedCoverage > 0.999 && S.perf.ticks < 40) return;
+  if (S.dims !== 3 || !G || !force && LI.savedCoverage > 0.999 && S.perf.ticks < 40) return;
   const positions = [];
   for (const i of LI.simNodes) {
     if (i >= G.base || G.flags[i] & (FLAG_GHOST | FLAG_STUB)) continue;
@@ -193,6 +327,11 @@ function nodeVisible(i) {
   if (H.walls && (k === "library_wall" || G.flags[i] & FLAG_WALL)) return false;
   if (H.langs.size && k !== "folder" && k !== "library_wall" && H.langs.has(G.lang[i])) return false;
   if (S.inspect && !S.inspect.set.has(i)) return false;
+  const V = S.view;
+  if (V) {
+    if (V.hidden.size && V.hidden.has(G.id[i])) return false;
+    if (V.collapsed.size) for (let p = G.parent[i]; p >= 0; p = G.parent[p]) if (V.collapsed.has(G.id[p])) return false; // inside a collapsed class or file
+  }
   return true;
 }
 function visibleSet() { const out = []; for (let i = 0; i < S.G.n; i++) if (nodeVisible(i)) out.push(i); return out; }
@@ -203,6 +342,7 @@ function nodeSize(i) {
   if (k === "file") s = G.scope === "symbols" ? 2.0 : G.scope === "file" ? s : 2.4 + 0.3 * clusterRadius(G.weight[i], 3); // a file card grows with what it holds
   if (S.sizeBy === "fanin" && !(G.flags[i] & FLAG_GHOST) && k !== "folder") s *= 1 + 0.3 * Math.log2(1 + G.fanIn[i]);
   if (G.flags[i] & FLAG_STUB) s *= 0.85;
+  if (G.scope !== "file") s *= G.n < 60 ? 1.15 : G.n < 300 ? 1.4 : G.n < 2000 ? 1.2 : 1; // small projects: shapes readable at the default framing
   if (G.scope === "file") s = k === "file" || k === "library_wall" ? (G.flags[i] & FLAG_STUB ? 2.6 : 2.2) : s * 1.5;
   return s;
 }
@@ -230,6 +370,7 @@ function applyStyle() {
     else if (G.flags[i] & FLAG_STUB) c = mix(c, bg, 0.35);
     colors[i * 3] = c[0]; colors[i * 3 + 1] = c[1]; colors[i * 3 + 2] = c[2];
     scale[i] = vis[i] ? nodeSize(i) * (hl && hl.nodes.has(i) ? boost : 1) * (S.inspect ? 2.4 : 1) : 0;
+    if (S.room && scale[i] > S.room[i]) scale[i] = S.room[i]; // never larger than the space around the node: nothing overlaps
   }
   const rgba = new Float32Array(m * 4);
   const baseA = m > 30000 ? 0.07 : m > 8000 ? 0.11 : m > 1500 ? 0.2 : 0.5; // quiet by default; selection and impact brighten their paths
@@ -268,6 +409,9 @@ function applyStyle() {
   const forced = [];
   if (S.selected >= 0) forced.push([S.selected, " sel"]);
   if (S.hovered >= 0) forced.push([S.hovered, " hov"]);
+  // unresolved markers keep their label on small graphs (where there is room): the frontier stays readable
+  // (only a handful; many would crowd out the file names: then they compete like any other label)
+  { const gs = []; for (let i = G.base; i < G.n; i++) if (G.flags[i] & FLAG_GHOST && vis[i] && !(hl && !hl.nodes.has(i))) gs.push(i); if (gs.length <= 8) for (const i of gs) forced.push([i, ""]); }
   if (hl) { const imp = [...hl.nodes.keys()].filter((i) => vis[i] && i !== S.selected).sort((x, y) => scene.importance[y] - scene.importance[x]).slice(0, 40); for (const i of imp) forced.push([i, " hl"]); }
   scene.setLabelPolicy(forced, hl ? (i) => !hl.nodes.has(i) : null, G.n < 400 && !S.highlight);
   scene.setRings(S.hovered, S.selected);
@@ -361,7 +505,7 @@ async function focusNode(id, opts = {}) {
 }
 function nodeVisibleOrReveal(i) { if (nodeVisible(i)) return true; if (S.inspect) { S.inspect = null; updateBanner(); } if (!nodeVisible(i)) { S.hidden.kinds.delete(S.G.kind[i]); S.hidden.langs.delete(S.G.lang[i]); S.hidden.walls = false; renderFilters(); } return true; }
 
-function pushHistory() { S.history.push({ scope: S.scope, folder: S.folder, file: S.file, expand: new Set(S.expand) }); if (S.history.length > 30) S.history.shift(); }
+function pushHistory() { S.history.push({ scope: S.scope, folder: S.folder, file: S.file, unit: S.unit, expand: new Set(S.expand) }); if (S.history.length > 30) S.history.shift(); }
 async function openFile(file, then) { pushHistory(); S.scope = "file"; S.file = file; S.highlight = null; await load({ then }); }
 function setScope(scope, folder = null) {
   if (scope === S.scope && folder === S.folder) return;
@@ -370,7 +514,8 @@ function setScope(scope, folder = null) {
 }
 function goBack() {
   const prev = S.history.pop();
-  if (prev) { Object.assign(S, { scope: prev.scope, folder: prev.folder, file: prev.file, expand: prev.expand }); return load(); }
+  if (prev) { Object.assign(S, { scope: prev.scope, folder: prev.folder, file: prev.file, unit: prev.unit ?? null, expand: prev.expand }); return load(); }
+  if (S.scope === "unit" && S.unit?.path) { S.scope = "file"; S.file = { id: S.unit.path, path: S.unit.path }; return load(); }
   if (S.scope !== "overview" || S.folder) { S.scope = "overview"; S.folder = null; S.file = null; return load(); }
 }
 /** Double-click / Enter: go into the node. */
@@ -386,7 +531,8 @@ function enter(i) {
   }
   if (k === "library_wall") { select(i); return toast("A library wall is a boundary: Skein does not look inside libraries."); }
   if (k === "file") return openFile({ id: G.id[i], path: G.path[i], name: G.name[i] });
-  // a symbol: open its file (a stub opens the other file)
+  // a function, method or module block: go inside (Level 3); other symbols open their file (a stub opens the other file)
+  if (UNIT_KINDS.has(k) && !(G.flags[i] & FLAG_STUB)) return openInside(i);
   if (G.scope === "file" && !(G.flags[i] & FLAG_STUB)) return runImpact(G.id[i], "backward");
   if (G.path[i]) { const id = G.id[i]; return openFile({ id: G.path[i], path: G.path[i] }, () => { const j = S.G.index.get(id); if (j !== undefined) select(j, { fly: true }); }); }
 }
@@ -423,6 +569,67 @@ function computeInspect() {
   for (let j = 0; j < G.n; j++) if (G.flags[j] & FLAG_GHOST && set.has(G.parent[j])) set.add(j);
   I.set = set; applyStyle();
 }
+/** Keep only a file or folder (everything in it) and its direct neighbours: Inspect at file or folder level. */
+function focusOn(i) {
+  const G = S.G; if (!G || i < 0) return;
+  const k = G.kind[i], path = G.path[i];
+  const seeds = new Set([i]);
+  if ((k === "folder" || k === "file") && path !== null) for (let j = 0; j < G.base; j++) { const pj = G.path[j]; if (pj !== null && (pj === path || (k === "folder" && pj.startsWith(path + "/")))) seeds.add(j); }
+  else if (k === "folder") { inspect(i, 1); return; } // the root folder: that is everything
+  S.highlight = null;
+  S.inspect = { seeds, depth: 1, extra: 0, label: `Focus on ${k === "folder" ? (path ?? G.name[i]) + "/" : G.name[i]}` };
+  computeInspect(); select(i, { quiet: true }); scene.fit(visibleSet()); updateBanner();
+}
+function hideNode(i) {
+  const G = S.G; if (!G || i < 0 || G.flags[i] & FLAG_GHOST) return;
+  S.view.hidden.add(G.id[i]); saveViewEdits();
+  if (S.selected === i) S.selected = -1;
+  applyStyle(); renderFilters(); renderStatus();
+  toast(`Hidden: ${G.name[i]}. Filters lists hidden nodes; Reset view brings everything back.`);
+}
+function showNode(id) { S.view.hidden.delete(id); saveViewEdits(); applyStyle(); renderFilters(); renderStatus(); }
+/** The simulated node that carries i's position (a symbol in Symbols scope rides on its file). */
+function simNodeOf(i) { const LI = S.LI; if (!LI) return -1; const k = LI.simIdx[i] >= 0 ? LI.simIdx[i] : LI.anchor[i]; return k >= 0 ? LI.simNodes[k] : -1; }
+function togglePin(i, on) {
+  const j = simNodeOf(i); if (j < 0) return;
+  const id = S.G.id[j], pinned = on ?? !S.view.pinned.has(id);
+  if (pinned) S.view.pinned.add(id); else S.view.pinned.delete(id);
+  saveViewEdits(); renderStatus();
+  if (on === undefined) toast(pinned ? `Pinned ${S.G.name[j]}: it stays where it is. Drag it to move it.` : `Unpinned ${S.G.name[j]}: the layout may move it next time.`);
+  if (S.selected === i && S.tab === "node") renderNodeTab();
+}
+function canExpand(i) {
+  const G = S.G, k = G.kind[i];
+  if ((G.scope === "overview" || G.scope === "folders") && k === "file") return true;
+  for (let j = 0; j < G.base; j++) if (G.parent[j] === i && !(G.flags[j] & FLAG_GHOST) && k !== "folder") return true;
+  return false;
+}
+function isExpanded(i) {
+  const G = S.G, id = G.id[i];
+  if ((G.scope === "overview" || G.scope === "folders") && G.kind[i] === "file") return S.view.expanded.has(id);
+  return !S.view.collapsed.has(id);
+}
+/** Files scope: show a file's classes and functions in place. Elsewhere: fold a class's or file's members away and back. */
+function toggleExpand(i) {
+  const G = S.G; if (!G || i < 0) return;
+  const id = G.id[i];
+  if (G.kind[i] === "folder" && G.flags[i] & FLAG_COLLAPSED) return enter(i);
+  if (!canExpand(i)) return toast("Nothing inside to expand here.");
+  if ((G.scope === "overview" || G.scope === "folders") && G.kind[i] === "file") {
+    if (S.view.expanded.has(id)) S.view.expanded.delete(id); else S.view.expanded.add(id);
+    saveViewEdits(); return load({ keepCamera: true, then: () => { const j = S.G.index.get(id); if (j !== undefined) select(j, { tab: false }); } });
+  }
+  if (S.view.collapsed.has(id)) S.view.collapsed.delete(id); else S.view.collapsed.add(id);
+  saveViewEdits(); applyStyle(); renderStatus();
+}
+function resetView() {
+  prefs.set(viewKey(), null);
+  S.view = loadViewEdits(); S.inspect = null; S.highlight = null; S.freshLayout = true; S.userCamera = false;
+  toast("View reset: nothing hidden, pinned, folded or expanded; laid out afresh.");
+  load();
+}
+const UNIT_KINDS = new Set(["function", "method", "module_code"]);
+function openInside(i) { const G = S.G; if (!G || i < 0 || !UNIT_KINDS.has(G.kind[i])) return; openUnit({ id: G.id[i], name: G.qname[i] || G.name[i], path: G.path[i] }); }
 function exitInspect() { S.inspect = null; applyStyle(); updateBanner(); scene.fit(visibleSet()); }
 
 // ---------- editor sync ----------
@@ -458,6 +665,69 @@ canvas.addEventListener("pointerup", (e) => {
 });
 canvas.addEventListener("dblclick", (e) => { const i = pickAt(e); if (i >= 0) enter(i); });
 scene.onInteract = (on) => { if (on) { S.userCamera = true; hideTooltip(); } };
+// Drag a node to move it (and pin it there). Capture phase: decide before the orbit controls start rotating.
+let drag = null;
+$("#stage").addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || e.target !== canvas || !S.G || !S.LI) return;
+  const i = pickAt(e); if (i < 0 || S.G.flags[i] & FLAG_GHOST) return;
+  drag = { i, x: e.clientX, y: e.clientY, moved: false };
+  scene.controls.enabled = false;
+}, true);
+addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+  if (!drag.moved) { drag.moved = true; stopLayout(); hideTooltip(); canvas.style.cursor = "grabbing"; }
+  moveNodeTo(drag.i, e);
+});
+addEventListener("pointerup", () => {
+  if (!drag) return;
+  const d = drag; drag = null; scene.controls.enabled = true; canvas.style.cursor = "";
+  if (d.moved) { computeSpacing(); applyStyle(); togglePin(d.i, true); saveLayout(true); toast(`Moved and pinned ${S.G.name[simNodeOf(d.i)] ?? ""}. P unpins; Reset view undoes it.`); }
+});
+function moveNodeTo(i, e) {
+  const G = S.G, LI = S.LI; if (!S.simPos) return;
+  const k = LI.simIdx[i] >= 0 ? LI.simIdx[i] : LI.anchor[i]; if (k < 0) return;
+  const r = canvas.getBoundingClientRect();
+  const p = [S.pos[i * 3], S.pos[i * 3 + 1], S.pos[i * 3 + 2]];
+  const hit = scene.dragPoint(e.clientX - r.left, e.clientY - r.top, p); if (!hit) return;
+  const sq = ySquash();
+  S.simPos[k * 3] += hit[0] - p[0]; S.simPos[k * 3 + 1] += (hit[1] - p[1]) / sq; if (S.dims === 3) S.simPos[k * 3 + 2] += hit[2] - p[2];
+  expandPositions(G, LI, S.simPos, S.pos);
+  if (sq !== 1) for (let j = 1; j < S.pos.length; j += 3) S.pos[j] *= sq;
+  scene.updateNodes(S.pos, null, null);
+}
+// Right-click (without dragging) opens the node menu; the browser's own menu never shows, in the webview either.
+let rdown = null;
+canvas.addEventListener("pointerdown", (e) => { if (e.button === 2) rdown = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener("pointerup", (e) => { if (e.button !== 2 || !rdown) return; const d = rdown; rdown = null; if (Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 4) openContextMenu(pickAt(e), e); });
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+function closeContextMenu() { $("#ctxmenu")?.remove(); }
+document.addEventListener("mousedown", (e) => { const m = $("#ctxmenu"); if (m && !m.contains(e.target)) closeContextMenu(); });
+function openContextMenu(i, e) {
+  closeContextMenu();
+  const G = S.G; if (!G) return;
+  const m = h("div.menu.ctx", { id: "ctxmenu", role: "menu" });
+  const item = (ic, label, fn, k) => h("button.mi", { role: "menuitem", onclick: () => { closeContextMenu(); fn(); } }, icon(ic), h("span", null, label), k ? h("kbd.k", null, k) : null);
+  if (i >= 0) {
+    const k = G.kind[i], ghost = G.flags[i] & FLAG_GHOST, wall = k === "library_wall";
+    m.append(h("div.mh", null, shorten(G.qname[i] || G.name[i], 40)));
+    if (!ghost && !wall && k !== "folder") m.append(item("breaks", "What breaks?", () => runImpact(G.id[i], "backward"), "B"), item("deps", "Depends on", () => runImpact(G.id[i], "forward"), "D"));
+    if (!ghost) m.append(item("inspect", "Inspect neighbours", () => inspect(i, 1), "N"));
+    if (k === "file" || k === "folder") m.append(item("focus", `Focus on this ${k}`, () => focusOn(i), "F"));
+    if (UNIT_KINDS.has(k) && !(G.flags[i] & FLAG_STUB)) m.append(item("inside", "Inside (flowchart)", () => openInside(i), "I"));
+    if (canExpand(i)) m.append(item(isExpanded(i) && !(G.kind[i] === "file" && G.scope === "overview" && !S.view.expanded.has(G.id[i])) ? "collapse" : "expand", (G.scope === "overview" || G.scope === "folders") && k === "file" ? (S.view.expanded.has(G.id[i]) ? "Collapse in place" : "Expand in place") : (S.view.collapsed.has(G.id[i]) ? "Show members" : "Fold members"), () => toggleExpand(i), "E"));
+    if (!ghost) m.append(h("hr"), item("pin", S.view.pinned.has(G.id[simNodeOf(i)] ?? "") ? "Unpin" : "Pin here", () => togglePin(i), "P"), item("hide", "Hide", () => hideNode(i), "H"));
+    if (G.path[i] && !G.path[i].startsWith("<") && !ghost && k !== "folder") m.append(inWebview ? item("open", "Open in editor", () => openInEditor(G.path[i], G.line[i]), "O") : item("open", "Copy path:line", () => copyText(G.path[i] + (G.line[i] ? ":" + G.line[i] : "")).then((ok) => toast(ok ? "Copied" : "Copy failed"))));
+    m.append(h("hr"));
+  }
+  if (S.view.hidden.size) m.append(item("hide", `Show hidden (${S.view.hidden.size})`, () => { for (const id of [...S.view.hidden]) S.view.hidden.delete(id); saveViewEdits(); applyStyle(); renderFilters(); renderStatus(); }));
+  m.append(item("fit", "Fit to view", () => scene.fit(visibleSet()), "Z"), item("reset", "Reset view", resetView));
+  $("#stage").append(m);
+  const r = $("#stage").getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(e.clientX - r.left, r.width - mw - 8)) + "px";
+  m.style.top = Math.max(8, Math.min(e.clientY - r.top, r.height - mh - 8)) + "px";
+  if (i >= 0 && S.selected !== i) select(i, { tab: false });
+}
 function pickAt(e) { const r = canvas.getBoundingClientRect(); return scene.pick(e.clientX - r.left, e.clientY - r.top); }
 function hoverAt(e) {
   if (!S.G) return;
@@ -500,6 +770,11 @@ addEventListener("keydown", (e) => {
   if ((e.key === "k" || e.key === "K") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); return openPalette(); }
   if (typing(e)) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (S.scope === "unit") { // Level 3 is a flat page: search, help and going back only
+    if (e.key === "/") { e.preventDefault(); openPalette(); } else if (e.key === "?") { e.preventDefault(); openSheet(); }
+    else if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); if ($("#ctxmenu")) closeContextMenu(); else goBack(); }
+    return;
+  }
   const i = S.selected;
   switch (e.key) {
     case "/": e.preventDefault(); return openPalette();
@@ -507,8 +782,12 @@ addEventListener("keydown", (e) => {
     case "Escape": e.preventDefault(); return escape();
     case "Backspace": e.preventDefault(); return goBack();
     case "Enter": if (i >= 0) { e.preventDefault(); enter(i); } return;
-    case "f": case "F": return scene.fit(i >= 0 && e.shiftKey ? [i] : visibleSet());
-    case "i": if (i >= 0 && !(S.G.flags[i] & FLAG_GHOST)) runImpact(S.G.id[i], "backward"); return;
+    case "z": case "Z": return scene.fit(i >= 0 && e.shiftKey ? [i] : visibleSet());
+    case "f": case "F": if (i >= 0) focusOn(i); return;
+    case "h": case "H": if (i >= 0) hideNode(i); return;
+    case "e": case "E": if (i >= 0) toggleExpand(i); return;
+    case "i": case "I": if (i >= 0 && UNIT_KINDS.has(S.G.kind[i])) openInside(i); else if (i >= 0) toast("Inside works on a function, method or module code."); return;
+    case "b": case "B": if (i >= 0 && !(S.G.flags[i] & FLAG_GHOST)) runImpact(S.G.id[i], "backward"); return;
     case "d": if (i >= 0 && !(S.G.flags[i] & FLAG_GHOST)) runImpact(S.G.id[i], "forward"); return;
     case "n": if (i >= 0) inspect(i, 1); return;
     case "+": case "=": if (S.inspect) { S.inspect.extra++; computeInspect(); updateBanner(); } return;
@@ -517,11 +796,13 @@ addEventListener("keydown", (e) => {
     case "2": return setScope("symbols");
     case "3": return setDims(S.dims === 3 ? 2 : 3);
     case "c": S.colorBy = S.colorBy === "kind" ? "language" : "kind"; prefs.set("colorBy", S.colorBy); applyStyle(); renderLegend(); renderFilters(); return;
-    case "p": case "P": return togglePanel();
+    case "p": case "P": if (i >= 0) togglePin(i); return;
+    case "\\": return togglePanel();
     case "o": if (i >= 0 && S.G.path[i]) openInEditor(S.G.path[i], S.G.line[i]); return;
   }
 });
 function escape() {
+  if ($("#ctxmenu")) return closeContextMenu();
   if (!$("#menu").hidden) return toggleMenu(false);
   if (!$("#filters").hidden) return toggleFilters(false);
   if (S.inspect) return exitInspect();
@@ -543,6 +824,12 @@ function renderCrumbs() {
   const sep = () => h("span.sep", null, "›");
   c.append(crumb("Project", () => { S.history = []; S.scope = "overview"; S.folder = null; S.file = null; load(); }, "Back to the whole project (Backspace)"));
   if (S.scope === "symbols") { c.append(sep(), S.folder ? crumb("Symbols", () => setScope("symbols", null)) : h("span.here", null, "Symbols")); if (S.folder) c.append(sep(), h("span.here", null, S.folder + "/")); }
+  if (S.scope === "unit") {
+    const p = S.unit?.path ?? "";
+    if (p) c.append(sep(), crumb(p.split("/").pop(), () => openFile({ id: p, path: p }), p));
+    c.append(sep(), h("span.here.mono", { title: S.unit?.name ?? "" }, shorten(S.unit?.name ?? "unit", 48)));
+    return;
+  }
   if (S.scope === "file") {
     const p = G?.focus?.anchor?.path ?? S.file?.path ?? "";
     const parts = p.split("/");
@@ -555,7 +842,7 @@ function updateBanner() {
   if (!G) { b.hidden = true; return; }
   if (S.inspect) {
     const I = S.inspect, i = [...I.seeds][0];
-    b.append(h("span.txt", null, `Inspecting ${G.name[i] ?? ""} · ${I.set.size} node(s) within`),
+    b.append(h("span.txt", null, `${I.label ?? `Inspecting ${G.name[i] ?? ""}`} · ${I.set.size} node(s) within`),
       ...[1, 2, 3].map((d) => h("button" + (I.depth === d && !I.extra ? ".primary" : ""), { onclick: () => { I.depth = d; I.extra = 0; computeInspect(); updateBanner(); scene.fit(visibleSet()); }, title: `${d} hop(s)` }, String(d))),
       h("button", { onclick: () => { I.extra++; computeInspect(); updateBanner(); scene.fit(visibleSet()); }, title: "Add the next ring of connected nodes (+)" }, "+ connected"),
       h("button", { onclick: exitInspect, title: "Show everything again (Esc)" }, "Exit"));
@@ -575,6 +862,7 @@ function renderStatus() {
   if (G.scope === "file") parts.push(`${G.focus?.anchor?.path ?? ""}`, `${fmtInt(G.base - 1)} nodes`, `${fmtInt(conf[0] + conf[1])} links`, `${fmtInt(t.unknownEdges)} unknown`);
   else parts.push(`${fmtInt(t.files)} files`, `${fmtInt(t.symbols)} symbols${G.scope === "symbols" ? "" : " (in Symbols scope)"}`, linksBundled() ? `${fmtInt(conf[0] + conf[1])} links, bundled into ${fmtInt(G.m - G.bundleFrom)}` : `${fmtInt(conf[0] + conf[1])} links drawn`, `${fmtInt(t.unknownEdges)} unknown`, `${fmtInt(t.walls)} library walls`);
   if (G.aggregated) parts.push("aggregated");
+  if (S.view && viewEdited()) parts.push([S.view.hidden.size && `${S.view.hidden.size} hidden`, S.view.pinned.size && `${S.view.pinned.size} pinned`, S.view.collapsed.size && `${S.view.collapsed.size} folded`, S.view.expanded.size && `${S.view.expanded.size} expanded`].filter(Boolean).join(", "));
   $("#status-text").textContent = parts.join("  ·  ");
 }
 function statusRight(s) { $("#status-right").textContent = s; }
@@ -655,7 +943,11 @@ function renderFilters() {
   F.append(title("Confidence"), ...["certain", "probable", "unknown"].map((c) => h("label", null, h("input", { type: "checkbox", checked: !S.hidden.conf.has(c) || null, onchange: (e) => toggleSet(S.hidden.conf, c, !e.target.checked) }), lineSample(c), h("span", null, c))));
   if (S.hidden.conf.has("unknown")) F.append(h("div.note", null, "Unknown links are hidden from the picture only. Impact results still list the unknown frontier."));
   F.append(title("Boundaries"), check("Hide library walls", S.hidden.walls, (e) => { S.hidden.walls = e.target.checked; applyStyle(); renderLegend(); }));
-  F.append(h("div.actions", null, h("button.sm", { onclick: () => { S.hidden = { kinds: new Set(), langs: new Set(), conf: new Set(), walls: false }; applyStyle(); renderLegend(); renderFilters(); } }, "Reset filters")));
+  if (S.view?.hidden.size) {
+    F.append(title(`Hidden nodes (${S.view.hidden.size})`), ...[...S.view.hidden].slice(0, 30).map((id) => { const j = G.index.get(id); return h("div.row-item", null, h("span.t", null, j !== undefined ? G.qname[j] || G.name[j] : id), h("button.sm", { onclick: () => showNode(id) }, "Show")); }),
+      h("div.actions", null, h("button.sm", { onclick: () => { S.view.hidden.clear(); saveViewEdits(); applyStyle(); renderFilters(); renderStatus(); } }, "Show all")));
+  }
+  F.append(h("div.actions", null, h("button.sm", { onclick: () => { S.hidden = { kinds: new Set(), langs: new Set(), conf: new Set(), walls: false }; applyStyle(); renderLegend(); renderFilters(); } }, "Reset filters"), viewEdited() ? h("button.sm", { onclick: resetView, title: "Undo every hide, pin, fold and expand in this view" }, "Reset view") : null));
 }
 function toggleSet(set, key, hide) { if (hide) set.add(key); else set.delete(key); applyStyle(); renderLegend(); }
 function toggleFilters(on) {
@@ -720,15 +1012,32 @@ async function renderNodeTab() {
   B.append(h("div.tags", null, h("span.tag", null, kindIcon(n.kind, kindColor(n.kind), 14), KIND_LABEL[n.kind] ?? n.kind), n.language !== "unknown" ? h("span.tag", null, n.language) : null, n.isWall ? h("span.tag.warn", null, "library wall") : null, isEntry ? h("span.tag", null, "entry point") : null, G.flags[i] & FLAG_STUB ? h("span.tag", null, "in another file") : null));
   B.append(h("h2", null, n.qualifiedName === "<root>" ? n.name : n.qualifiedName));
   if (n.kind !== "folder") B.append(locationBox(n.anchor?.path, n.anchor?.startLine, n.anchor?.endLine));
-  if (n.meta) { const meta = Object.entries(n.meta).filter(([k]) => k !== "params").map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : v}`); if (meta.length) B.append(h("div.note", null, meta.join(" · "))); }
+  if (n.meta) { const meta = Object.entries(n.meta).filter(([k]) => k !== "params" && k !== "fieldTypes" && k !== "attrTypes").map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : v}`); if (meta.length) B.append(h("div.note", null, meta.join(" · "))); }
   const acts = h("div.actions");
   if (n.isWall) B.append(h("p.note", null, "A library wall is where the project's own code ends. Skein records that code uses it but never looks inside, so impact does not pass through it."));
   else if (n.kind !== "folder") acts.append(h("button.primary", { onclick: () => runImpact(n.id, "backward"), title: "I" }, "What breaks?"), h("button", { onclick: () => runImpact(n.id, "forward"), title: "D" }, "Depends on"));
   acts.append(h("button", { onclick: () => inspect(i, 1), title: "Show only this node and its neighbours (N)" }, "Inspect"));
+  if (UNIT_KINDS.has(n.kind) && !(G.flags[i] & FLAG_STUB)) acts.append(h("button", { onclick: () => openInside(i), title: "The flowchart inside this unit (I)" }, "Inside"));
+  const tools = h("div.actions.tools",
+    null,
+    n.kind === "file" || n.kind === "folder" ? h("button.sm.quiet", { onclick: () => focusOn(i), title: "Only this and its direct neighbours (F)" }, icon("focus", 14), "Focus") : null,
+    canExpand(i) ? h("button.sm.quiet", { onclick: () => toggleExpand(i), title: "E" }, icon("expand", 14), (G.scope === "overview" || G.scope === "folders") && n.kind === "file" ? (S.view.expanded.has(n.id) ? "Collapse in place" : "Expand in place") : (S.view.collapsed.has(n.id) ? "Show members" : "Fold members")) : null,
+    h("button.sm.quiet", { onclick: () => togglePin(i), title: "P" }, icon("pin", 14), S.view.pinned.has(S.G.id[simNodeOf(i)] ?? "") ? "Unpin" : "Pin"),
+    h("button.sm.quiet", { onclick: () => hideNode(i), title: "H" }, icon("hide", 14), "Hide"));
   if (n.kind === "file" && G.scope !== "file") acts.append(h("button", { onclick: () => enter(i), title: "Enter" }, "Open file view"));
   if (isSymbolKind(n.kind) && (G.scope !== "file" || G.flags[i] & FLAG_STUB)) acts.append(h("button", { onclick: () => openFile({ id: n.anchor.path, path: n.anchor.path }, () => { const j = S.G.index.get(n.id); if (j !== undefined) select(j, { fly: true }); }) }, "Open its file"));
   if (n.kind === "folder") acts.append(h("button", { onclick: () => setScope("symbols", n.anchor?.path ?? null) }, "Symbols of this folder"), h("button", { onclick: () => enter(i) }, "Zoom to folder"));
-  B.append(acts);
+  B.append(acts, tools);
+  if (d.fields) {
+    // declared field types: a link when exactly one project class matches; otherwise said plainly
+    B.append(h("h3", null, "Fields ", h("span.n", null, `(${d.fields.length})`)));
+    if (!d.fields.length) B.append(h("div.empty", null, "no typed fields recorded"));
+    for (const f of d.fields) B.append(h("div.row-item" + (f.target ? "" : ".static"), { onclick: f.target ? () => focusNode(f.target.id) : null, title: f.from === "self-attribute" ? "type seen in an assignment to self" : "declared type" },
+      h("span.t", null, f.name), h("span.ftype", null, f.type), f.target ? h("span.r.flink", null, "→ " + f.target.qualifiedName) : h("span.r", null, f.candidates > 1 ? `(${f.candidates} candidates)` : "(not in the project)")));
+    B.append(h("h3", null, "Constructed in ", h("span.n", null, `(${d.constructedIn.length})`)));
+    if (!d.constructedIn.length) B.append(h("div.empty", null, "no construction found (calls through variables or factories may hide some)"));
+    for (const x of d.constructedIn.slice(0, 100)) B.append(h("div.row-item", { onclick: x.other ? () => focusNode(x.other.id) : null }, lineSample(x.edge.confidence, 22), h("span.t", null, x.other ? x.other.qualifiedName : "?"), x.edge.anchor ? h("span.r", null, `${x.edge.anchor.path.split("/").pop()}:${x.edge.anchor.startLine}`) : null));
+  }
   const edgeRows = (list, dir) => {
     if (!list.length) return [h("div.empty", null, "none")];
     const out = [];
@@ -979,10 +1288,12 @@ function showHint() {
   el.hidden = false;
 }
 function openSheet() {
-  const rows = [["/ or Ctrl+K", "Search"], ["Click", "Select; neighbours highlighted, the rest dims"], ["Double-click or Enter", "Open: file view, expand a folder, go to a link's file"], ["Esc", "Close, clear highlight, then go back"], ["Backspace", "Go back a level"],
-    ["I", "What breaks if the selection changes (impact)"], ["D", "What the selection depends on"], ["N", "Inspect: only the selection and its neighbours"], ["+ / -", "Inspect: grow or shrink by one hop"],
-    ["F", "Fit everything (Shift+F: the selection)"], ["1 / 2", "Files scope / Symbols scope"], ["3", "Toggle 3D and flat"], ["C", "Colour by kind or language"], ["O", "Open the selection in the editor (VS Code)"], ["P", "Show or hide the side panel"], ["?", "This sheet"],
-    ["Drag / right-drag / wheel", "Orbit / pan / zoom (flat: drag pans)"]];
+  const rows = [["/ or Ctrl+K", "Search"], ["Click", "Select; neighbours highlighted, the rest dims"], ["Right-click a node", "Menu: impact, inspect, focus, expand, pin, hide, open, inside"], ["Drag a node", "Move it; it stays pinned there"],
+    ["Double-click or Enter", "Open: file view, expand a folder, go to a link's file"], ["Esc", "Close, clear highlight, then go back"], ["Backspace", "Go back a level"],
+    ["B", "What breaks if the selection changes (impact)"], ["D", "What the selection depends on"], ["N", "Inspect: only the selection and its neighbours"], ["+ / -", "Inspect: grow or shrink by one hop"],
+    ["F", "Focus: only this file or folder and its direct neighbours"], ["E", "Expand a file in place (Files) or fold a class's members"], ["H", "Hide the selection (Filters lists hidden nodes)"], ["P", "Pin or unpin the selection"], ["I", "Inside: the flowchart of a function"],
+    ["Z", "Fit everything (Shift+Z: the selection)"], ["1 / 2", "Files scope / Symbols scope"], ["3", "Toggle 3D and flat"], ["C", "Colour by kind or language"], ["O", "Open the selection in the editor (VS Code)"], ["\\", "Show or hide the side panel"], ["?", "This sheet"],
+    ["Drag / right-drag / wheel", "Orbit / pan / zoom (flat: drag pans)"], ["Reset view (right-click menu)", "Undo every hide, pin, fold and expand in this view"]];
   const s = clear($("#sheet"));
   s.append(h("div.card", { role: "dialog", "aria-label": "Keyboard shortcuts" }, h("h3", null, "Keyboard and mouse"), h("table", null, ...rows.map(([k, v]) => h("tr", null, h("td", null, h("kbd", null, k)), h("td", null, v)))), h("div.actions", null, h("button", { onclick: closeSheet }, "Close"))));
   s.hidden = false;
@@ -1058,5 +1369,5 @@ scene.setMode3d(S.dims === 3);
 renderTabs();
 showHint();
 postReady();
-window.__skein = { S, scene, select, runImpact, reveal, load }; // for debugging from devtools only
+window.__skein = { S, scene, select, runImpact, reveal, load, showUnit, openContextMenu, toggleExpand, hideNode, focusOn, togglePin, resetView }; // for debugging and headless checks // for debugging from devtools only
 load();
