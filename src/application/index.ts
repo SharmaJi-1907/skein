@@ -8,13 +8,15 @@ import { PythonAdapter } from "../adapters/python/index.js";
 import { CAdapter } from "../adapters/c/index.js";
 import { GenericAdapter } from "../adapters/generic/index.js";
 import { GENERIC_LANGUAGES } from "../adapters/generic/languages/index.js";
-import type { Adapter } from "../adapters/contract.js";
+import type { Adapter, AdapterResult } from "../adapters/contract.js";
 import { resolveAll, type FileRecord, type ResolveStats } from "../resolve/index.js";
 import { collectFacts, libraryWallCounts } from "../facts/index.js";
 import { detectBridges, type BridgeStats } from "../bridges/index.js";
 import { collectEntryExit } from "../facts/entries.js";
 import { contentHash } from "../domain/ids.js";
 import { indexPathFor } from "./paths.js";
+import { codeFingerprint } from "./fingerprint.js";
+import { createHash } from "node:crypto";
 import type { ParseFailure } from "../domain/kinds.js";
 
 export interface IndexOptions {
@@ -88,10 +90,46 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
   // would otherwise be trusted as they are. The index is a cache, so rebuild it.
   const previousRoot = store.getMeta("root");
   if (previousRoot !== null && previousRoot !== root) { store.close(); store = await GraphStore.open(indexFile, { reset: true }); }
+  // Read every file once, up front: the content hashes decide what must be parsed, and together with the walk and the
+  // code fingerprint (every engine module, grammars, runtime) they are the whole input of this run.
+  const code = codeFingerprint();
+  const reads = new Map<string, Awaited<ReturnType<typeof readText>>>();
+  const hashes = new Map<string, string>();
+  const inputHash = createHash("sha256");
+  inputHash.update(JSON.stringify({ code, root, walk, limitations }));
+  for (const f of walk.files) {
+    const read = await readText(f.absPath);
+    reads.set(f.relPath, read);
+    const h = "skip" in read ? "skip:" + JSON.stringify(read) : contentHash(read.text);
+    if (!("skip" in read)) hashes.set(f.relPath, h);
+    inputHash.update("\0" + f.relPath + "\0" + h + ("note" in read && read.note ? "\0" + read.note : ""));
+  }
+  const inputFingerprint = inputHash.digest("hex");
   // One transaction for the whole run: per-file commits were a third of index time on FreeRTOS (885 files).
-  // The index is a cache, so an interrupted run simply leaves the previous index in place.
-  store.beginOuter();
+  // The index is a cache, so an interrupted run simply leaves the previous index in place. The write lock is taken first
+  // (another index run on the same workspace is waited for, so the two never interleave), and the no-change check is
+  // made under it, against what that other run committed.
   try {
+    await store.beginOuterImmediate(30 * 60_000, () => progress("waiting for another index run on this workspace to finish"));
+  } catch (e) { store.close(); throw e; }
+  // No-change path: the stored graph is the committed result of a full run over exactly this input with exactly this
+  // code, and nothing has written to it since (a language-server merge clears the mark). Indexing is deterministic, so a
+  // full run would rewrite the same rows: skip it and answer with that run's report. Level-3 cache rows are untouched.
+  const lastReport = !opts.reset && store.getMeta("input_fingerprint") === inputFingerprint ? store.getMeta("last_report") : null;
+  if (lastReport) {
+    try {
+      const r = JSON.parse(lastReport) as IndexReport;
+      r.durationMs = Math.round(performance.now() - started);
+      r.counts.reused += r.counts.parsed; r.counts.parsed = 0;
+      if (extractedFrom) r.extractedFrom = extractedFrom;
+      store.setMeta("indexed_at", new Date().toISOString());
+      store.commitOuter();
+      store.close();
+      return r;
+    } catch { /* unreadable report: fall through to a full run */ }
+  }
+  try {
+    store.invalidateInputFingerprint();
     store.setMeta("root", root);
     store.setMeta("indexed_at", new Date().toISOString());
     pruneRemoved(store, walk);
@@ -109,16 +147,19 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
     store.transaction(() => { /* no-op: keeps WAL warm */ });
     for (const f of walk.files) {
       seenPaths.add(f.relPath);
-      const read = await readText(f.absPath);
+      const read = reads.get(f.relPath)!;
+      reads.delete(f.relPath);
       if ("skip" in read && read.binary && !CODE_LANGUAGES.has(f.language)) {
         // A data file (gettext .mo, compressed test data…) was never source code to analyse: not a failure (QA bug 2).
         store.clearFileContents(f.relPath);
+        store.dropParseCache(f.relPath);
         store.upsertFile(f.relPath, "skipped", f.language, f.size, 0);
         binarySkipped.push(f.relPath);
         continue;
       }
       if ("skip" in read) {
         store.clearFileContents(f.relPath);
+        store.dropParseCache(f.relPath);
         store.addFailure({ path: f.relPath, severity: "skipped", reason: read.skip, line: null });
         store.upsertFile(f.relPath, "skipped", f.language, f.size, 0);
         continue;
@@ -126,9 +167,14 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
       const text = read.text;
       if (read.note) decodeNotes.push({ path: f.relPath, note: read.note });
       texts.set(f.relPath, text);
-      const hash = contentHash(text);
+      const hash = hashes.get(f.relPath)!;
       const previous = store.getFileHash(f.relPath);
-      const changed = opts.reset || previous !== hash;
+      // The cached adapter result for this content and code. A stale entry (other content, or other engine code: an
+      // upgrade, a grammar change) means the file is parsed and its stored nodes rewritten. No entry with unchanged
+      // content (a result the cache refused) is the old behaviour: parse, keep the stored nodes.
+      const cache = opts.reset || previous !== hash ? "none" : store.getParseCache(f.relPath, hash, code);
+      const cachedResult = typeof cache === "object" ? cache.value as AdapterResult | { crashed: string } : undefined;
+      const changed = opts.reset || previous !== hash || cache === "stale";
       const make = adapters[f.language];
       const lineCount = text.length === 0 ? 0 : text.split("\n").length;
       if (!make) {
@@ -137,17 +183,28 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
         if (fn) { fn.anchor = { path: f.relPath, startLine: 1, endLine: Math.max(1, lineCount) }; fn.meta = { ...(fn.meta ?? {}), lines: lineCount }; store.insertNode(fn); }
         continue;
       }
-      live[f.language] ??= make();
-      const adapter = live[f.language]!;
-      await adapter.init();
-      let result;
-      try {
-        result = adapter.parse(f.relPath, text);
-      } catch (e) {
-        store.clearFileContents(f.relPath);
-        store.addFailure({ path: f.relPath, severity: "failed", reason: `adapter crashed: ${(e as Error).message}`, line: null });
-        store.upsertFile(f.relPath, hash, f.language, f.size, lineCount);
-        continue;
+      let result!: AdapterResult;
+      let fromCache = false;
+      if (cachedResult !== undefined && !("crashed" in cachedResult)) { result = cachedResult; fromCache = true; }
+      else {
+        let crashed = cachedResult !== undefined && "crashed" in cachedResult ? cachedResult.crashed : null;
+        if (crashed === null) {
+          live[f.language] ??= make();
+          const adapter = live[f.language]!;
+          await adapter.init();
+          try {
+            result = adapter.parse(f.relPath, text);
+          } catch (e) {
+            crashed = (e as Error).message;
+          }
+          store.putParseCache(f.relPath, hash, code, crashed === null ? result! : { crashed });
+        }
+        if (crashed !== null) {
+          store.clearFileContents(f.relPath);
+          store.addFailure({ path: f.relPath, severity: "failed", reason: `adapter crashed: ${crashed}`, line: null });
+          store.upsertFile(f.relPath, hash, f.language, f.size, lineCount);
+          continue;
+        }
       }
       // One transaction (one commit) per file: clearing, failures, file row and unit nodes together.
       const unitIds = store.transaction(() => {
@@ -159,7 +216,7 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
         // Unchanged content: the nodes from the run that stored this hash are already there; only the ids are needed.
         return insertUnits(store, f.relPath, f.language, result, { write: changed });
       });
-      if (changed) parsed++; else reused++;
+      if (changed || !fromCache) parsed++; else reused++;
       files.set(f.relPath, { relPath: f.relPath, fileNodeId: fileNodeId(f.relPath), language: f.language, result, unitIds });
       if ((parsed + reused) % 200 === 0) progress(`parsed ${parsed + reused}/${walk.files.length}`);
     }
@@ -225,6 +282,10 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
       coverage: { status: failures.some((f) => f.severity === "failed") || unsupported.length ? "partial" : "complete", limitations },
     };
     if (extractedFrom) report.extractedFrom = extractedFrom;
+    // Mark the committed graph as the complete result for this input (read by the no-change path above). Written in the
+    // same transaction as the graph, so a killed run never leaves a mark beside a half-written graph.
+    store.setMeta("input_fingerprint", inputFingerprint);
+    store.setMeta("last_report", JSON.stringify(report));
     store.commitOuter();
     return report;
   } finally {
