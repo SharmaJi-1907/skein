@@ -1,0 +1,10 @@
+import { readFileSync } from "node:fs";
+import { PythonAdapter } from "../src/adapters/python/index.js";
+const a = new PythonAdapter(); await a.init();
+const file = process.argv[2] ?? "tests/fixtures/f1_single_python/robot.py";
+const r = a.parse(file, readFileSync(file, "utf8"));
+console.log("NODES"); for (const n of r.nodes) console.log(` ${n.kind.padEnd(11)} ${n.qualifiedName.padEnd(22)} L${n.startLine}-${n.endLine} ${n.meta ? JSON.stringify(n.meta) : ""}`);
+console.log("IMPORTS"); for (const i of r.imports) console.log(` ${i.style.padEnd(8)} ${".".repeat(i.relativeLevel)}${i.module} names=${JSON.stringify(i.names)} aliases=${JSON.stringify(i.aliases)} L${i.line}${i.conditional ? " COND" : ""}`);
+console.log("REFS"); for (const x of r.references) console.log(` ${x.kind.padEnd(12)} ${x.fromQualifiedName.padEnd(14)} -> ${x.target.padEnd(28)} L${x.line}${x.receiver ? " recv=" + x.receiver : ""}${x.dynamic ? " DYNAMIC" : ""}${x.conditional ? " cond" : ""}`);
+console.log("EXPORTS", r.exports.join(", "));
+console.log("FAILURES", JSON.stringify(r.failures));

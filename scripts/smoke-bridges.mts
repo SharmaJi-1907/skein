@@ -1,0 +1,13 @@
+import { indexWorkspace } from "../src/application/index.js";
+import { openIndex, listBridges, impactReport, findSymbol } from "../src/application/query.js";
+const root = process.argv[2] ?? "tests/fixtures/f9_bridges";
+const rep = await indexWorkspace(root, { reset: true });
+console.log("bridges:", rep.bridges);
+const store = await openIndex(root);
+for (const b of listBridges(store)) console.log(`  ${(b.edge.meta?.bridge as string).padEnd(6)} ${b.source.qualifiedName.padEnd(22)} (${b.source.path}:${b.edge.anchor?.startLine}) -> ${b.target?.qualifiedName.padEnd(16)} (${b.target?.path})  '${b.edge.rawTarget}'  [${b.edge.confidence}/${b.edge.authority}]\n         ${b.edge.reason}`);
+console.log("entry/exit facts:");
+for (const f of store.listFacts()) if (f.category === "entry_points" || f.category === "exit_points") console.log(`  ${f.category.padEnd(12)} ${f.key.padEnd(18)} ${f.value}  ${f.path}:${f.line}`);
+const rf = findSymbol(store, "receive_frame")[0]!;
+const imp = impactReport(store, rf.id, "backward", 12)!;
+console.log("impact of receive_frame:", "refused" in imp ? imp : imp.hops.map((h) => `${h.node.qualifiedName}:${h.pathConfidence}:${h.via.kind}`));
+store.close();
