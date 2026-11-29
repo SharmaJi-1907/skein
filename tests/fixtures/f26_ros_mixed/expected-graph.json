@@ -1,0 +1,290 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<cpp-stdlib>",
+   "path": "<cpp-stdlib>"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "file",
+   "q": "firmware/blink.ino",
+   "path": "firmware/blink.ino"
+  },
+  {
+   "kind": "function",
+   "q": "loop",
+   "path": "firmware/blink.ino"
+  },
+  {
+   "kind": "function",
+   "q": "setup",
+   "path": "firmware/blink.ino"
+  },
+  {
+   "kind": "global",
+   "q": "LED",
+   "path": "firmware/blink.ino"
+  },
+  {
+   "kind": "file",
+   "q": "firmware/motor.c",
+   "path": "firmware/motor.c"
+  },
+  {
+   "kind": "function",
+   "q": "clamp_speed",
+   "path": "firmware/motor.c"
+  },
+  {
+   "kind": "function",
+   "q": "firmware_poll",
+   "path": "firmware/motor.c"
+  },
+  {
+   "kind": "function",
+   "q": "motor_init",
+   "path": "firmware/motor.c"
+  },
+  {
+   "kind": "function",
+   "q": "motor_set_speed",
+   "path": "firmware/motor.c"
+  },
+  {
+   "kind": "file",
+   "q": "firmware/motor.h",
+   "path": "firmware/motor.h"
+  },
+  {
+   "kind": "global",
+   "q": "MOTOR_H",
+   "path": "firmware/motor.h"
+  },
+  {
+   "kind": "file",
+   "q": "firmware/sensor.cpp",
+   "path": "firmware/sensor.cpp"
+  },
+  {
+   "kind": "function",
+   "q": "sensor_read",
+   "path": "firmware/sensor.cpp"
+  },
+  {
+   "kind": "global",
+   "q": "last_value",
+   "path": "firmware/sensor.cpp"
+  },
+  {
+   "kind": "class",
+   "q": "MotorNode",
+   "path": "ros/src/motor_node.cpp"
+  },
+  {
+   "kind": "file",
+   "q": "ros/src/motor_node.cpp",
+   "path": "ros/src/motor_node.cpp"
+  },
+  {
+   "kind": "function",
+   "q": "main",
+   "path": "ros/src/motor_node.cpp"
+  },
+  {
+   "kind": "method",
+   "q": "MotorNode.MotorNode",
+   "path": "ros/src/motor_node.cpp"
+  },
+  {
+   "kind": "method",
+   "q": "MotorNode.on_cmd",
+   "path": "ros/src/motor_node.cpp"
+  },
+  {
+   "kind": "method",
+   "q": "MotorNode.publish_reading",
+   "path": "ros/src/motor_node.cpp"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "MotorNode.MotorNode",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "MotorNode.MotorNode",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "MotorNode.MotorNode",
+   "target": "MotorNode.on_cmd",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "MotorNode.MotorNode",
+   "target": "MotorNode.publish_reading",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "MotorNode.MotorNode",
+   "target": "motor_init",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "MotorNode.on_cmd",
+   "target": "motor_set_speed",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "MotorNode.publish_reading",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "MotorNode.publish_reading",
+   "target": "sensor_read",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "firmware_poll",
+   "target": "sensor_read",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "loop",
+   "target": "motor_set_speed",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "loop",
+   "target": "sensor_read",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "motor_init",
+   "target": "motor_set_speed",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "motor_set_speed",
+   "target": "clamp_speed",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "setup",
+   "target": "motor_init",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "firmware/blink.ino",
+   "target": "firmware/motor.h",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "firmware/motor.c",
+   "target": "firmware/motor.h",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "firmware/sensor.cpp",
+   "target": "firmware/motor.h",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "ros/src/motor_node.cpp",
+   "target": "firmware/motor.h",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "MotorNode",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "reads_global",
+   "source": "loop",
+   "target": "LED",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "sensor_read",
+   "target": "last_value",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "setup",
+   "target": "LED",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "ros/src/motor_node.cpp",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "ros/src/motor_node.cpp",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "ros/src/motor_node.cpp",
+   "target": "<cpp-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "ros/src/motor_node.cpp",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "ros/src/motor_node.cpp",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

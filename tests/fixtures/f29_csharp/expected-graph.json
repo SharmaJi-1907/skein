@@ -1,0 +1,327 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<dotnet-stdlib>",
+   "path": "<dotnet-stdlib>"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "class",
+   "q": "OrdersController",
+   "path": "src/Shop.Api/Controllers/OrdersController.cs"
+  },
+  {
+   "kind": "file",
+   "q": "src/Shop.Api/Controllers/OrdersController.cs",
+   "path": "src/Shop.Api/Controllers/OrdersController.cs"
+  },
+  {
+   "kind": "method",
+   "q": "OrdersController.Get",
+   "path": "src/Shop.Api/Controllers/OrdersController.cs"
+  },
+  {
+   "kind": "method",
+   "q": "OrdersController.Log",
+   "path": "src/Shop.Api/Controllers/OrdersController.cs"
+  },
+  {
+   "kind": "method",
+   "q": "OrdersController.OrdersController",
+   "path": "src/Shop.Api/Controllers/OrdersController.cs"
+  },
+  {
+   "kind": "method",
+   "q": "OrdersController.Post",
+   "path": "src/Shop.Api/Controllers/OrdersController.cs"
+  },
+  {
+   "kind": "file",
+   "q": "src/Shop.Api/GlobalUsings.cs",
+   "path": "src/Shop.Api/GlobalUsings.cs"
+  },
+  {
+   "kind": "file",
+   "q": "src/Shop.Api/Program.cs",
+   "path": "src/Shop.Api/Program.cs"
+  },
+  {
+   "kind": "function",
+   "q": "Run",
+   "path": "src/Shop.Api/Program.cs"
+  },
+  {
+   "kind": "global",
+   "q": "service",
+   "path": "src/Shop.Api/Program.cs"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "src/Shop.Api/Program.cs"
+  },
+  {
+   "kind": "class",
+   "q": "Receipts",
+   "path": "src/Shop.Api/Receipts.cs"
+  },
+  {
+   "kind": "file",
+   "q": "src/Shop.Api/Receipts.cs",
+   "path": "src/Shop.Api/Receipts.cs"
+  },
+  {
+   "kind": "method",
+   "q": "Receipts.Sum",
+   "path": "src/Shop.Api/Receipts.cs"
+  },
+  {
+   "kind": "file",
+   "q": "src/Shop.Api/Shop.Api.csproj",
+   "path": "src/Shop.Api/Shop.Api.csproj"
+  },
+  {
+   "kind": "class",
+   "q": "Order",
+   "path": "src/Shop.Core/Models/Order.cs"
+  },
+  {
+   "kind": "file",
+   "q": "src/Shop.Core/Models/Order.cs",
+   "path": "src/Shop.Core/Models/Order.cs"
+  },
+  {
+   "kind": "method",
+   "q": "Order.Total",
+   "path": "src/Shop.Core/Models/Order.cs"
+  },
+  {
+   "kind": "class",
+   "q": "IOrderService",
+   "path": "src/Shop.Core/Services/IOrderService.cs"
+  },
+  {
+   "kind": "file",
+   "q": "src/Shop.Core/Services/IOrderService.cs",
+   "path": "src/Shop.Core/Services/IOrderService.cs"
+  },
+  {
+   "kind": "method",
+   "q": "IOrderService.Find",
+   "path": "src/Shop.Core/Services/IOrderService.cs"
+  },
+  {
+   "kind": "class",
+   "q": "OrderService",
+   "path": "src/Shop.Core/Services/OrderService.Pricing.cs"
+  },
+  {
+   "kind": "file",
+   "q": "src/Shop.Core/Services/OrderService.Pricing.cs",
+   "path": "src/Shop.Core/Services/OrderService.Pricing.cs"
+  },
+  {
+   "kind": "method",
+   "q": "OrderService.Audit",
+   "path": "src/Shop.Core/Services/OrderService.Pricing.cs"
+  },
+  {
+   "kind": "method",
+   "q": "OrderService.Price",
+   "path": "src/Shop.Core/Services/OrderService.Pricing.cs"
+  },
+  {
+   "kind": "class",
+   "q": "OrderService",
+   "path": "src/Shop.Core/Services/OrderService.cs"
+  },
+  {
+   "kind": "file",
+   "q": "src/Shop.Core/Services/OrderService.cs",
+   "path": "src/Shop.Core/Services/OrderService.cs"
+  },
+  {
+   "kind": "method",
+   "q": "OrderService.Find",
+   "path": "src/Shop.Core/Services/OrderService.cs"
+  },
+  {
+   "kind": "class",
+   "q": "Guard",
+   "path": "src/Shop.Core/Util/Guard.cs"
+  },
+  {
+   "kind": "file",
+   "q": "src/Shop.Core/Util/Guard.cs",
+   "path": "src/Shop.Core/Util/Guard.cs"
+  },
+  {
+   "kind": "method",
+   "q": "Guard.NotNull",
+   "path": "src/Shop.Core/Util/Guard.cs"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "OrderService",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "OrderService.Find",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "Run",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "IOrderService.Find",
+   "target": "OrderService.Find",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrderService.Audit",
+   "target": "Order.Total",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrderService.Find",
+   "target": "Guard.NotNull",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrderService.Find",
+   "target": "Order",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrderService.Find",
+   "target": "OrderService.Audit",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrderService.Price",
+   "target": "Order.Total",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrdersController",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrdersController.Get",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrdersController.Get",
+   "target": "IOrderService.Find",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrdersController.Post",
+   "target": "<dotnet-stdlib>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrdersController.Post",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "OrdersController.Post",
+   "target": "OrdersController.Log",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Receipts.Sum",
+   "target": "Order.Total",
+   "confidence": "probable"
+  },
+  {
+   "kind": "imports",
+   "source": "src/Shop.Api/Controllers/OrdersController.cs",
+   "target": "src/Shop.Core/Services",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/Shop.Api/GlobalUsings.cs",
+   "target": "src/Shop.Core/Models",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/Shop.Api/Program.cs",
+   "target": "src/Shop.Core/Services",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/Shop.Core/Services/IOrderService.cs",
+   "target": "src/Shop.Core/Models",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/Shop.Core/Services/OrderService.Pricing.cs",
+   "target": "src/Shop.Core/Models",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/Shop.Core/Services/OrderService.cs",
+   "target": "src/Shop.Core/Models",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/Shop.Core/Services/OrderService.cs",
+   "target": "src/Shop.Core/Util/Guard.cs",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "OrderService",
+   "target": "IOrderService",
+   "confidence": "probable"
+  },
+  {
+   "kind": "inherits",
+   "source": "OrdersController",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/Shop.Api/Controllers/OrdersController.cs",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

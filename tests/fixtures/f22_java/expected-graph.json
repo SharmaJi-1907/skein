@@ -1,0 +1,421 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<jvm-stdlib>",
+   "path": "<jvm-stdlib>"
+  },
+  {
+   "kind": "class",
+   "q": "Item",
+   "path": "src/main/java/com/shop/model/Item.java"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/java/com/shop/model/Item.java",
+   "path": "src/main/java/com/shop/model/Item.java"
+  },
+  {
+   "kind": "method",
+   "q": "Item.Item",
+   "path": "src/main/java/com/shop/model/Item.java"
+  },
+  {
+   "kind": "method",
+   "q": "Item.getName",
+   "path": "src/main/java/com/shop/model/Item.java"
+  },
+  {
+   "kind": "method",
+   "q": "Item.getPrice",
+   "path": "src/main/java/com/shop/model/Item.java"
+  },
+  {
+   "kind": "class",
+   "q": "Priced",
+   "path": "src/main/java/com/shop/model/Priced.java"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/java/com/shop/model/Priced.java",
+   "path": "src/main/java/com/shop/model/Priced.java"
+  },
+  {
+   "kind": "method",
+   "q": "Priced.total",
+   "path": "src/main/java/com/shop/model/Priced.java"
+  },
+  {
+   "kind": "class",
+   "q": "Audit",
+   "path": "src/main/java/com/shop/service/Audit.java"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/java/com/shop/service/Audit.java",
+   "path": "src/main/java/com/shop/service/Audit.java"
+  },
+  {
+   "kind": "method",
+   "q": "Audit.record",
+   "path": "src/main/java/com/shop/service/Audit.java"
+  },
+  {
+   "kind": "class",
+   "q": "Cart",
+   "path": "src/main/java/com/shop/service/Cart.java"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/java/com/shop/service/Cart.java",
+   "path": "src/main/java/com/shop/service/Cart.java"
+  },
+  {
+   "kind": "method",
+   "q": "Cart.add",
+   "path": "src/main/java/com/shop/service/Cart.java"
+  },
+  {
+   "kind": "method",
+   "q": "Cart.describe",
+   "path": "src/main/java/com/shop/service/Cart.java"
+  },
+  {
+   "kind": "method",
+   "q": "Cart.total",
+   "path": "src/main/java/com/shop/service/Cart.java"
+  },
+  {
+   "kind": "method",
+   "q": "Cart.touch",
+   "path": "src/main/java/com/shop/service/Cart.java"
+  },
+  {
+   "kind": "class",
+   "q": "DiscountCart",
+   "path": "src/main/java/com/shop/service/DiscountCart.java"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/java/com/shop/service/DiscountCart.java",
+   "path": "src/main/java/com/shop/service/DiscountCart.java"
+  },
+  {
+   "kind": "method",
+   "q": "DiscountCart.addAll",
+   "path": "src/main/java/com/shop/service/DiscountCart.java"
+  },
+  {
+   "kind": "method",
+   "q": "DiscountCart.total",
+   "path": "src/main/java/com/shop/service/DiscountCart.java"
+  },
+  {
+   "kind": "class",
+   "q": "Money",
+   "path": "src/main/java/com/shop/util/Money.java"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/java/com/shop/util/Money.java",
+   "path": "src/main/java/com/shop/util/Money.java"
+  },
+  {
+   "kind": "method",
+   "q": "Money.Money",
+   "path": "src/main/java/com/shop/util/Money.java"
+  },
+  {
+   "kind": "method",
+   "q": "Money.add",
+   "path": "src/main/java/com/shop/util/Money.java"
+  },
+  {
+   "kind": "method",
+   "q": "Money.format",
+   "path": "src/main/java/com/shop/util/Money.java"
+  },
+  {
+   "kind": "class",
+   "q": "CartController",
+   "path": "src/main/java/com/shop/web/CartController.java"
+  },
+  {
+   "kind": "file",
+   "q": "src/main/java/com/shop/web/CartController.java",
+   "path": "src/main/java/com/shop/web/CartController.java"
+  },
+  {
+   "kind": "function",
+   "q": "CartController.add.run",
+   "path": "src/main/java/com/shop/web/CartController.java"
+  },
+  {
+   "kind": "method",
+   "q": "CartController.add",
+   "path": "src/main/java/com/shop/web/CartController.java"
+  },
+  {
+   "kind": "method",
+   "q": "CartController.log",
+   "path": "src/main/java/com/shop/web/CartController.java"
+  },
+  {
+   "kind": "method",
+   "q": "CartController.main",
+   "path": "src/main/java/com/shop/web/CartController.java"
+  },
+  {
+   "kind": "method",
+   "q": "CartController.total",
+   "path": "src/main/java/com/shop/web/CartController.java"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "Cart",
+   "target": "<jvm-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart",
+   "target": "Audit",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.add",
+   "target": "<jvm-stdlib>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.add",
+   "target": "Audit.record",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.add",
+   "target": "Cart.touch",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.add",
+   "target": "Item.getName",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.describe",
+   "target": "Cart.total",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.describe",
+   "target": "Money.format",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.total",
+   "target": "DiscountCart.total",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Cart.total",
+   "target": "Item.getPrice",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "CartController",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "CartController",
+   "target": "Cart",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "CartController.add",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "CartController.add",
+   "target": "Cart.add",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "CartController.add",
+   "target": "Item",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "CartController.add.run",
+   "target": "CartController.log",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "CartController.main",
+   "target": "?CartController(...).total",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "CartController.main",
+   "target": "CartController",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "CartController.total",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "CartController.total",
+   "target": "Cart.total",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "DiscountCart.addAll",
+   "target": "<jvm-stdlib>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "DiscountCart.addAll",
+   "target": "Cart.add",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "DiscountCart.total",
+   "target": "Cart.total",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "DiscountCart.total",
+   "target": "Money.add",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Money.add",
+   "target": "Money.add",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Priced.total",
+   "target": "Cart.total",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Priced.total",
+   "target": "DiscountCart.total",
+   "confidence": "probable"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/java/com/shop/service/Cart.java",
+   "target": "src/main/java/com/shop/model",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/java/com/shop/service/Cart.java",
+   "target": "src/main/java/com/shop/util/Money.java",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/java/com/shop/service/DiscountCart.java",
+   "target": "src/main/java/com/shop/util/Money.java",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/java/com/shop/web/CartController.java",
+   "target": "src/main/java/com/shop/model/Item.java",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main/java/com/shop/web/CartController.java",
+   "target": "src/main/java/com/shop/service/Cart.java",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "Cart",
+   "target": "Priced",
+   "confidence": "probable"
+  },
+  {
+   "kind": "inherits",
+   "source": "DiscountCart",
+   "target": "Cart",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main/java/com/shop/service/Cart.java",
+   "target": "<jvm-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main/java/com/shop/service/Cart.java",
+   "target": "<jvm-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main/java/com/shop/web/CartController.java",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main/java/com/shop/web/CartController.java",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main/java/com/shop/web/CartController.java",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main/java/com/shop/web/CartController.java",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

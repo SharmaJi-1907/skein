@@ -1,0 +1,203 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<jvm-stdlib>",
+   "path": "<jvm-stdlib>"
+  },
+  {
+   "kind": "class",
+   "q": "Analytics",
+   "path": "app/src/main/java/com/demo/Analytics.java"
+  },
+  {
+   "kind": "file",
+   "q": "app/src/main/java/com/demo/Analytics.java",
+   "path": "app/src/main/java/com/demo/Analytics.java"
+  },
+  {
+   "kind": "method",
+   "q": "Analytics.track",
+   "path": "app/src/main/java/com/demo/Analytics.java"
+  },
+  {
+   "kind": "class",
+   "q": "Greeter",
+   "path": "app/src/main/java/com/demo/Greeter.kt"
+  },
+  {
+   "kind": "file",
+   "q": "app/src/main/java/com/demo/Greeter.kt",
+   "path": "app/src/main/java/com/demo/Greeter.kt"
+  },
+  {
+   "kind": "function",
+   "q": "format",
+   "path": "app/src/main/java/com/demo/Greeter.kt"
+  },
+  {
+   "kind": "method",
+   "q": "Greeter.greet",
+   "path": "app/src/main/java/com/demo/Greeter.kt"
+  },
+  {
+   "kind": "class",
+   "q": "Logger",
+   "path": "app/src/main/java/com/demo/Logger.java"
+  },
+  {
+   "kind": "file",
+   "q": "app/src/main/java/com/demo/Logger.java",
+   "path": "app/src/main/java/com/demo/Logger.java"
+  },
+  {
+   "kind": "method",
+   "q": "Logger.log",
+   "path": "app/src/main/java/com/demo/Logger.java"
+  },
+  {
+   "kind": "class",
+   "q": "MainActivity",
+   "path": "app/src/main/java/com/demo/MainActivity.java"
+  },
+  {
+   "kind": "file",
+   "q": "app/src/main/java/com/demo/MainActivity.java",
+   "path": "app/src/main/java/com/demo/MainActivity.java"
+  },
+  {
+   "kind": "method",
+   "q": "MainActivity.onButton",
+   "path": "app/src/main/java/com/demo/MainActivity.java"
+  },
+  {
+   "kind": "method",
+   "q": "MainActivity.onCreate",
+   "path": "app/src/main/java/com/demo/MainActivity.java"
+  },
+  {
+   "kind": "class",
+   "q": "UserStore",
+   "path": "app/src/main/java/com/demo/data/UserStore.kt"
+  },
+  {
+   "kind": "file",
+   "q": "app/src/main/java/com/demo/data/UserStore.kt",
+   "path": "app/src/main/java/com/demo/data/UserStore.kt"
+  },
+  {
+   "kind": "method",
+   "q": "UserStore.load",
+   "path": "app/src/main/java/com/demo/data/UserStore.kt"
+  },
+  {
+   "kind": "method",
+   "q": "UserStore.name",
+   "path": "app/src/main/java/com/demo/data/UserStore.kt"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "Analytics.track",
+   "target": "Logger.log",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "Greeter.greet",
+   "target": "format",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "MainActivity",
+   "target": "UserStore",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "MainActivity.onButton",
+   "target": "Analytics.track",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "MainActivity.onCreate",
+   "target": "<jvm-stdlib>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "MainActivity.onCreate",
+   "target": "?findViewById(...).setOnClickListener",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "MainActivity.onCreate",
+   "target": "Greeter",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "MainActivity.onCreate",
+   "target": "Greeter.greet",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "MainActivity.onCreate",
+   "target": "MainActivity.onButton",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "MainActivity.onCreate",
+   "target": "UserStore.load",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "MainActivity.onCreate",
+   "target": "UserStore.name",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "UserStore.load",
+   "target": "Logger.log",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "app/src/main/java/com/demo/MainActivity.java",
+   "target": "app/src/main/java/com/demo/data/UserStore.kt",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "app/src/main/java/com/demo/data/UserStore.kt",
+   "target": "app/src/main/java/com/demo/Logger.java",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "MainActivity",
+   "target": "<jvm-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "app/src/main/java/com/demo/MainActivity.java",
+   "target": "<jvm-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "app/src/main/java/com/demo/MainActivity.java",
+   "target": "<jvm-stdlib>",
+   "confidence": "certain"
+  }
+ ]
+}
