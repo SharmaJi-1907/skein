@@ -5,7 +5,7 @@ import type { RawArg, RawReference } from "../adapters/contract.js";
 import { edgeId } from "../domain/ids.js";
 import type { GraphEdge } from "../domain/kinds.js";
 import { CATALOG, CLASS_PREFIXES, MOUNTS, ROUTER_CTORS, type ArgPos, type BridgeKind, type CatalogRow } from "./catalog.js";
-import { configSides, curlSides, executableSources, launchNodes, nextRoute, tableSides, type TextSide } from "./text.js";
+import { configSides, curlSides, executableSources, launchNodes, lineIndex, nextRoute, tableSides, type TextSide } from "./text.js";
 
 export type { BridgeKind } from "./catalog.js";
 
@@ -259,7 +259,8 @@ function link(store: GraphStore, sides: Side[], dynamic: DynamicIdentifier[]): B
 /** ROS and MQTT/queue sides are both topic buses; `subscribe` and `publish` names are shared between them, so the topic family matches across the two labels. */
 function sameFamily(a: BridgeKind, b: BridgeKind): boolean { return a === b || ((a === "ros" || a === "queue") && (b === "ros" || b === "queue")); }
 
-function matches(p: Side, c: Side): boolean {
+/** Does consumer side `c` reach provider side `p`? Exported for the matcher's tests. */
+export function matches(p: Side, c: Side): boolean {
   if (!sameFamily(p.kind, c.kind)) return false;
   if (p.kind === "http") {
     if (c.outbound) return false; // a third-party host is not this project's server, whatever its path
@@ -267,7 +268,9 @@ function matches(p: Side, c: Side): boolean {
     if (p.method && c.method && p.method !== c.method) return false;
     // A route made only of parameters (`/<lang>/<path:url>`, `/{id}`) matches almost any path: never matched by identifier.
     if (p.identifier !== "/" && !hasLiteralSegment(p.identifier)) return false;
-    return p.ci ? new RegExp(routeRegex(p.identifier).source, "i").test(c.identifier) : routeRegex(p.identifier).test(c.identifier);
+    if (p.identifier.length > MAX_IDENT || c.identifier.length > MAX_IDENT) return false; // never a real route; bounds the matcher's work
+    const pat = routePattern(p.identifier);
+    return pat !== null && patternMatch(pat, c.identifier, !!p.ci);
   }
   if (p.kind === "config" || p.kind === "db") return p.kind === c.kind && sameTable(p.identifier, c.identifier);
   // topic family: same bus; services only match services; exact (EC-75, case-sensitive) or by the bus's wildcard syntax
@@ -275,22 +278,122 @@ function matches(p: Side, c: Side): boolean {
   const pm = p.method ?? "topic", cm = c.method ?? "topic";
   if ((pm === "service") !== (cm === "service")) return false;
   if (p.identifier === c.identifier) return true;
-  if (c.bus === "mqtt" || c.bus === undefined) return mqttWildcard(c.identifier).test(p.identifier);
-  if (c.bus === "nats") return natsWildcard(c.identifier).test(p.identifier);
-  if (c.bus === "redis" && /[*?]/.test(c.identifier)) return globRegex(c.identifier).test(p.identifier);
+  if (p.identifier.length > MAX_IDENT || c.identifier.length > MAX_IDENT) return false;
+  if (c.bus === "mqtt" || c.bus === undefined) { const pat = mqttPattern(c.identifier); return pat !== null && patternMatch(pat, p.identifier, false); }
+  if (c.bus === "nats") return natsMatch(c.identifier, p.identifier);
+  if (c.bus === "redis" && /[*?]/.test(c.identifier)) return patternMatch(globPattern(c.identifier), p.identifier, false);
   return false;
 }
 
-/** Flask `<int:id>`, FastAPI `{id}`, Express/NestJS `:id`, Django `<slug>` all become one path segment (EC-68). */
-const routeCache = new Map<string, RegExp>();
-function routeRegex(route: string): RegExp {
-  let r = routeCache.get(route); if (r) return r;
-  const esc = route.replace(/[.*+?^${}()|[\]\\]/g, (m) => "\\" + m)
-    .replace(/\\\{[^}]*\\\}/g, "[^/]+")      // {id}
-    .replace(/<path:[^>]*>/g, ".+")           // Django <path:rest> spans segments
-    .replace(/<[^>]*>/g, "[^/]+")             // <int:id>
-    .replace(/:[A-Za-z_][\w]*/g, "[^/]+");    // :id
-  r = new RegExp(`^${esc}$`); routeCache.set(route, r); return r;
+// ------------------------------------------------------------------ linear-time identifier patterns
+//
+// Routes and topic wildcards used to be compiled to regular expressions (`<path:x>` → `.+`, `*` → `.*`, `+` → `[^/]+`).
+// Several such wildcards in one pattern backtrack exponentially (or as a high power of the length) on a path that almost
+// matches, and both the pattern and the path are text of the analysed project. The same patterns are now matched by a
+// Thompson NFA simulation, O(pattern × subject) whatever the input, with exactly the regular expressions' semantics.
+
+/** Routes, channels and topics longer than this are never matched by pattern (no real one comes close). */
+const MAX_IDENT = 2048;
+/** Pattern element: a UTF-16 code unit (≥ 0) or a class: one char other than "/" (`[^/]`), or any char but a line terminator (`.`). */
+const SEG = -1, ANY = -2;
+interface Pattern { code: Int32Array; star: Uint8Array; literal: boolean }
+
+function compilePattern(elems: { c: number; star?: boolean }[]): Pattern {
+  const code = new Int32Array(elems.length), star = new Uint8Array(elems.length);
+  elems.forEach((e, i) => { code[i] = e.c; star[i] = e.star ? 1 : 0; });
+  return { code, star, literal: elems.every((e) => e.c >= 0) };
+}
+/** One-or-more of a class, as the regex `X+` = `X X*`. */
+const plus = (c: number) => [{ c }, { c, star: true }];
+const lits = (s: string) => [...Array(s.length).keys()].map((i) => ({ c: s.charCodeAt(i) }));
+
+/** Canonicalize of a non-unicode case-insensitive RegExp (ECMA-262): the upper case of a char, unless that is not one char or maps non-ASCII to ASCII. */
+function canon(c: number): number {
+  const u = String.fromCharCode(c).toUpperCase();
+  if (u.length !== 1) return c;
+  const uc = u.charCodeAt(0);
+  return c >= 128 && uc < 128 ? c : uc;
+}
+function isLineTerminator(ch: number): boolean { return ch === 10 || ch === 13 || ch === 0x2028 || ch === 0x2029; }
+function accepts(code: number, ch: number, ci: boolean): boolean {
+  if (code >= 0) return code === ch || (ci && canon(code) === canon(ch));
+  return code === SEG ? ch !== 47 : !isLineTerminator(ch);
+}
+
+/** Does the whole subject match the pattern (anchored at both ends, like `^…$`)? O(|pattern| × |subject|). */
+function patternMatch(p: Pattern, s: string, ci: boolean): boolean {
+  const m = p.code.length;
+  if (p.literal) {
+    if (s.length !== m) return false;
+    for (let i = 0; i < m; i++) if (!accepts(p.code[i]!, s.charCodeAt(i), ci)) return false;
+    return true;
+  }
+  let cur = new Uint8Array(m + 1), nxt = new Uint8Array(m + 1);
+  const closure = (a: Uint8Array) => { for (let j = 0; j < m; j++) if (a[j] && p.star[j]) a[j + 1] = 1; };
+  cur[0] = 1; closure(cur);
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i);
+    nxt.fill(0); let alive = false;
+    for (let j = 0; j < m; j++) {
+      if (!cur[j] || !accepts(p.code[j]!, ch, ci)) continue;
+      if (p.star[j]) nxt[j] = 1; else nxt[j + 1] = 1;
+      alive = true;
+    }
+    if (!alive) return false;
+    closure(nxt);
+    const t = cur; cur = nxt; nxt = t;
+  }
+  return cur[m] === 1;
+}
+
+/**
+ * Flask `<int:id>`, FastAPI `{id}`, Express/NestJS `:id`, Django `<slug>` all become one path segment (EC-68); Django
+ * `<path:rest>` spans segments. The rewriting steps (and their order) are those of the former regular expression, applied
+ * with placeholder characters:  for one segment (`[^/]+`),  for the rest of the path (`.+`).
+ */
+const routeCache = new Map<string, Pattern | null>();
+function routePattern(route: string): Pattern | null {
+  if (routeCache.has(route)) return routeCache.get(route)!;
+  let r: Pattern | null = null;
+  if (!/[]/.test(route)) {
+    const s = route.replace(/\{[^}]*\}/g, "")   // {id}
+      .replace(/<path:[^>]*>/g, "")              // Django <path:rest> spans segments
+      .replace(/<[^>]*>/g, "")                   // <int:id>
+      .replace(/:[A-Za-z_][\w]*/g, "");          // :id
+    r = compilePattern([...s].flatMap((ch) => ch === "" ? plus(SEG) : ch === "" ? plus(ANY) : lits(ch)));
+  }
+  routeCache.set(route, r); return r;
+}
+/** MQTT: `+` is one level (`[^/]+`, wherever it is written), a final `#` the rest (`.*`); without either, the topic is literal. */
+function mqttPattern(sub: string): Pattern | null {
+  if (!/[+#]/.test(sub)) return null; // literal: only an equal topic matches, checked by the caller
+  const elems: { c: number; star?: boolean }[] = [];
+  for (let i = 0; i < sub.length; i++) {
+    const ch = sub[i]!;
+    if (ch === "+") elems.push(...plus(SEG));
+    else if (ch === "#" && i === sub.length - 1) elems.push({ c: ANY, star: true });
+    else elems.push({ c: sub.charCodeAt(i) });
+  }
+  return compilePattern(elems);
+}
+/** Redis PSUBSCRIBE glob: `*` any run, `?` one char; everything else literal (`[...]` and `\` are not interpreted). */
+function globPattern(g: string): Pattern {
+  return compilePattern([...Array(g.length).keys()].map((i) => g[i] === "*" ? { c: ANY, star: true } : g[i] === "?" ? { c: ANY } : { c: g.charCodeAt(i) }));
+}
+/** NATS subjects: `*` is exactly one non-empty token; `>` is one or more tokens and only valid as the last token. */
+function natsMatch(sub: string, subject: string): boolean {
+  const s = sub.split("."), t = subject.split(".");
+  for (let i = 0; i < s.length; i++) {
+    const tok = s[i]!;
+    if (tok === ">") {
+      if (i !== s.length - 1 || i >= t.length) return false;
+      const rest = t.slice(i).join(".");
+      return rest.length > 0 && ![...rest].some((ch) => isLineTerminator(ch.charCodeAt(0)));
+    }
+    if (i >= t.length) return false;
+    if (tok === "*" ? t[i] === "" : tok !== t[i]) return false;
+  }
+  return s.length === t.length;
 }
 function hasLiteralSegment(route: string): boolean {
   return route.split("/").some((seg) => seg !== "" && !/^(\{[^}]*\}|<[^>]*>|:[A-Za-z_]\w*)$/.test(seg));
@@ -301,16 +404,6 @@ function sameTable(a: string, b: string): boolean {
   if (a === b) return true;
   const la = a.split(".").pop()!, lb = b.split(".").pop()!;
   return la === lb && (a.includes(".") !== b.includes("."));
-}
-function natsWildcard(sub: string): RegExp {
-  const esc = sub.split(".").map((t) => t === "*" ? "[^.]+" : t === ">" ? ".+" : t.replace(/[.*+?^${}()|[\]\\]/g, (m) => "\\" + m)).join("\\.");
-  return new RegExp(`^${esc}$`);
-}
-function globRegex(g: string): RegExp { return new RegExp("^" + g.replace(/[.+^${}()|[\]\\]/g, (m) => "\\" + m).replace(/\*/g, ".*").replace(/\?/g, ".") + "$"); }
-function mqttWildcard(sub: string): RegExp {
-  if (!/[+#]/.test(sub)) return new RegExp(`^${sub.replace(/[.*+?^${}()|[\]\\]/g, (m) => "\\" + m)}$`);
-  const esc = sub.replace(/[.*?^${}()|[\]\\]/g, (m) => "\\" + m).replace(/\+/g, "[^/]+").replace(/#$/, ".*");
-  return new RegExp(`^${esc}$`);
 }
 export function normPath(p: string): string {
   let out = p.split("?")[0]!.split("#")[0]!.replace(/\/{2,}/g, "/");
@@ -577,6 +670,7 @@ class RouteComposer {
   private classPrefix = new Map<string, string | null>();  // file#Class → prefix
   private djangoMounts = new Map<string, Mount[]>();       // urls file → includes of it
   private djangoFiles = new Set<string>();
+  private makerLines = new Map<string, Set<number>>();       // file\0var\0init → lines where the var is assigned by init(...)
 
   constructor(private ctx: Ctx) {
     for (const f of ctx.files.values()) {
@@ -603,7 +697,7 @@ class RouteComposer {
           // a chain on a fresh router, `const api = Router().use(a).use(b)` / `export default Router().use("/api", api)`:
           // the router is what the declaration binds, or the module's default export
           if (ref.dynamic && /^\w+\(\.\.\.\)(\.use\(\.\.\.\))*\.use$/.test(ref.target)) {
-            const lineText = ctx.texts.get(f.relPath)?.split("\n")[ref.line - 1] ?? "";
+            const lineText = ctx.linesOf(f.relPath)?.[ref.line - 1] ?? "";
             parentVar = globalsAt.get(ref.line) ?? (/^\s*(export\s+default|module\.exports\s*=)/.test(lineText) ? "<default>" : null);
             if (!parentVar) continue;
           }
@@ -686,9 +780,15 @@ class RouteComposer {
     if (makers.length > 1) {
       const v = ref.target.split(".")[0]!;
       const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const text = this.ctx.texts.get(f.relPath) ?? "";
-      const lines = new Set<number>();
-      for (const m of text.matchAll(new RegExp(`(^|[^\\w.$])${esc(v)}\\s*:?=\\s*${esc(init)}\\s*\\(`, "gm"))) lines.add(text.slice(0, m.index! + m[1]!.length).split("\n").length);
+      const key = `${f.relPath}\0${v}\0${init}`;
+      let lines = this.makerLines.get(key);
+      if (!lines) {
+        const text = this.ctx.texts.get(f.relPath) ?? "";
+        const lineAt = lineIndex(text);
+        lines = new Set<number>();
+        for (const m of text.matchAll(new RegExp(`(^|[^\\w.$])${esc(v)}\\s*:?=\\s*${esc(init)}\\s*\\(`, "gm"))) lines.add(lineAt(m.index! + m[1]!.length));
+        this.makerLines.set(key, lines);
+      }
       const bound = makers.filter((m) => lines.has(m.line));
       if (bound.length) makers = bound;
     }
@@ -755,6 +855,14 @@ class Ctx {
   private byPath: Map<string, FileRecord>;
   private valueEdgeStmt: StatementSync | undefined;
   constructor(readonly store: GraphStore, readonly files: Map<string, FileRecord>, readonly texts: Map<string, string>) { this.byPath = files; }
+
+  private lineCache = new Map<string, string[]>();
+  /** The file's text split into lines, once per file (callers ask per reference; splitting each time was quadratic). */
+  linesOf(relPath: string): string[] | undefined {
+    let l = this.lineCache.get(relPath); if (l) return l;
+    const text = this.texts.get(relPath); if (!text) return undefined;
+    l = text.split("\n"); this.lineCache.set(relPath, l); return l;
+  }
 
   unitNode(f: FileRecord, qn: string): string { return f.unitIds.get(qn) ?? f.unitIds.get("<module>") ?? f.fileNodeId; }
   nodeOf(f: FileRecord, qn: string): { id: string; qn: string } | null { const id = f.unitIds.get(qn); return id ? { id, qn } : null; }
@@ -882,8 +990,7 @@ class Ctx {
    * spans lines or the argument is absent.
    */
   argTextAt(f: FileRecord, ref: RawReference, index: number): { kind: "str" | "dyn" | "ident" | "other"; value: string } | null {
-    const text = this.texts.get(f.relPath); if (!text) return null;
-    const allLines = text.split("\n");
+    const allLines = this.linesOf(f.relPath); if (!allLines) return null;
     // a call laid out one argument per line (`rclc_publisher_init_default(\n &pub,\n &node,\n type,\n "odom")`) needs more
     // than four lines; reading stops at the closing parenthesis, so a wider window never reads past the call
     const lines = allLines.slice(ref.line - 1, ref.line + 11).join("\n");

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Security: `skein.nodePath` and `skein.enginePath` are read from user settings only (a workspace's `.vscode/settings.json` can no longer choose what the extension runs) and must be absolute paths to an existing file (`.mjs`/`.js` for the engine); anything else is logged and the bundled engine or automatic runtime discovery is used.
+
 ## 0.2.0
 
 - Tested inside VS Code 1.147, Cursor 3.22.7 and Antigravity 1.107 (isolated profiles, packaged extension).

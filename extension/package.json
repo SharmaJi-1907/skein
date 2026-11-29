@@ -79,8 +79,8 @@
         "skein.languageServer.maxFiles": { "type": "number", "default": 3000, "minimum": 0, "description": "The automatic language-server pass covers at most this many files (highest unknown counts first). The manual command has no cap." },
         "skein.languageServer.budgetSeconds": { "type": "number", "default": 120, "minimum": 5, "description": "Time budget of the automatic language-server pass." },
         "skein.languageServer.concurrency": { "type": "number", "default": 4, "minimum": 1, "maximum": 16, "description": "Files asked in parallel during the language-server pass." },
-        "skein.nodePath": { "type": "string", "default": "", "scope": "machine-overridable", "description": "Optional. A Node.js 22.5+ executable for the engine. Empty: use the editor's own runtime when it is new enough, else search PATH and nvm, fnm, volta, asdf, mise, n and Homebrew." },
-        "skein.enginePath": { "type": "string", "default": "", "scope": "machine-overridable", "description": "Optional. Path to another Skein engine entry (for development). Empty uses the engine bundled with the extension." },
+        "skein.nodePath": { "type": "string", "default": "", "scope": "machine", "description": "Optional. Absolute path of a Node.js 22.5+ executable for the engine. Read from user settings only (a workspace value is ignored). Empty: use the editor's own runtime when it is new enough, else search PATH and nvm, fnm, volta, asdf, mise, n and Homebrew." },
+        "skein.enginePath": { "type": "string", "default": "", "scope": "machine", "description": "Optional. Absolute path to another Skein engine entry, a .mjs or .js file (for development). Read from user settings only (a workspace value is ignored). Empty, or a path that is not an existing .mjs/.js file, uses the engine bundled with the extension." },
         "skein.mcp.register": { "type": "boolean", "default": true, "description": "Expose the Skein MCP server to the editor's agent (VS Code agent mode; Cursor through its MCP extension API)." }
       }
     },

@@ -1,6 +1,9 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { promises as fs } from "node:fs";
+import * as path from "node:path";
+import * as os from "node:os";
 import { indexWorkspace } from "../application/index.js";
 import { openIndex, sourceRoot, impactReport, nodeDetail, explainEdge, findSymbol, groupedFacts, factsMarkdown, listBridges, bridgeSides, viewSlice, graphSlice, saveViewLayout, level3Slice, resolveNodeRef } from "../application/query.js";
 import { ExplainEdgeInput, FindSymbolInput, GetNodeInput, GetViewInput, ImpactInput, IndexRefInput, IndexWorkspaceInput, ListBridgesInput, MergeLspEdgesInput, TraceEntryInput, toolError } from "../contracts/index.js";
@@ -18,6 +21,33 @@ function isParsedLanguage(language: string): boolean {
  */
 
 const VERSION = "0.1.0";
+
+/** Folders under the home folder that hold credentials, not code. */
+const SECRET_FOLDERS = [".ssh", ".aws", ".gnupg", path.join(".config", "gcloud"), ".kube", ".docker", ".azure", path.join(".config", "gh")];
+
+/**
+ * Why index_workspace refuses this path, or null. An agent that has read a hostile instruction could index a folder of
+ * keys and then ask for the "source" of a key file. The home folder itself and the filesystem root are refused too: they
+ * are never one project, and they contain those folders. Checked on the path as given and with symbolic links resolved.
+ */
+async function indexRefusal(root: string): Promise<{ message: string; remediation: string } | null> {
+  const abs = path.resolve(root);
+  const real = await fs.realpath(abs).catch(() => abs);
+  const home = path.resolve(os.homedir());
+  const homes = [...new Set([home, await fs.realpath(home).catch(() => home)])];
+  const norm = (p: string) => process.platform === "win32" || process.platform === "darwin" ? p.toLowerCase() : p;
+  const inside = (p: string, dir: string) => { const r = path.relative(norm(dir), norm(p)); return r === "" || (!r.startsWith("..") && !path.isAbsolute(r)); };
+  for (const p of new Set([abs, real])) {
+    if (path.parse(p).root === p) return { message: `refusing to index ${abs}: it is the root of the filesystem, not a project`, remediation: "pass the folder of one project" };
+    for (const h of homes) {
+      if (norm(p) === norm(h)) return { message: `refusing to index ${abs}: it is your home folder, not a project`, remediation: "pass the folder of one project inside it" };
+      for (const d of SECRET_FOLDERS) {
+        if (inside(p, path.join(h, d))) return { message: `refusing to index ${abs}: ~/${d.split(path.sep).join("/")} holds keys and credentials, not source code`, remediation: "pass a project folder; Skein does not index credential folders" };
+      }
+    }
+  }
+  return null;
+}
 
 function result(payload: unknown, isError = false) {
   // Compact JSON: the text is read by models, and indentation costs about a third more tokens for the same content.
@@ -85,6 +115,8 @@ export function createServer(): McpServer {
     inputSchema: IndexWorkspaceInput.shape,
   }, async (args, extra) => {
     try {
+      const refused = await indexRefusal(args.root);
+      if (refused) return fail("refused", refused.message, refused.remediation);
       const token = extra?._meta?.progressToken; let step = 0;
       const onProgress = token === undefined ? undefined : (message: string) => {
         void extra.sendNotification({ method: "notifications/progress", params: { progressToken: token, progress: ++step, message } }).catch(() => { /* client gone */ });

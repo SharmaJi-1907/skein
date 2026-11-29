@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import * as path from "node:path";
 import * as os from "node:os";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { Engine, EngineError } from "./engine.js";
 import { Folders, type FolderState, type IndexReport, type IndexUi } from "./folders.js";
@@ -13,6 +13,7 @@ import { describeStats, enrich, type LspStats } from "./lsp.js";
 import { registerMcp, setupAgentsCommand } from "./agents.js";
 import { findRuntime, noRuntimeMessage, parseProbe, PROBE_SCRIPT, type FoundRuntime, type RuntimeCandidate, type RuntimeSearch } from "./runtime.js";
 import { impactHeadline, summarize } from "./wording.js";
+import { resolveSetting, type StatFn } from "./enginepaths.js";
 
 /**
  * Skein editor extension. The engine runs as a child process (the MCP server agents use); everything here is a client of
@@ -21,6 +22,7 @@ import { impactHeadline, summarize } from "./wording.js";
  */
 
 const cfg = () => vscode.workspace.getConfiguration("skein");
+const statFile: StatFn = (p) => { try { return { isFile: statSync(p).isFile() }; } catch { return null; } };
 
 let engine: Engine | null = null;
 let folders: Folders | null = null;
@@ -56,7 +58,7 @@ export function activate(ctx: vscode.ExtensionContext): SkeinTestApi {
   const resolveRuntime = (): Promise<FoundRuntime> => {
     if (!runtimePromise) runtimePromise = (async () => {
       const t = Date.now();
-      search = await findRuntime({ platform: process.platform, home: os.homedir(), env: process.env, execPath: process.execPath, configured: cfg().get<string>("nodePath", "") ?? "" },
+      search = await findRuntime({ platform: process.platform, home: os.homedir(), env: process.env, execPath: process.execPath, configured: resolveSetting("nodePath", cfg().inspect<string>("nodePath"), "", statFile, log) },
         { listDir: (d) => { try { return readdirSync(d); } catch { return []; } }, exists: (p) => { try { return existsSync(p); } catch { return false; } }, probe });
       for (const t2 of search.tried) log(`runtime ${t2.candidate.source} ${t2.candidate.path}: ${t2.result}`);
       if (!search.found) { const msg = noRuntimeMessage(search); throw new EngineError(msg, "no_runtime"); }
@@ -66,7 +68,8 @@ export function activate(ctx: vscode.ExtensionContext): SkeinTestApi {
     runtimePromise.catch(() => { runtimePromise = null; });
     return runtimePromise;
   };
-  const enginePath = () => { const custom = cfg().get<string>("enginePath", ""); return custom || path.join(ctx.extensionPath, "engine", "dist", "mcp", "skein.mjs"); };
+  // Both paths come from user settings only and are validated (enginepaths.ts): a workspace must not choose what runs.
+  const enginePath = () => resolveSetting("enginePath", cfg().inspect<string>("enginePath"), path.join(ctx.extensionPath, "engine", "dist", "mcp", "skein.mjs"), statFile, log);
 
   engine = new Engine({ runtime: resolveRuntime, entry: enginePath(), log, version });
   const eng = engine;

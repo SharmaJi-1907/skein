@@ -54,7 +54,7 @@ As of 2026-11-29 (see `PROJECT_STATE.md` for detail):
 - **Viewer:** the whole project in 3D, with a shape and colour per kind of code element, impact highlight, entry-point tracing and filters; a right-click menu to pin, hide, focus or expand any node; class fields with linked types; and **Level 3**, the inside of one function drawn as a flowchart.
 - **Speed:** unchanged files are never re-parsed; re-indexing an unchanged 500k-line project takes about a second.
 - **VS Code extension:** no setup, CodeLens with dependent counts, impact tree, graph synced with the cursor, MCP registration for agent mode. Tested inside VS Code, Cursor and Antigravity.
-- **Tests:** 388 passing (`npm test`), plus extension unit and in-editor suites, with golden graphs and a tripwire fixture per language that fails if anything is ever wrongly marked `certain`.
+- **Tests:** 438 passing (`npm test`), plus extension unit and in-editor suites, with golden graphs and a tripwire fixture per language that fails if anything is ever wrongly marked `certain`.
 
 ## Documents
 

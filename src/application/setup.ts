@@ -59,37 +59,171 @@ async function planClient(c: ClientDef, ctx: PathContext, l: Launcher): Promise<
   return item;
 }
 
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const kindOf = (v: unknown) => Array.isArray(v) ? "an array" : v === null ? "null" : `a ${typeof v}`;
+const jsonContainerKey = (c: ClientDef) => c.format === "json-opencode" ? "mcp" : c.format === "json-servers" ? "servers" : "mcpServers";
+
 function render(c: ClientDef, current: string | null, l: Launcher): string {
   switch (c.format) {
     case "json-mcpServers": case "json-servers": case "json-opencode": {
       let obj: Record<string, unknown> = {};
       if (current && current.trim()) {
-        try { obj = JSON.parse(current) as Record<string, unknown>; } catch (e) { throw new Error(`${c.displayName} config is not valid JSON (${(e as Error).message}); Skein left it unchanged. Repair it by hand (or in ${c.displayName}), then run setup again`); }
-        if (typeof obj !== "object" || obj === null || Array.isArray(obj)) throw new Error("config root is not an object");
+        let parsed: unknown;
+        try { parsed = JSON.parse(current); } catch (e) { throw new Error(`${c.displayName} config is not valid JSON (${(e as Error).message}); Skein left it unchanged. Repair it by hand (or in ${c.displayName}), then run setup again`); }
+        if (!isObj(parsed)) throw new Error(`${c.displayName} config root is not an object (found ${kindOf(parsed)}); Skein left it unchanged. Repair it by hand, then run setup again`);
+        obj = parsed;
       }
-      if (c.format === "json-opencode") {
-        const mcp = (obj.mcp as Record<string, unknown> | undefined) ?? {};
-        mcp[SERVER_KEY] = { type: "local", command: [l.command, ...l.args], enabled: true };
-        obj.mcp = mcp;
-      } else {
-        const key = c.format === "json-servers" ? "servers" : "mcpServers";
-        const servers = (obj[key] as Record<string, unknown> | undefined) ?? {};
-        servers[SERVER_KEY] = c.format === "json-servers" ? { type: "stdio", command: l.command, args: l.args } : { command: l.command, args: l.args };
-        obj[key] = servers;
-      }
+      const key = jsonContainerKey(c);
+      const container = obj[key] ?? {};
+      // An array (or any non-object) here would silently register nothing: refuse, like an unparseable file.
+      if (!isObj(container)) throw new Error(`${c.displayName} config: "${key}" is ${kindOf(container)}, not an object of servers; Skein left it unchanged. Make "${key}" an object (for example {}), then run setup again`);
+      // An existing entry keeps the fields Skein does not own (env, disabled, timeouts, ...): only the launch command changes.
+      const prev = isObj(container[SERVER_KEY]) ? container[SERVER_KEY] as Record<string, unknown> : {};
+      let entry: Record<string, unknown>;
+      if (c.format === "json-opencode") entry = { ...prev, type: "local", command: [l.command, ...l.args], ...("enabled" in prev ? {} : { enabled: true }) };
+      else if (c.format === "json-servers") entry = { ...prev, type: "stdio", command: l.command, args: l.args };
+      else entry = { ...prev, command: l.command, args: l.args };
+      container[SERVER_KEY] = entry;
+      obj[key] = container;
       return JSON.stringify(obj, null, 2) + "\n";
     }
     case "toml-codex": {
-      const block = `[mcp_servers.${SERVER_KEY}]\ncommand = ${JSON.stringify(l.command)}\nargs = ${JSON.stringify(l.args)}\n`;
-      if (!current) return block;
+      const own = [`command = ${JSON.stringify(l.command)}`, `args = ${JSON.stringify(l.args)}`];
+      const block = `[mcp_servers.${SERVER_KEY}]\n${own.join("\n")}\n`;
+      if (!current || !current.trim()) return block;
+      const t = locateCodexSkein(current);
+      if (t.kind === "other") throw new Error(`${c.displayName} config already defines ${t.form}; Skein left it unchanged (a [mcp_servers.${SERVER_KEY}] table next to it would make the file invalid TOML). Rewrite it as a [mcp_servers.${SERVER_KEY}] table (or remove it), then run setup again`);
+      if (t.kind === "none") return current.replace(/\s*$/, "\n\n") + block;
+      // Only `command` and `args` inside the table are replaced. The user's header line (its comment, a quoted key), the
+      // table's other keys, and the comments and blank lines after its last key all stay.
       const lines = current.split("\n");
-      const start = lines.findIndex((ln) => ln.trim() === `[mcp_servers.${SERVER_KEY}]`);
-      if (start < 0) return current.replace(/\s*$/, "\n\n") + block;
-      let end = start + 1;
-      while (end < lines.length && !/^\s*\[/.test(lines[end]!)) end++;
-      return [...lines.slice(0, start), ...block.trimEnd().split("\n"), ...lines.slice(end)].join("\n");
+      const kept: string[] = [];
+      for (const e of t.entries) if (e.key !== "command" && e.key !== "args") kept.push(...lines.slice(e.from, e.to + 1));
+      return [...lines.slice(0, t.start + 1), ...own, ...kept, ...lines.slice(t.end + 1)].join("\n");
     }
   }
+}
+
+// ---------- Codex TOML: where the skein table is ----------
+
+/** Split a TOML key (`a."b".'c'`, spaces allowed around dots) into its parts; null when it is not a key. */
+export function tomlKeyPath(s: string): string[] | null {
+  const out: string[] = []; let rest = s.trim();
+  if (!rest) return null;
+  for (;;) {
+    const m = /^(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|([A-Za-z0-9_-]+))\s*/.exec(rest);
+    if (!m) return null;
+    out.push(m[1] !== undefined ? m[1].replace(/\\(.)/g, "$1") : m[2] ?? m[3]!);
+    rest = rest.slice(m[0].length);
+    if (!rest) return out;
+    if (rest[0] !== ".") return null;
+    rest = rest.slice(1).trimStart();
+  }
+}
+
+/** A line with its quoted strings and trailing comment removed (for counting brackets). */
+function tomlCode(line: string): string {
+  let out = ""; let q: string | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (q) { if (ch === "\\" && q === '"') i++; else if (ch === q) q = null; continue; }
+    if (ch === "#") break;
+    if (ch === '"' || ch === "'") { q = ch; continue; }
+    out += ch;
+  }
+  return out;
+}
+
+const bracketDelta = (s: string) => { let d = 0; for (const ch of tomlCode(s)) { if (ch === "[" || ch === "{") d++; else if (ch === "]" || ch === "}") d--; } return d; };
+
+/** The raw key text before the first `=` outside quotes; null when the line has no `=` before a comment. */
+function keyBeforeEquals(line: string): string | null {
+  let q: string | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (q) { if (ch === "\\" && q === '"') i++; else if (ch === q) q = null; continue; }
+    if (ch === '"' || ch === "'") { q = ch; continue; }
+    if (ch === "=") return line.slice(0, i);
+    if (ch === "#") return null;
+  }
+  return null;
+}
+
+/** A table header line (`[a.b]  # note`, `[[a]]`): its key path and whether it is an array of tables. */
+function tomlHeader(line: string): { path: string[] | null; array: boolean } | null {
+  const m = /^\s*(\[\[?)([^\]]*)(\]\]?)\s*(?:#.*)?$/.exec(line);
+  if (!m || m[1]!.length !== m[3]!.length) return null;
+  return { path: tomlKeyPath(m[2]!), array: m[1] === "[[" };
+}
+
+interface TomlEntry { key: string; from: number; to: number }
+interface Span { start: number; end: number }
+export type CodexSkein =
+  | { kind: "none" }
+  /** A definition setup cannot edit safely (inline table, dotted keys, array of tables, a second table). */
+  | { kind: "other"; form: string; definesSkein: boolean }
+  /** `start`: the header line; `end`: the table's last key/value line (the header when it has none). */
+  | { kind: "table"; start: number; end: number; entries: TomlEntry[]; subTables: Span[] };
+
+/**
+ * Where `[mcp_servers.skein]` is in a Codex config.toml. The header is recognised with spaces, a quoted key ("skein" or
+ * 'skein') and a trailing comment. Multi-line arrays and strings count as part of their key's value, so a table ends at
+ * its last key/value line: comments and blank lines after it belong to whatever follows.
+ */
+export function locateCodexSkein(text: string): CodexSkein {
+  const lines = text.split("\n");
+  const isSkein = (p: string[] | null) => !!p && p.length >= 2 && p[0] === "mcp_servers" && p[1] === SERVER_KEY;
+  let table: string[] = [];
+  let main: (Span & { entries: TomlEntry[] }) | null = null;
+  const subTables: Span[] = [];
+  let open: { span: Span; entries: TomlEntry[] | null } | null = null; // the skein table or sub-table being read
+  let other: { form: string; definesSkein: boolean } | null = null;
+  const flag = (form: string, definesSkein = true) => { other ??= { form, definesSkein }; };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const h = tomlHeader(line);
+    if (h) {
+      table = h.path ?? []; open = null;
+      if (!isSkein(h.path)) continue;
+      if (h.array) { flag(`${SERVER_KEY} as an array of tables (${trimmed})`); continue; }
+      if (h.path!.length === 2) {
+        if (main) { flag(`more than one [mcp_servers.${SERVER_KEY}] table`); continue; }
+        main = { start: i, end: i, entries: [] }; open = { span: main, entries: main.entries };
+      } else {
+        const st = { start: i, end: i }; subTables.push(st); open = { span: st, entries: null };
+      }
+      continue;
+    }
+    // a key/value line, with its continuation lines (multi-line array, inline table or string)
+    const keyText = keyBeforeEquals(line);
+    const kp = keyText !== null ? tomlKeyPath(keyText) : null;
+    let to = i;
+    if (keyText !== null) {
+      const value = line.slice(keyText.length + 1);
+      const ml = /"""|'''/.exec(value);
+      if (ml && (value.split(ml[0]).length - 1) % 2 === 1) {
+        while (to + 1 < lines.length) { to++; if ((lines[to]!.split(ml[0]).length - 1) % 2 === 1) break; }
+      } else {
+        let depth = bracketDelta(value);
+        while (depth > 0 && to + 1 < lines.length) { to++; depth += bracketDelta(lines[to]!); }
+      }
+    }
+    if (kp) {
+      const full = [...table, ...kp];
+      const inMain = open !== null && open.entries !== null;
+      if (!open && isSkein(full)) flag(full.length === 2 ? `${SERVER_KEY} as an inline table (${trimmed.slice(0, 80)})` : `${SERVER_KEY} with dotted keys (${trimmed.slice(0, 80)})`);
+      else if (table.length === 0 && full.length === 1 && full[0] === "mcp_servers") flag(`mcp_servers as an inline table (${trimmed.slice(0, 80)})`, /\bskein\b/.test(lines.slice(i, to + 1).join("\n")));
+      if (inMain) open!.entries!.push({ key: kp.join("."), from: i, to });
+    }
+    if (open) open.span.end = to;
+    i = to;
+  }
+  const o = other as { form: string; definesSkein: boolean } | null; // assigned inside `flag`, which narrowing cannot see
+  if (o) return { kind: "other", form: o.form, definesSkein: o.definesSkein };
+  if (!main) return { kind: "none" };
+  return { kind: "table", start: main.start, end: main.end, entries: main.entries, subTables };
 }
 
 async function installedClients(ctx: PathContext, only?: string): Promise<ClientDef[]> {
@@ -147,8 +281,21 @@ export async function runDoctor(opts: { client?: string | undefined; json: boole
     const current = await fs.readFile(p, "utf8").catch(() => null);
     let registered = false; let detail = "";
     if (current === null) detail = "config file not found";
-    else if (c.format === "toml-codex") registered = current.includes(`[mcp_servers.${SERVER_KEY}]`);
-    else { try { const o = JSON.parse(current) as Record<string, Record<string, unknown>>; const k = c.format === "json-servers" ? "servers" : c.format === "json-opencode" ? "mcp" : "mcpServers"; registered = !!o[k]?.[SERVER_KEY]; } catch { detail = "config is not valid JSON"; } }
+    else if (c.format === "toml-codex") {
+      const t = locateCodexSkein(current);
+      registered = t.kind === "table" || (t.kind === "other" && t.definesSkein);
+      if (t.kind === "other") detail = `config defines ${t.form}; skein setup cannot update that form, rewrite it as a [mcp_servers.${SERVER_KEY}] table`;
+    } else {
+      // An empty file is an empty config, as setup treats it.
+      let o: unknown = {};
+      try { if (current.trim()) o = JSON.parse(current); } catch { detail = "config is not valid JSON"; }
+      if (!detail) {
+        const k = jsonContainerKey(c);
+        if (!isObj(o)) detail = `config root is not an object (found ${kindOf(o)})`;
+        else if (o[k] !== undefined && o[k] !== null && !isObj(o[k])) detail = `"${k}" is ${kindOf(o[k])}, not an object of servers`;
+        else registered = isObj(o[k]) && !!(o[k] as Record<string, unknown>)[SERVER_KEY];
+      }
+    }
     if (current !== null && !registered && !detail) detail = "no skein entry; run skein setup";
     const launcherOk = await fs.access(l.args[0]!).then(() => true).catch(() => false);
     let skill = "n/a";
@@ -189,13 +336,20 @@ export async function runUninstall(opts: { client?: string | undefined; yes: boo
       const createdBySkein = !(await exists(`${p}.skein.backup`));
       let next = current; let onlyScaffolding = false;
       if (c.format === "toml-codex") {
-        const lines = current.split("\n"); const start = lines.findIndex((ln) => ln.trim() === `[mcp_servers.${SERVER_KEY}]`);
-        if (start >= 0) {
-          // the table and its sub-tables ([mcp_servers.skein.env] ...): a leftover sub-table would declare a server with no command
-          const own = (ln: string) => ln.trim() === `[mcp_servers.${SERVER_KEY}]` || ln.trim().startsWith(`[mcp_servers.${SERVER_KEY}.`);
-          const kept: string[] = []; let skipping = false;
-          for (const ln of lines) { if (/^\s*\[/.test(ln)) skipping = own(ln); if (!skipping) kept.push(ln); }
-          next = kept.join("\n");
+        const t = locateCodexSkein(current);
+        if (t.kind === "other") actions.push(`${c.id}: ${p} defines ${t.form}; Skein did not write that form and left it in place (remove it by hand)`);
+        if (t.kind === "table") {
+          // The table and its sub-tables ([mcp_servers.skein.env] ...: a leftover sub-table would declare a server with no
+          // command), each from its header to its last key/value line. Comments and blank lines after them stay.
+          const lines = current.split("\n");
+          const drop = new Set<number>();
+          for (const s of [{ start: t.start, end: t.end }, ...t.subTables]) {
+            for (let i = s.start; i <= s.end; i++) drop.add(i);
+            // the blank line that separated the removed table from what came before, when one follows it too (or the end)
+            const after = lines[s.end + 1];
+            if (s.start > 0 && lines[s.start - 1]!.trim() === "" && (after === undefined || after.trim() === "")) drop.add(s.start - 1);
+          }
+          next = lines.filter((_, i) => !drop.has(i)).join("\n");
           onlyScaffolding = next.trim() === "";
         }
       } else {

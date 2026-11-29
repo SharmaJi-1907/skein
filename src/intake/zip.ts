@@ -43,13 +43,17 @@ export async function extractZip(zipPath: string): Promise<ZipExtraction> {
   if (buf.length > MAX_COMPRESSED) throw new Error(`zip is ${buf.length} bytes, over the ${MAX_COMPRESSED} byte limit`);
   if (buf.length < 22 || !(buf[0] === 0x50 && buf[1] === 0x4b)) throw new Error("not a zip archive (bad signature)");
   let files: Record<string, Uint8Array>;
-  // Check the declared sizes before anything is inflated: fflate inflates each entry into a buffer of its declared size,
-  // so bounding the declared total bounds memory. Checking after unzipSync let a 2 MB archive allocate gigabytes first.
-  let declared = 0; let count = 0; let limit: string | null = null;
+  // Check the sizes before anything is inflated: fflate inflates a deflated entry into a buffer of its declared size, and
+  // copies a stored (method 0) entry's compressed bytes whatever size it declares. Counting the larger of the two bounds
+  // memory: many stored entries pointing at the same bytes, each declaring size 0, used to copy gigabytes from a few MB.
+  // Entries of a well-formed archive occupy disjoint bytes of it, so their compressed sizes add up to less than its size;
+  // a larger sum means entries share or overlap their data, which only a crafted archive does.
+  let declared = 0; let compressed = 0; let count = 0; let limit: string | null = null;
   try {
     files = unzipSync(new Uint8Array(buf), { filter: (f) => {
-      declared += f.originalSize; count++;
+      declared += Math.max(f.size, f.originalSize); compressed += f.size; count++;
       if (count > MAX_ENTRIES) limit = `archive has more than ${MAX_ENTRIES} entries`;
+      else if (compressed > buf.length) limit = "archive entries share or overlap their data (possible decompression bomb)";
       else if (declared > MAX_TOTAL || declared > Math.max(buf.length, 1) * MAX_RATIO) limit = "archive expands beyond the safe size limit (possible decompression bomb)";
       if (limit) throw new Error(limit);
       return true;
@@ -63,6 +67,12 @@ export async function extractZip(zipPath: string): Promise<ZipExtraction> {
   const root = path.join(await privateBase(), "zip-" + contentHash(path.resolve(zipPath)).slice(0, 16));
   await fs.rm(root, { recursive: true, force: true });
   await fs.mkdir(root, { recursive: true });
+  // Any failure past this point removes the extraction folder: nothing is left behind in the temp folder.
+  try { return await writeEntries(root, files, buf.length); }
+  catch (e) { await fs.rm(root, { recursive: true, force: true }).catch(() => {}); throw e; }
+}
+
+async function writeEntries(root: string, files: Record<string, Uint8Array>, zipBytes: number): Promise<ZipExtraction> {
   const rejected: { name: string; reason: string }[] = [];
   let total = 0; let entries = 0;
   const seen = new Set<string>();
@@ -83,15 +93,22 @@ export async function extractZip(zipPath: string): Promise<ZipExtraction> {
     if (seen.has(name)) { rejected.push({ name: rawName, reason: "duplicate entry" }); continue; }  // EC-6
     seen.add(name); seen.add(lower);
     total += data.length;
-    if (total > MAX_TOTAL || total > Math.max(buf.length, 1) * MAX_RATIO) {
-      await fs.rm(root, { recursive: true, force: true });
+    if (total > MAX_TOTAL || total > Math.max(zipBytes, 1) * MAX_RATIO) {
       throw new Error("archive expands beyond the safe size limit (possible decompression bomb)");  // INV-10
     }
     const dest = path.join(root, ...segs);
     const rel = path.relative(root, dest);
     if (rel.startsWith("..") || path.isAbsolute(rel)) { rejected.push({ name: rawName, reason: "resolved outside the extraction folder" }); continue; }
-    await fs.mkdir(path.dirname(dest), { recursive: true });
-    await fs.writeFile(dest, data);
+    // An entry can clash with another: `a` as a file and `a/b.py` below it, or a name that is a folder already. Skip the
+    // entry and record it; the rest of the archive is still extracted.
+    try {
+      await fs.mkdir(path.dirname(dest), { recursive: true });
+      await fs.writeFile(dest, data, { flag: "wx" });
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code === "EEXIST" || code === "ENOTDIR" || code === "EISDIR") { rejected.push({ name: rawName, reason: "clashes with another entry (a file and a folder of the same name)" }); continue; }
+      throw e;
+    }
     entries++;
   }
   const cleanup = async () => { await fs.rm(root, { recursive: true, force: true }); };

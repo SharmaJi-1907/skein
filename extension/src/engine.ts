@@ -1,5 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import * as path from "node:path";
 import type { FoundRuntime } from "./runtime.js";
 
 /**
@@ -45,6 +46,8 @@ export class Engine {
 
   /** The command line agents can use to start the same engine (for MCP registration). */
   async commandLine(): Promise<{ command: string; args: string[]; env: Record<string, string> }> {
+    // The entry is passed to node as its first argument: never let it be read as an option (`--eval=...`).
+    if (!path.isAbsolute(this.o.entry) || this.o.entry.startsWith("-")) throw new EngineError(`The Skein engine entry "${this.o.entry}" is not an absolute file path; not starting it.`, "engine_start_failed");
     const rt = await this.o.runtime();
     return { command: rt.candidate.path, args: [this.o.entry, "mcp"], env: { ...(rt.candidate.env ?? {}), NODE_NO_WARNINGS: "1" } };
   }

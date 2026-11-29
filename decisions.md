@@ -228,6 +228,11 @@ The generic resolver follows the same honesty rules as the deep ones. A same-fil
 
 **Why:** Real projects call public APIs whose paths look like their own (`https://slack.com/api/...` matched a project's `/api/<slug>`). A false cross-service link is worse than a missing one (D8, D9).
 
+### D28 — Hostile repositories and prompt-injected agents are in the threat model (added 2026-11-29)
+**Decision:** (1) An index that does not name the folder it was built for is foreign and rebuilt or refused. (2) A database with triggers, views, virtual tables, or Skein table names used for anything but a plain table is discarded before anything is read from it. (3) Every pattern matcher and text scan that runs over repository text is linear or bounded; no backtracking regex is built from repository strings. (4) Source text is never returned for secret-looking files (`.env`, keys, credentials) or unrecognised files, and is capped at 5,000 lines / 200 KB. MCP `index_workspace` refuses the home folder, the filesystem root and credential folders (`~/.ssh`, `~/.aws`, `~/.gnupg`, ...); the CLI is not restricted. (5) Settings that choose an executable or script are read from user settings only. (6) Setup refuses a config form it cannot rewrite exactly rather than append a duplicate.
+
+**Why:** A second security audit (2026-11-29) showed that a cloned repository could falsify impact results, hang or exhaust memory with a few hundred bytes, or run code through the editor extension, and that an agent could read private keys through `get_node`. The user trusts Skein's answer before editing; it must hold on code the user did not write.
+
 ---
 
 ## Open
