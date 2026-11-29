@@ -21,12 +21,13 @@ describe("INV-19 adapter import boundary", () => {
 
 /** D23 / INV-19 for the generic tier: language specs are data plus small hooks over their own folder; they never reach other layers or Node I/O. */
 describe("INV-19 generic language specs", () => {
+  // ../body.js is the generic adapter's Level-3 engine (docs/level3.md), a sibling of spec.ts: specs use its rule helpers.
   it("spec files import only from the generic adapter folder, the grammar shim and domain/", async () => {
     const dir = path.resolve(__dirname, "..", "..", "src", "adapters", "generic", "languages");
     for (const f of (await fs.readdir(dir)).filter((x) => x.endsWith(".ts"))) {
       const src = await fs.readFile(path.join(dir, f), "utf8");
       const imports = [...src.matchAll(/^import\s[^;]*?from\s+["']([^"']+)["']/gm)].map((m) => m[1]!);
-      for (const i of imports) expect(i, `${f} imports ${i}`).toMatch(/^(\.\/[\w-]+\.js|\.\.\/spec\.js|\.\.\/\.\.\/grammar\.js|\.\.\/\.\.\/\.\.\/domain\/[\w-]+\.js)$/);
+      for (const i of imports) expect(i, `${f} imports ${i}`).toMatch(/^(\.\/[\w-]+\.js|\.\.\/(spec|body)\.js|\.\.\/\.\.\/grammar\.js|\.\.\/\.\.\/\.\.\/domain\/[\w-]+\.js)$/);
     }
   });
 });

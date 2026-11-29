@@ -27,6 +27,17 @@ describe("INV-1 no network during analysis", () => {
       expect(rep.edges, name).toBeGreaterThan(20);
     }
   });
+  it("answers Level-3 requests (re-parsing files on demand) with the network disabled", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "skein-net-l3-"));
+    const root = path.join(dir, "w");
+    await fs.cp(fixture("f60_level3"), root, { recursive: true });
+    const out = execFileSync(process.execPath, [
+      "--import", "tsx", "--require", path.join(__dirname, "net-blocker.cjs"), path.join(__dirname, "net-child-level3.ts"), root, path.join(dir, "index.db"),
+    ], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], cwd: path.resolve(__dirname, "..", "..") });
+    const rep = JSON.parse(out) as { units: number; steps: number };
+    expect(rep.units).toBeGreaterThan(15);
+    expect(rep.steps).toBeGreaterThan(200);
+  });
   it("the blocker itself works (control)", async () => {
     let threw = false;
     try {
