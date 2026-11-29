@@ -90,15 +90,18 @@ How to read the output:
 - `[probable]` means the link rests on an assumption. The reason is stored with the edge.
 - The **unknown frontier** lists calls Skein could not resolve near this function. They may hide more dependents. Always read it.
 
-If a name matches several symbols, Skein uses the best match and prints the others with their ids. Pass an id (it starts with `n_`) to pick exactly.
+If a name matches several symbols, Skein uses the best match and prints the others with their ids on stderr. Pass an id (it starts with `n_`) to pick exactly. `--limit n` caps the lines printed (default 200), `--json` prints the whole result. `skein <command> --help` explains each command.
 
 ### 3.3 Look at one symbol
 
 ```bash
 skein find set_speed /path/to/project
 skein find driver /path/to/project --kind file
+skein find robot.util.clamp /path/to/project     # module paths work too
 skein show MotorDriver.set_speed /path/to/project --source
 ```
+
+`find` matches by substring (exact names first, not fuzzy) and exits with code 1 when nothing matches.
 
 `show` prints every incoming and outgoing edge with its confidence and reason.
 
@@ -119,22 +122,30 @@ skein view /path/to/project                 # opens the browser
 skein view /path/to/project --port 8765 --no-open
 ```
 
-- The server binds to `127.0.0.1` only. Stop it with Ctrl+C.
-- **Click** a node to see its edges and source in the side panel.
-- **Double-click** a folder to expand it, a file to open the file view, a function to run impact.
-- **impact: what breaks** highlights every dependent. Colour shows path confidence. Everything else dims.
-- **flat / 3d** switches view mode. In 3D, drag to orbit, shift-drag or right-drag to pan, scroll to zoom.
-- **re-index** refreshes the graph after you edit code.
-- **facts** shows the project panel and lets you download it as Markdown.
+- The server binds to `127.0.0.1` only. Stop it with Ctrl+C. If the folder has not been indexed, the page offers **Index now**.
+- It opens on the whole project in 3D (**Files** scope: every file, clustered by folder). **Symbols** (key `2`) shows every class, function and method; on very large projects it falls back to files and says so.
+- **Click** a node to see its links and source in the side panel (**Node** tab). **Double-click** (or Enter) a file to open its file view (Level 2); in the file view, double-click a function to run impact. **Backspace** or Esc goes back.
+- **What breaks?** (key `I`) highlights every dependent, coloured by path confidence, and lists them by file in the **Impact** tab with the **unknown frontier**: code nearby with calls Skein could not resolve, shown in red, which may hide more. In a file view, dependents in other files are counted in the banner and listed in the panel. **Depends on** (`D`) is the other direction. **Inspect** (`N`) shows only the selection and its neighbours.
+- **Entry points** lists entry and exit points; choosing one traces what it triggers. **Facts** shows the project facts and downloads them as Markdown.
+- The toolbar switches 3D / flat (`3`), fits the view (`F`), and opens **Filters** (kinds, languages, confidence, library walls, colour by kind or language (`C`), link bundling). The **⋯** menu has the theme (system, light, dark), **Re-index workspace** and the keyboard shortcuts (`?`). Search with `/`.
 - Line styles: solid green is certain, dashed amber is probable, dotted red is unknown. They never look the same.
+- If the server stops or the index is deleted while the page is open, the page says so instead of showing stale data.
 
-Deep links, useful for scripts and screenshots:
+Deep links, useful for scripts and screenshots (combine them with `&`):
 
 ```
-http://127.0.0.1:<port>/?file=robot/main.py     opens one file's view
-http://127.0.0.1:<port>/?mode=3d                starts in 3D
-http://127.0.0.1:<port>/?node=<node id>         selects a node
+?scope=symbols | ?scope=symbols&folder=src/app   start in the Symbols scope (optionally one folder)
+?file=robot/main.py                                open one file's view
+?node=<node id>                                    select a node (opens its file view)
+?impact=<node id>  ?deps=<node id>                 run impact or dependencies on load
+?inspect=<node id>  ?entry=<n>                     inspect a node; trace the n-th entry point
+?search=<text>                                     open search with this text
+?tab=node|impact|entry|facts                       open a side-panel tab
+?mode=flat|3d  ?theme=light|dark  ?colour=language
+?hints=0  ?panel=0  ?filters=1  ?sheet=1           no first-run hint; panel closed; filters open; shortcuts open
 ```
+
+The state-changing endpoints (`/api/reindex`, `/api/layout.save`) accept only a POST with a JSON body; a plain GET gets 405.
 
 ---
 
@@ -183,6 +194,8 @@ Adding a client means adding one row to `src/application/clients.ts`.
 | `merge_lsp_edges` | Used by the VS Code extension to add language-server edges |
 
 Twelve is the hard cap (decision D19). A new capability must extend an existing tool or replace one.
+
+Results are sized for a model's context: lists are capped (`limit`, default 100 rows; facts 50 per category) with `totals` and a "showing N of M" limitation, and the text is compact JSON. Tools that take a `nodeId` also accept a name that matches exactly one symbol; several matches give an `ambiguous` error listing the ids. Error codes: `no_index`, `index_busy`, `not_found`, `ambiguous`, `refused`, `index_failed`, `query_failed`, each with a `remediation`. `index_workspace` sends progress notifications when the client passes a progress token. The extension passes large limits, since it needs every row.
 
 ### 4.3 The skill
 
@@ -290,6 +303,7 @@ npm run typecheck
 | Classification, walk edge cases, zip safety | `tests/workflows/intake.test.ts` |
 | Golden graphs for F1, F2, F9, F11, impact checks, F3 tripwire | `tests/workflows/fixtures.test.ts` |
 | CLI and MCP end to end | `tests/workflows/cli-mcp.test.ts` |
+| Front doors: names as node ids, result caps, error codes, CLI help and messages | `tests/workflows/qa2c-front-doors.test.ts` |
 
 ### 6.2 Fixtures
 
@@ -337,14 +351,17 @@ These live in `scripts/` and run with `npx tsx scripts/<name>.mts`.
 | `spike-parse-speed.mts` | Parse speed per 1,000 lines |
 | `spike-sqlite-impact.mts` | Impact query time on 100,000 random edges |
 
-Viewer screenshot without a display:
+Viewer screenshot without a display (needs `google-chrome` on PATH):
 
 ```bash
 skein view /path/to/project --port 47320 --no-open &
-google-chrome --headless=new --no-sandbox --disable-gpu --use-angle=swiftshader \
-  --enable-unsafe-swiftshader --window-size=1400,900 --virtual-time-budget=6000 \
-  --screenshot=/tmp/shot.png "http://127.0.0.1:47320/"
+node scripts/viewer-shot.mjs "http://127.0.0.1:47320/?hints=0" /tmp/shot.png --theme=dark
+# options: --w=1400 --h=900  --wait=<js condition>  --after=<ms>  --eval=<js>  --timeout=<ms>
 ```
+
+`viewer-shot.mjs` drives headless Chrome over the DevTools protocol in real time, so the layout worker finishes before the
+picture is taken, and prints the page's timing record and any console errors. Chrome's own `--screenshot
+--virtual-time-budget` shortcut is not reliable here: virtual time does not run the layout worker.
 
 ---
 
@@ -376,8 +393,9 @@ Edit `src/graph/schema.ts` and increase `SCHEMA_VERSION`. Old indexes are delete
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Skein needs Node.js 22.5 or newer` | Node 20 is first on PATH | `export PATH=$HOME/.nvm/versions/node/v22.23.2/bin:$PATH` |
-| `ExperimentalWarning: SQLite is an experimental feature` | Normal on Node 22 | Ignore |
-| `no index for ...` | Folder not indexed yet | `skein index <folder>` |
+| `ExperimentalWarning: SQLite is an experimental feature` | Normal on Node 22 (the `skein` command hides it; scripts that import `dist/` directly still show it) | Ignore |
+| `no index for ... yet` | Folder not indexed yet | `skein index <folder>` (the CLI prints the exact command) |
+| `index_busy` from an MCP tool | An index run on that folder has not finished | Wait, then call again |
 | `viewer is not built` | `viewer/dist` missing | `npm run build:viewer` |
 | `grammar for python not found` | `grammars/` missing | `npm run build` |
 | Agent shows no Skein tools | Not registered, or not restarted | `skein doctor`, then restart the agent |

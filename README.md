@@ -6,17 +6,33 @@ Skein reads a workspace of source code and builds one graph of how it fits toget
 
 It runs on your machine. Nothing is uploaded. It contains no AI. Every edge is marked `certain`, `probable` or `unknown`, and those never look the same.
 
-## Three front doors
+## Four front doors
 
 | Door | For | How |
 |---|---|---|
-| **MCP server** | Coding agents (Claude Code, Cursor, VS Code, Codex, …) | `skein setup` registers it and installs a skill that tells the agent to call `impact_of` before editing |
+| **MCP server** | Coding agents (Claude Code, Cursor, VS Code, Codex, …) | `skein setup --yes` registers it and installs a skill that tells the agent to call `impact_of` before editing |
 | **CLI** | You, in a terminal | `skein index .` then `skein impact <function>` |
 | **Viewer** | Looking at the graph | `skein view .` opens a local page on 127.0.0.1 |
+| **VS Code extension** | You, in the editor (also Cursor, Antigravity) | install `extension/skein-vscode.vsix`: dependent counts above functions, an impact tree, the graph beside your code, no setup |
+
+## Install
+
+Requires Node.js 22.5+ (it uses the built-in SQLite module). Nothing else: no Python, no compiler, no database.
+
+```bash
+npm install -g skein-code       # or: npm install -g ./skein-code-0.1.0.tgz
+skein index path/to/project     # writes path/to/project/.skein/index.db (set SKEIN_INDEX_DIR to keep it elsewhere)
+skein impact some_function path/to/project
+skein find some_name path/to/project      # node ids, when a name matches several symbols
+skein facts path/to/project
+skein view path/to/project      # the 3D viewer on 127.0.0.1
+skein setup                     # shows what it would register in your coding agents; --yes applies it
+skein impact --help             # every command explains itself
+```
+
+The folder defaults to the current one. A `.zip` works wherever a folder does.
 
 ## Quick start (development checkout)
-
-Requires Node.js 22.5+ (it uses the built-in SQLite module).
 
 ```bash
 npm install
@@ -31,13 +47,13 @@ node scripts/skein.mjs setup --yes          # registers the MCP server in your a
 
 ## Status
 
-As of 2026-11-28 (see `PROJECT_STATE.md` for detail):
+As of 2026-11-29 (see `PROJECT_STATE.md` for detail):
 
-- **Languages:** Python and C (hand-written), plus C++/Arduino, JavaScript, TypeScript/TSX, Java, Go, Rust, Zig, Ruby, PHP, Lua and shell through one spec-driven generic tier. Inside an editor, any other language is covered through its language server. Kotlin, Scala and C# are next.
-- **Cross-service links:** HTTP routes (with router and blueprint prefixes), ROS topics and services, MQTT topics, across languages. Always `probable`.
+- **Languages (16):** Python and C (hand-written), plus C++/Arduino, JavaScript, TypeScript/TSX, Java, Kotlin, Scala, C#, Go, Rust, Zig, Ruby, PHP, Lua and shell through one spec-driven generic tier. Calls through an interface or base class reach the implementations that override it (`probable`). Inside an editor, any other language is covered through its language server.
+- **Cross-service links:** HTTP routes (with router and blueprint prefixes) in Python, JavaScript/TypeScript, JVM, .NET, Go, Rust, Ruby and PHP frameworks; ROS topics, services and launch files; MQTT, Kafka, AMQP, Redis, NATS and Socket.IO; configuration keys and database tables. Matched on literal identifiers, so always `probable`.
 - **Viewer:** the whole project in 3D, with a shape and colour per kind of code element, impact highlight, entry-point tracing and filters.
 - **VS Code extension:** no setup, CodeLens with dependent counts, impact tree, graph synced with the cursor, MCP registration for agent mode. Tested in real VS Code; Cursor and Antigravity not yet verified.
-- **Tests:** 189 passing, with golden graphs and a tripwire fixture per language that fails if anything is ever wrongly marked `certain`.
+- **Tests:** about 290 passing (`npm test`), with golden graphs and a tripwire fixture per language that fails if anything is ever wrongly marked `certain`.
 
 ## Documents
 

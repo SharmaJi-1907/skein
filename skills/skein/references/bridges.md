@@ -53,7 +53,7 @@ knows are data in `src/bridges/catalog.ts`; each edge's `meta.framework` names t
   listed: `list_bridges` with `dynamic: true`, `get_project_facts` category `dynamic_identifiers`, `skein bridges --dynamic`.
 - Unmatched sides: `list_bridges` with `unmatchedOnly: true` (CLI `--unmatched`). A provider with no consumer is an
   entry point, a consumer with no provider an exit point (a call to something outside the project).
-- Filter with `kind` (http | ros | queue) and `framework` (substring: flask, fastapi, django, express, nestjs, rclpy, paho, esp_mqtt).
+- Filter with `kind` (http | ros | queue | config | db) and `framework` (substring: flask, fastapi, django, express, nestjs, rclpy, paho, esp_mqtt).
 - `impact_of` walks across bridges. A change to a route handler shows the code that calls it, marked probable.
 
 Configuration keys and tables are not nodes: an edge goes to the unit holding the definition (an ORM class) or to the

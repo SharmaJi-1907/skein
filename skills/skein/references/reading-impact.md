@@ -6,9 +6,14 @@ impact_of → {
   hops: [{ node, depth, via, pathConfidence }],
   byDepth: [{ depth, count }], byFile: [{ path, count, weakest }],
   frontier: [edge...], depthLimitReached, maxDepth,
+  totals: { hops, frontier, files }, truncated,
   coverage: { status, limitations }
 }
 ```
+
+- `hops`, `frontier` and `byFile` hold at most `limit` entries (default 100; `hops` nearest
+  first, `byFile` most dependents first). `totals` counts everything and `truncated` is true when
+  something was left out; `coverage.limitations` then says "showing N of M". `byDepth` is never cut.
 
 - `hops` are everything that transitively depends on the origin. `depth` 1 calls it directly.
 - `via` is the edge that brought the walk to this node. `via.kind` tells you how: `calls`,
