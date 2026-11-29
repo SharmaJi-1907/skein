@@ -18,8 +18,8 @@ Skein builds one graph of a multi-language workspace and answers *what breaks if
 | Dispatch | Base and interface methods link to their overrides (D25), so impact of an implementation reaches callers through the interface. |
 | Front doors | CLI, MCP server (12 tools, capped results, actionable errors), 3D viewer (Files / Symbols / file / Level 3, context menu, pin, hide, focus, expand in place, class fields), VS Code extension (also Cursor and Antigravity). |
 | Speed | Parse cache plus a no-change fast path: an unchanged Django (532k lines) re-index takes about 1 s; cold Django about 40 s. Results proven identical to the uncached build on 70 fixtures and 4 large corpora. |
-| Safety | Security audit with 9 fixes (symlinked index paths, planted indexes, cross-site requests to the viewer, zip bombs, setup/uninstall touching only Skein's files, credentials in git remotes, runtime path search), no-network tests across every fixture, the MCP server, the viewer server and the extension bundle. |
-| Tests | 388 engine tests in 46 files, 15 extension unit tests, extension integration suites run in real VS Code, Cursor and Antigravity. Golden graphs and a tripwire per language. |
+| Safety | Security audit with 9 fixes (symlinked index paths, planted indexes, cross-site requests to the viewer, zip bombs, setup/uninstall touching only Skein's files, credentials in git remotes, runtime path search), a second audit with 10 more (D28: planted index with no root row, recursive-view hang, overlapping stored zip entries, linear-time route/topic matching and single-pass text scans against hostile input, MCP source text withheld for secret files and refused for home/credential folders, extension engine and Node paths from user settings only, Codex TOML edits that keep comments and refuse forms they cannot rewrite), no-network tests across every fixture, the MCP server, the viewer server and the extension bundle. |
+| Tests | 438 engine tests in 51 files, 22 extension unit tests, extension integration suites run in real VS Code, Cursor and Antigravity. Golden graphs and a tripwire per language. |
 
 ## 2. How it was verified
 
