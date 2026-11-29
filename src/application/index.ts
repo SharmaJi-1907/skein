@@ -1,0 +1,207 @@
+import { promises as fs } from "node:fs";
+import * as path from "node:path";
+import { walkWorkspace, readText, type WalkResult } from "../intake/walk.js";
+import { extractZip } from "../intake/zip.js";
+import { GraphStore } from "../graph/store.js";
+import { buildStructure, fileNodeId, insertUnits } from "../graph/build.js";
+import { PythonAdapter } from "../adapters/python/index.js";
+import { CAdapter } from "../adapters/c/index.js";
+import { GenericAdapter } from "../adapters/generic/index.js";
+import { GENERIC_LANGUAGES } from "../adapters/generic/languages/index.js";
+import type { Adapter } from "../adapters/contract.js";
+import { resolveAll, type FileRecord, type ResolveStats } from "../resolve/index.js";
+import { collectFacts } from "../facts/index.js";
+import { detectBridges, type BridgeStats } from "../bridges/index.js";
+import { collectEntryExit } from "../facts/entries.js";
+import { contentHash } from "../domain/ids.js";
+import { indexPathFor } from "./paths.js";
+import type { ParseFailure } from "../domain/kinds.js";
+
+export interface IndexOptions {
+  reset?: boolean;
+  indexFile?: string;
+  onProgress?: (message: string) => void;
+}
+
+export interface IndexReport {
+  root: string;
+  indexFile: string;
+  durationMs: number;
+  counts: { folders: number; files: number; walls: number; nodes: number; edges: number; parsed: number; reused: number; failures: number };
+  resolution: Record<string, ResolveStats>;
+  bridges: { edges: number; providers: number; consumers: number; unmatched: number };
+  failures: ParseFailure[];
+  coverage: { status: "complete" | "partial" | "unknown"; limitations: string[] };
+  /** Set when the input was a zip: the extracted folder. */
+  extractedFrom?: string;
+}
+
+// Programming languages: a file in one of these with no adapter makes coverage partial. Config and doc formats (json,
+// yaml, toml, markdown, html, css, ...) are file nodes by design and never do.
+const CODE_LANGUAGES = new Set(["python", "c", "cpp", "javascript", "typescript", "java", "kotlin", "scala", "c_sharp", "go", "rust", "zig", "ruby", "php", "lua", "shell", "swift", "dart", "objc", "sql"]);
+const adapters: Record<string, () => Adapter> = { python: () => new PythonAdapter(), c: () => new CAdapter() };
+// Generic tier (D23): every language in the registry. Grammars load lazily, on the first file of that language.
+for (const spec of GENERIC_LANGUAGES) adapters[spec.language] ??= () => new GenericAdapter(spec);
+
+/**
+ * The index workflow: walk → structure → parse → resolve → facts. Shared by CLI, MCP and the extension.
+ * Re-running on an unchanged workspace rewrites nothing; changed files are cleared and re-inserted.
+ */
+export async function indexWorkspace(input: string, opts: IndexOptions = {}): Promise<IndexReport> {
+  const started = performance.now();
+  const progress = opts.onProgress ?? (() => {});
+  let root = path.resolve(input);
+  let extractedFrom: string | undefined;
+  const limitations: string[] = [];
+  const st = await fs.stat(root).catch(() => null);
+  if (!st) throw new Error(`path not found: ${root}`);
+  if (st.isFile()) {
+    if (!/\.zip$/i.test(root)) throw new Error("input must be a folder or a .zip file");
+    progress("extracting zip");
+    const z = await extractZip(root);
+    extractedFrom = root; root = z.root;
+    for (const r of z.rejected) limitations.push(`zip entry rejected: ${r.name} (${r.reason})`);
+  }
+  const indexFile = opts.indexFile ?? indexPathFor(extractedFrom ?? root, extractedFrom ? { external: true } : {});
+
+  progress("walking workspace");
+  const walk = await walkWorkspace(root);
+  const rootSkip = walk.skipped.find((s) => s.relPath === "");
+  if (rootSkip) throw new Error(`${rootSkip.reason.replace(/, scandir '.*'$/, "")}: ${root}`);
+  for (const s of walk.skipped) limitations.push(`skipped ${s.relPath}: ${s.reason}`);
+  if (walk.files.length === 0) limitations.push("no readable files were found in this folder");
+
+  let store = await GraphStore.open(indexFile, { reset: opts.reset ?? false });
+  // An index built for another folder (moved, or shipped inside a cloned repository) is not reused: unchanged-file rows
+  // would otherwise be trusted as they are. The index is a cache, so rebuild it.
+  const previousRoot = store.getMeta("root");
+  if (previousRoot !== null && previousRoot !== root) { store.close(); store = await GraphStore.open(indexFile, { reset: true }); }
+  // One transaction for the whole run: per-file commits were a third of index time on FreeRTOS (885 files).
+  // The index is a cache, so an interrupted run simply leaves the previous index in place.
+  store.beginOuter();
+  try {
+    store.setMeta("root", root);
+    store.setMeta("indexed_at", new Date().toISOString());
+    pruneRemoved(store, walk);
+    progress("building structure");
+    buildStructure(store, walk, path.basename(root) || root);
+
+    // Parse
+    const files = new Map<string, FileRecord>();
+    const texts = new Map<string, string>();
+    const live: Record<string, Adapter> = {};
+    let parsed = 0; let reused = 0;
+    const seenPaths = new Set<string>();
+    store.transaction(() => { /* no-op: keeps WAL warm */ });
+    for (const f of walk.files) {
+      seenPaths.add(f.relPath);
+      const read = await readText(f.absPath);
+      if ("skip" in read) {
+        store.clearFileContents(f.relPath);
+        store.addFailure({ path: f.relPath, severity: "skipped", reason: read.skip, line: null });
+        store.upsertFile(f.relPath, "skipped", f.language, f.size, 0);
+        continue;
+      }
+      const text = read.text;
+      texts.set(f.relPath, text);
+      const hash = contentHash(text);
+      const previous = store.getFileHash(f.relPath);
+      const changed = opts.reset || previous !== hash;
+      const make = adapters[f.language];
+      const lineCount = text.length === 0 ? 0 : text.split("\n").length;
+      if (!make) {
+        if (changed) store.upsertFile(f.relPath, hash, f.language, f.size, lineCount);
+        const fn = store.getNode(fileNodeId(f.relPath));
+        if (fn) { fn.anchor = { path: f.relPath, startLine: 1, endLine: Math.max(1, lineCount) }; fn.meta = { ...(fn.meta ?? {}), lines: lineCount }; store.insertNode(fn); }
+        continue;
+      }
+      live[f.language] ??= make();
+      const adapter = live[f.language]!;
+      await adapter.init();
+      let result;
+      try {
+        result = adapter.parse(f.relPath, text);
+      } catch (e) {
+        store.clearFileContents(f.relPath);
+        store.addFailure({ path: f.relPath, severity: "failed", reason: `adapter crashed: ${(e as Error).message}`, line: null });
+        store.upsertFile(f.relPath, hash, f.language, f.size, lineCount);
+        continue;
+      }
+      // One transaction (one commit) per file: clearing, failures, file row and unit nodes together.
+      const unitIds = store.transaction(() => {
+        if (changed) {
+          store.clearFileContents(f.relPath);
+          for (const fail of result.failures) store.addFailure({ path: f.relPath, severity: fail.severity, reason: fail.reason, line: fail.line });
+          store.upsertFile(f.relPath, hash, f.language, f.size, result.lineCount);
+        }
+        // Unchanged content: the nodes from the run that stored this hash are already there; only the ids are needed.
+        return insertUnits(store, f.relPath, f.language, result, { write: changed });
+      });
+      if (changed) parsed++; else reused++;
+      files.set(f.relPath, { relPath: f.relPath, fileNodeId: fileNodeId(f.relPath), language: f.language, result, unitIds });
+      if ((parsed + reused) % 200 === 0) progress(`parsed ${parsed + reused}/${walk.files.length}`);
+    }
+    // Files that vanished since last run
+    for (const rec of store.listFiles()) if (!seenPaths.has(rec.path)) store.removeFile(rec.path);
+
+    progress("resolving references");
+    // Every file is re-resolved on every run, and a change in one file can change how an unchanged file's references
+    // resolve (a name gains a definition, a re-export moves). So drop all resolver and bridge edges first; otherwise
+    // stale edges survive beside the new ones and an incremental index differs from a fresh one. Language-server edges stay.
+    store.transaction(() => { store.db.prepare("DELETE FROM edges WHERE kind <> 'contains' AND authority <> 'lsp'").run(); });
+    const resolution = resolveAll(store, walk, files);
+
+    progress("detecting bridges");
+    const bridges: BridgeStats = detectBridges(store, files, texts);
+
+    progress("collecting facts");
+    await collectFacts(store, walk, files, texts);
+    store.transaction(() => {
+      // a configuration key or table defined but never read is not an entry point: only routes, topics and services are
+      for (const p of bridges.unmatchedProviders) if (p.kind !== "config" && p.kind !== "db") store.addFact({ category: "entry_points", key: p.kind === "http" ? `http route${p.method ? " " + p.method : ""}` : `${p.kind} ${p.method ?? "publisher"}`, value: `${p.identifier}  (${p.unit})${p.partial ? `  [prefix unknown: ${p.partial}]` : ""}`, path: p.file, line: p.line });
+      for (const fact of collectEntryExit(files, texts)) store.addFact(fact);
+      // identifiers built at runtime: never matched, listed so the user knows which links could not be checked (D7)
+      for (const d of bridges.dynamic) store.addFact({ category: "dynamic_identifiers", key: `${d.kind} ${d.role} (${d.framework})`, value: `${d.text}  (${d.unit})`, path: d.file, line: d.line });
+      // keys read but defined in no .env / compose / Kubernetes / CI / Dockerfile of the project: required from outside
+      for (const c of bridges.unmatchedConsumers) if (c.kind === "config") store.addFact({ category: "config_undefined", key: `${c.identifier}`, value: `read by ${c.unit} (${c.framework}); defined nowhere in the project`, path: c.file, line: c.line });
+      for (const c of bridges.unmatchedConsumers) if (c.kind === "db") store.addFact({ category: "database_tables", key: `${c.identifier}`, value: `used by ${c.unit} (${c.framework}); no definition found in the project`, path: c.file, line: c.line });
+      for (const c of bridges.unmatchedConsumers) if (c.kind !== "config" && c.kind !== "db") store.addFact({ category: "exit_points", key: c.kind === "http" ? `http call${c.method ? " " + c.method : ""}` : `${c.kind} ${c.method ?? "consumer"}`, value: `${c.identifier}  (${c.unit})`, path: c.file, line: c.line });
+      store.clearFacts("coverage");
+      store.addFact({ category: "coverage", key: "bridges", value: JSON.stringify({ edges: bridges.edges, providers: bridges.providers, consumers: bridges.consumers, unmatched: bridges.unmatchedProviders.length + bridges.unmatchedConsumers.length }), path: null, line: null });
+      for (const [lang, s] of Object.entries(resolution)) {
+        const total = Math.max(1, s.edges);
+        store.addFact({ category: "coverage", key: `${lang}.static`, value: JSON.stringify({ edges: s.edges, certain: s.certain, probable: s.probable, unknown: s.unknown, unknownShare: Math.round((s.unknown / total) * 1000) / 10, builtinCallsSkipped: s.builtinCallsSkipped }), path: null, line: null });
+      }
+    });
+    // Language-server data (editor extension): drop results whose file changed, keep superseded unknown edges superseded.
+    store.reconcileLsp();
+
+    const failures = store.listFailures();
+    const unknownTotal = Object.values(resolution).reduce((a, s) => a + s.unknown, 0);
+    if (bridges.ambiguous > 0) limitations.push(`${bridges.ambiguous} HTTP call(s) match several routes declared in the project; they are recorded as unknown bridges naming the candidates`);
+    if (unknownTotal > 0) limitations.push(`${unknownTotal} references could not be resolved from source and are recorded as unknown edges`);
+    // Only source languages count as unanalysed code; config and documents (toml, yaml, markdown…) never had an adapter to miss.
+    const unsupported = [...new Set(walk.files.filter((f) => !adapters[f.language] && CODE_LANGUAGES.has(f.language)).map((f) => f.language))];
+    if (unsupported.length) limitations.push(`no adapter yet for: ${unsupported.join(", ")}; those files appear as file nodes only`);
+    const report: IndexReport = {
+      root, indexFile, durationMs: Math.round(performance.now() - started),
+      counts: { folders: walk.stats.folders, files: walk.stats.files, walls: walk.stats.walls, nodes: store.countNodes(), edges: store.countEdges(), parsed, reused, failures: failures.length },
+      resolution, bridges: { edges: bridges.edges, providers: bridges.providers, consumers: bridges.consumers, unmatched: bridges.unmatchedProviders.length + bridges.unmatchedConsumers.length }, failures,
+      coverage: { status: failures.some((f) => f.severity === "failed") || unsupported.length ? "partial" : "complete", limitations },
+    };
+    if (extractedFrom) report.extractedFrom = extractedFrom;
+    store.commitOuter();
+    return report;
+  } finally {
+    store.rollbackOuter();
+    store.close();
+  }
+}
+
+/** Remove folder, file and wall nodes whose paths no longer exist. Children cascade. */
+function pruneRemoved(store: GraphStore, walk: WalkResult): void {
+  const present = new Set<string>([...walk.folders.map((f) => f.relPath), ...walk.files.map((f) => f.relPath), ...walk.walls.map((w) => w.relPath)]);
+  const rows = store.db.prepare("SELECT id, path FROM nodes WHERE kind IN ('folder','file','library_wall') AND path IS NOT NULL AND path NOT LIKE '<%'").all() as unknown as { id: string; path: string }[];
+  const del = store.db.prepare("DELETE FROM nodes WHERE id = ?");
+  store.transaction(() => { for (const r of rows) if (!present.has(r.path)) del.run(r.id); });
+}

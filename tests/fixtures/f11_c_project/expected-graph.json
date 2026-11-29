@@ -1,0 +1,252 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<c-stdlib>",
+   "path": "<c-stdlib>"
+  },
+  {
+   "kind": "file",
+   "q": "firmware/pwm.c",
+   "path": "firmware/pwm.c"
+  },
+  {
+   "kind": "function",
+   "q": "pwm_write",
+   "path": "firmware/pwm.c"
+  },
+  {
+   "kind": "class",
+   "q": "robot_t",
+   "path": "include/robot.h"
+  },
+  {
+   "kind": "file",
+   "q": "include/robot.h",
+   "path": "include/robot.h"
+  },
+  {
+   "kind": "function",
+   "q": "CLAMP",
+   "path": "include/robot.h"
+  },
+  {
+   "kind": "global",
+   "q": "MAX_SPEED",
+   "path": "include/robot.h"
+  },
+  {
+   "kind": "global",
+   "q": "ROBOT_H",
+   "path": "include/robot.h"
+  },
+  {
+   "kind": "global",
+   "q": "g_tick",
+   "path": "include/robot.h"
+  },
+  {
+   "kind": "file",
+   "q": "src/main.c",
+   "path": "src/main.c"
+  },
+  {
+   "kind": "function",
+   "q": "main",
+   "path": "src/main.c"
+  },
+  {
+   "kind": "global",
+   "q": "bot",
+   "path": "src/main.c"
+  },
+  {
+   "kind": "file",
+   "q": "src/robot.c",
+   "path": "src/robot.c"
+  },
+  {
+   "kind": "function",
+   "q": "log_speed",
+   "path": "src/robot.c"
+  },
+  {
+   "kind": "function",
+   "q": "robot_init",
+   "path": "src/robot.c"
+  },
+  {
+   "kind": "function",
+   "q": "robot_set_speed",
+   "path": "src/robot.c"
+  },
+  {
+   "kind": "global",
+   "q": "g_tick",
+   "path": "src/robot.c"
+  },
+  {
+   "kind": "global",
+   "q": "s_count",
+   "path": "src/robot.c"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "log_speed",
+   "target": "<c-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "<c-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "?step",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "robot_init",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "robot_set_speed",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "pwm_write",
+   "target": "?hal_timer_set",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "robot_set_speed",
+   "target": "?r->on_update",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "robot_set_speed",
+   "target": "CLAMP",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "robot_set_speed",
+   "target": "log_speed",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "robot_set_speed",
+   "target": "pwm_write",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "firmware/pwm.c",
+   "target": "?#include \"hal_timer.h\"",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "imports",
+   "source": "firmware/pwm.c",
+   "target": "include/robot.h",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/main.c",
+   "target": "include/robot.h",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "src/robot.c",
+   "target": "include/robot.h",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "log_speed",
+   "target": "s_count",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "main",
+   "target": "bot",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "main",
+   "target": "bot",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "main",
+   "target": "bot",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "robot_init",
+   "target": "g_tick",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "robot_set_speed",
+   "target": "g_tick",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "include/robot.h",
+   "target": "<c-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/main.c",
+   "target": "<c-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "src/robot.c",
+   "target": "<c-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "writes_global",
+   "source": "log_speed",
+   "target": "s_count",
+   "confidence": "certain"
+  },
+  {
+   "kind": "writes_global",
+   "source": "robot_init",
+   "target": "g_tick",
+   "confidence": "certain"
+  },
+  {
+   "kind": "writes_global",
+   "source": "robot_set_speed",
+   "target": "g_tick",
+   "confidence": "certain"
+  }
+ ]
+}

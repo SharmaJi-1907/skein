@@ -1,0 +1,187 @@
+import { promises as fs } from "node:fs";
+import * as path from "node:path";
+import { classifyPath, detectLanguage, headerLanguage, shebangLanguage, WALL_MARKER_FILES, type Classification } from "../domain/classify.js";
+import type { Language } from "../domain/kinds.js";
+
+/**
+ * Intake: walk a folder, classify every entry, never write inside it (IN-4).
+ * Produces a flat list. Walls are reported once, as the wall root, and never entered (D6, INV-18).
+ */
+
+export interface WalkedFile {
+  relPath: string;
+  absPath: string;
+  size: number;
+  language: Language;
+  pathClass: "own_code" | "noise";
+  classification: Classification;
+}
+
+export interface WalkedFolder {
+  relPath: string; // "" for root
+  absPath: string;
+}
+
+export interface Wall {
+  relPath: string;
+  absPath: string;
+  reason: string;
+  /** Count of entries inside, from a shallow count only when cheap. -1 = not counted. */
+  entryCount: number;
+}
+
+export interface WalkResult {
+  root: string;
+  folders: WalkedFolder[];
+  files: WalkedFile[];
+  walls: Wall[];
+  noise: { relPath: string; reason: string }[];
+  skipped: { relPath: string; reason: string }[];
+  stats: { folders: number; files: number; bytes: number; walls: number; noise: number };
+}
+
+export interface WalkOptions {
+  maxFileBytes?: number;       // default 8 MiB; larger own-code files are recorded as skipped (EC-11)
+  maxDepth?: number;           // default 64 (EC-10)
+  followSymlinks?: false;      // never
+}
+
+export async function walkWorkspace(root: string, opts: WalkOptions = {}): Promise<WalkResult> {
+  const maxFileBytes = opts.maxFileBytes ?? 8 * 1024 * 1024;
+  const maxDepth = opts.maxDepth ?? 64;
+  const absRoot = path.resolve(root);
+  const result: WalkResult = {
+    root: absRoot, folders: [], files: [], walls: [], noise: [], skipped: [],
+    stats: { folders: 0, files: 0, bytes: 0, walls: 0, noise: 0 },
+  };
+  // First pass: find environment markers so a venv named "myenv" still becomes a wall.
+  const extraWallRoots = new Set<string>();
+
+  async function visit(absDir: string, relDir: string, depth: number): Promise<void> {
+    if (depth > maxDepth) {
+      result.skipped.push({ relPath: relDir, reason: `folder nesting deeper than ${maxDepth}` });
+      return;
+    }
+    let entries;
+    try {
+      entries = await fs.readdir(absDir, { withFileTypes: true });
+    } catch (e) {
+      result.skipped.push({ relPath: relDir, reason: `cannot read folder: ${(e as Error).message}` });
+      return;
+    }
+    // Marker check for this folder's children: a child dir containing pyvenv.cfg is a wall.
+    for (const ent of entries) {
+      if (ent.isDirectory()) {
+        for (const marker of WALL_MARKER_FILES) {
+          try {
+            await fs.access(path.join(absDir, ent.name, marker));
+            extraWallRoots.add(join(relDir, ent.name));
+          } catch { /* not a venv */ }
+        }
+      }
+    }
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)); // determinism
+    for (const ent of entries) {
+      const rel = join(relDir, ent.name);
+      const abs = path.join(absDir, ent.name);
+      if (ent.isSymbolicLink()) {
+        result.skipped.push({ relPath: rel, reason: "symbolic link not followed" });
+        continue;
+      }
+      const isDir = ent.isDirectory();
+      const cls = classifyPath(rel, isDir, extraWallRoots);
+      if (cls.pathClass === "library_wall") {
+        if (cls.wallRoot === rel) {
+          result.walls.push({ relPath: rel, absPath: abs, reason: cls.reason, entryCount: -1 });
+          result.stats.walls++;
+        }
+        continue; // never enter
+      }
+      if (cls.pathClass === "noise") {
+        result.noise.push({ relPath: rel, reason: cls.reason });
+        result.stats.noise++;
+        continue;
+      }
+      if (isDir) {
+        result.folders.push({ relPath: rel, absPath: abs });
+        result.stats.folders++;
+        await visit(abs, rel, depth + 1);
+        continue;
+      }
+      if (!ent.isFile()) {
+        result.skipped.push({ relPath: rel, reason: "not a regular file" });
+        continue;
+      }
+      let size = 0;
+      try {
+        size = (await fs.stat(abs)).size;
+      } catch (e) {
+        result.skipped.push({ relPath: rel, reason: `cannot stat: ${(e as Error).message}` });
+        continue;
+      }
+      if (size > maxFileBytes) {
+        result.skipped.push({ relPath: rel, reason: `file is ${size} bytes, over the ${maxFileBytes} byte limit` });
+        continue;
+      }
+      result.files.push({ relPath: rel, absPath: abs, size, language: detectLanguage(rel), pathClass: "own_code", classification: cls });
+      result.stats.files++;
+      result.stats.bytes += size;
+    }
+  }
+
+  result.folders.push({ relPath: "", absPath: absRoot });
+  await visit(absRoot, "", 0);
+  await refineHeaders(result);
+  await refineShebangs(result);
+  return result;
+}
+
+/** `.h` files are C unless their own text shows C++-only constructs (domain/classify.ts headerLanguage). */
+async function refineHeaders(result: WalkResult): Promise<void> {
+  for (const f of result.files) {
+    if (f.language !== "c" || !f.relPath.toLowerCase().endsWith(".h")) continue;
+    try { if (headerLanguage(await fs.readFile(f.absPath, "utf8")) === "cpp") f.language = "cpp"; } catch { /* unreadable: left as C; the parse step reports it */ }
+  }
+}
+
+/** Files with no extension are code only when a `#!` line proves the language (domain/classify.ts shebangLanguage). */
+async function refineShebangs(result: WalkResult): Promise<void> {
+  for (const f of result.files) {
+    if (f.language !== "unknown" || (f.relPath.split("/").pop() ?? "").includes(".")) continue;
+    let fh: import("node:fs/promises").FileHandle | null = null;
+    try {
+      fh = await fs.open(f.absPath, "r");
+      const buf = Buffer.alloc(256);
+      const { bytesRead } = await fh.read(buf, 0, 256, 0);
+      const lang = shebangLanguage(buf.subarray(0, bytesRead).toString("utf8").split("\n")[0] ?? "");
+      if (lang) f.language = lang;
+    } catch { /* unreadable: stays unknown */ } finally { await fh?.close(); }
+  }
+}
+
+function join(a: string, b: string): string {
+  return a === "" ? b : `${a}/${b}`;
+}
+
+/** Read a file as text. Returns null with a reason when it is not text (EC-15, EC-17, EC-19). */
+export async function readText(absPath: string): Promise<{ text: string; bom: boolean } | { skip: string }> {
+  let buf: Buffer;
+  try {
+    buf = await fs.readFile(absPath);
+  } catch (e) {
+    // One unreadable file (permissions, vanished mid-walk) must not abort the whole index: report it and go on.
+    const code = (e as NodeJS.ErrnoException).code;
+    return { skip: `cannot read file${code ? ` (${code})` : ""}: ${(e as Error).message.replace(/^[A-Z]+: /, "").replace(/, open '.*'$/, "")}` };
+  }
+  if (buf.length === 0) return { text: "", bom: false };
+  const probe = buf.subarray(0, Math.min(buf.length, 8192));
+  if (probe.includes(0)) return { skip: "not text: contains null bytes" };
+  let bom = false;
+  let start = 0;
+  if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) { bom = true; start = 3; }
+  const text = buf.subarray(start).toString("utf8");
+  // Replacement characters in bulk mean this was not UTF-8.
+  const bad = (text.match(/�/g) ?? []).length;
+  if (bad > 0 && bad > text.length / 200) return { skip: "not UTF-8 text (decoding produced many replacement characters)" };
+  return { text, bom };
+}
