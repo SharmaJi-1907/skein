@@ -100,6 +100,7 @@ export function renderFlow(host, flow, on) {
   });
 
   // control flow
+  const arrive = new Map();
   for (const l of links) {
     const a = pos.get(l.from), b = pos.get(l.to); if (!a || !b) continue;
     let d;
@@ -110,10 +111,12 @@ export function renderFlow(host, flow, on) {
       const sx = a.x + 16, sy = a.y + a.hgt, tx = b.x + 16, ty = b.y;
       d = sx === tx ? `M ${sx} ${sy} V ${ty}` : `M ${sx} ${sy} C ${sx} ${sy + 14}, ${tx} ${ty - 14}, ${tx} ${ty}`;
       // the arm's label sits at its arrival end, so two arms leaving one branch never overprint each other
-      if (l.label && l.label !== "next" && l.label !== "body" && l.label !== "start") { const t = svg("text", { x: tx + 8, y: ty - 5, class: "fl-label" }); t.textContent = l.label; gLinks.appendChild(t); }
+      // several arms into one step (`case A: case B:`) share one label text instead of overprinting
+      if (l.label && l.label !== "next" && l.label !== "body" && l.label !== "start") { const a2 = arrive.get(l.to) ?? arrive.set(l.to, { x: tx + 8, y: ty - 5, t: [] }).get(l.to); if (!a2.t.includes(l.label)) a2.t.push(l.label); }
     }
     gLinks.appendChild(svg("path", { d, class: "fl-link" + (l.back ? " back" : ""), "marker-end": "url(#flow-arrow)" }));
   }
+  for (const a of arrive.values()) { const t = svg("text", { x: a.x, y: a.y, class: "fl-label" }); t.textContent = a.t.length > 3 ? `${a.t.slice(0, 3).join(" · ")} +${a.t.length - 3}` : a.t.join(" · "); const tt = svg("title"); tt.textContent = a.t.join("\n"); t.appendChild(tt); gLinks.appendChild(t); }
 
   // the entry (the unit), steps, the end
   const u = flow.unit;
@@ -135,8 +138,9 @@ export function renderFlow(host, flow, on) {
     h("span.n", null, p.name), p.meta?.type ? h("span.t", null, ": " + p.meta.type) : null, p.meta?.default !== undefined ? h("span.d", null, " = " + p.meta.default) : null,
     rw.get(p.id) ? h("span.uses", null, `${rw.get(p.id).size}×`) : null)) : [h("div.empty", null, "none")]));
   const more = locals.length > lanes.length ? h("div.fl-more", null, `${locals.length - lanes.length} more local(s): ${locals.slice(lanes.length).map((l) => l.name).join(", ")}`) : null;
-  host.append(h("div.fl-canvas", null, rail, root));
+  // the note naming locals without a lane goes above the chart, not under thousands of pixels of steps
   if (more) host.append(more);
+  host.append(h("div.fl-canvas", null, rail, root));
   if (!rows.length) host.append(h("div.fl-more", null, "No steps to show for this unit (see the note above)."));
   return { width, height };
 }
@@ -150,9 +154,11 @@ function stepNode(r, p, on) {
   } else g.appendChild(svg("rect", { x: p.x, y: p.y, width: p.w, height: top, rx: r.kind === "exit" ? 16 : 6, class: "fl-shape" }));
   const badge = { branch: r.form ?? "if", loop: "↻ " + (r.form ?? "loop"), exit: r.form ?? "exit", statement: "" }[r.kind];
   let tx = p.x + 12;
-  if (badge) { const b = svg("text", { x: tx, y: p.y + 20, class: "fl-badge" }); b.textContent = badge; g.appendChild(b); tx += Math.min(90, badge.length * 7 + 10); }
+  if (badge) { const b = svg("text", { x: tx, y: p.y + 20, class: "fl-badge" }); b.textContent = badge; g.appendChild(b); tx += Math.min(100, badge.length * 8.5 + 12); } // bold upper-case badge: wider than 7 px per character
   const t = svg("text", { x: tx, y: p.y + 20, class: "fl-text mono" });
-  t.textContent = fit(r.label, Math.floor((p.w - (tx - p.x) - 12) / 7));
+  // leave room for the line number at the right edge
+  const lnW = String(r.node.anchor?.startLine ?? "").length * 7 + 10;
+  t.textContent = fit(r.label, Math.floor((p.w - (tx - p.x) - 12 - lnW) / 7));
   g.appendChild(t);
   const ln = svg("text", { x: p.x + p.w - 8, y: p.y + 20, class: "fl-line", "text-anchor": "end" }); ln.textContent = r.node.anchor?.startLine ?? ""; g.appendChild(ln);
   const tip = svg("title"); tip.textContent = `${r.node.meta?.text ?? r.label}  (line ${r.node.anchor?.startLine ?? "?"})`; g.appendChild(tip);
