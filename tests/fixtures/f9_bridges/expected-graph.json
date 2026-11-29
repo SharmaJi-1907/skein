@@ -1,0 +1,335 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<python-stdlib>",
+   "path": "<python-stdlib>"
+  },
+  {
+   "kind": "file",
+   "q": "app/client.py",
+   "path": "app/client.py"
+  },
+  {
+   "kind": "function",
+   "q": "poll",
+   "path": "app/client.py"
+  },
+  {
+   "kind": "function",
+   "q": "send",
+   "path": "app/client.py"
+  },
+  {
+   "kind": "global",
+   "q": "BASE",
+   "path": "app/client.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "app/client.py"
+  },
+  {
+   "kind": "file",
+   "q": "app/dashboard.py",
+   "path": "app/dashboard.py"
+  },
+  {
+   "kind": "function",
+   "q": "on_connect",
+   "path": "app/dashboard.py"
+  },
+  {
+   "kind": "file",
+   "q": "backend/api.py",
+   "path": "backend/api.py"
+  },
+  {
+   "kind": "function",
+   "q": "receive_frame",
+   "path": "backend/api.py"
+  },
+  {
+   "kind": "function",
+   "q": "status",
+   "path": "backend/api.py"
+  },
+  {
+   "kind": "function",
+   "q": "unused",
+   "path": "backend/api.py"
+  },
+  {
+   "kind": "global",
+   "q": "app",
+   "path": "backend/api.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "backend/api.py"
+  },
+  {
+   "kind": "file",
+   "q": "fw/mqtt.c",
+   "path": "fw/mqtt.c"
+  },
+  {
+   "kind": "function",
+   "q": "report",
+   "path": "fw/mqtt.c"
+  },
+  {
+   "kind": "class",
+   "q": "Motion",
+   "path": "ros/motion_node.py"
+  },
+  {
+   "kind": "file",
+   "q": "ros/motion_node.py",
+   "path": "ros/motion_node.py"
+  },
+  {
+   "kind": "method",
+   "q": "Motion.__init__",
+   "path": "ros/motion_node.py"
+  },
+  {
+   "kind": "method",
+   "q": "Motion.on_detection",
+   "path": "ros/motion_node.py"
+  },
+  {
+   "kind": "file",
+   "q": "ros/vision_node.py",
+   "path": "ros/vision_node.py"
+  },
+  {
+   "kind": "function",
+   "q": "tick",
+   "path": "ros/vision_node.py"
+  },
+  {
+   "kind": "global",
+   "q": "pub",
+   "path": "ros/vision_node.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "ros/vision_node.py"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "bridges_to",
+   "source": "Motion.on_detection",
+   "target": "<module>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "on_connect",
+   "target": "report",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "poll",
+   "target": "status",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "send",
+   "target": "receive_frame",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Motion.__init__",
+   "target": "?self.create_publisher",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Motion.__init__",
+   "target": "?self.create_subscription",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Motion.__init__",
+   "target": "?self.create_subscription",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Motion.__init__",
+   "target": "?super().__init__",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Motion.__init__",
+   "target": "Motion.on_detection",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Motion.__init__",
+   "target": "Motion.on_detection",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Motion.on_detection",
+   "target": "?self.cmd.publish",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "on_connect",
+   "target": "?client.subscribe",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "poll",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "receive_frame",
+   "target": "?app.post",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "report",
+   "target": "?esp_mqtt_client_publish",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "send",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "status",
+   "target": "?app.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "tick",
+   "target": "?pub.publish",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "unused",
+   "target": "?app.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "imports",
+   "source": "fw/mqtt.c",
+   "target": "?#include \"mqtt_client.h\"",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "inherits",
+   "source": "Motion",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "reads_global",
+   "source": "poll",
+   "target": "BASE",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "tick",
+   "target": "pub",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "app/client.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "app/client.py",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "app/dashboard.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "backend/api.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "ros/motion_node.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "ros/motion_node.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "ros/vision_node.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "ros/vision_node.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  }
+ ]
+}

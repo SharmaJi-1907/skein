@@ -1,0 +1,417 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": ".venv",
+   "path": ".venv"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<python-stdlib>",
+   "path": "<python-stdlib>"
+  },
+  {
+   "kind": "file",
+   "q": "Dockerfile",
+   "path": "Dockerfile"
+  },
+  {
+   "kind": "library_wall",
+   "q": "node_modules",
+   "path": "node_modules"
+  },
+  {
+   "kind": "file",
+   "q": "pyproject.toml",
+   "path": "pyproject.toml"
+  },
+  {
+   "kind": "file",
+   "q": "requirements.txt",
+   "path": "requirements.txt"
+  },
+  {
+   "kind": "file",
+   "q": "robot/__init__.py",
+   "path": "robot/__init__.py"
+  },
+  {
+   "kind": "global",
+   "q": "__all__",
+   "path": "robot/__init__.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "robot/__init__.py"
+  },
+  {
+   "kind": "file",
+   "q": "robot/control/__init__.py",
+   "path": "robot/control/__init__.py"
+  },
+  {
+   "kind": "class",
+   "q": "MotorDriver",
+   "path": "robot/control/driver.py"
+  },
+  {
+   "kind": "class",
+   "q": "SafeDriver",
+   "path": "robot/control/driver.py"
+  },
+  {
+   "kind": "file",
+   "q": "robot/control/driver.py",
+   "path": "robot/control/driver.py"
+  },
+  {
+   "kind": "global",
+   "q": "log",
+   "path": "robot/control/driver.py"
+  },
+  {
+   "kind": "method",
+   "q": "MotorDriver.__init__",
+   "path": "robot/control/driver.py"
+  },
+  {
+   "kind": "method",
+   "q": "MotorDriver._write",
+   "path": "robot/control/driver.py"
+  },
+  {
+   "kind": "method",
+   "q": "MotorDriver.set_speed",
+   "path": "robot/control/driver.py"
+  },
+  {
+   "kind": "method",
+   "q": "SafeDriver.set_speed",
+   "path": "robot/control/driver.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "robot/control/driver.py"
+  },
+  {
+   "kind": "file",
+   "q": "robot/main.py",
+   "path": "robot/main.py"
+  },
+  {
+   "kind": "function",
+   "q": "main",
+   "path": "robot/main.py"
+  },
+  {
+   "kind": "function",
+   "q": "run",
+   "path": "robot/main.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "robot/main.py"
+  },
+  {
+   "kind": "file",
+   "q": "robot/util.py",
+   "path": "robot/util.py"
+  },
+  {
+   "kind": "function",
+   "q": "clamp",
+   "path": "robot/util.py"
+  },
+  {
+   "kind": "function",
+   "q": "unused_helper",
+   "path": "robot/util.py"
+  },
+  {
+   "kind": "global",
+   "q": "LIMIT",
+   "path": "robot/util.py"
+  },
+  {
+   "kind": "global",
+   "q": "_calls",
+   "path": "robot/util.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "robot/util.py"
+  },
+  {
+   "kind": "file",
+   "q": "robot/vision/__init__.py",
+   "path": "robot/vision/__init__.py"
+  },
+  {
+   "kind": "file",
+   "q": "robot/vision/detector.py",
+   "path": "robot/vision/detector.py"
+  },
+  {
+   "kind": "function",
+   "q": "detect",
+   "path": "robot/vision/detector.py"
+  },
+  {
+   "kind": "file",
+   "q": "scripts/ai_client.py",
+   "path": "scripts/ai_client.py"
+  },
+  {
+   "kind": "global",
+   "q": "client",
+   "path": "scripts/ai_client.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "scripts/ai_client.py"
+  },
+  {
+   "kind": "file",
+   "q": "scripts/blob.py",
+   "path": "scripts/blob.py"
+  },
+  {
+   "kind": "file",
+   "q": "scripts/broken.py",
+   "path": "scripts/broken.py"
+  },
+  {
+   "kind": "function",
+   "q": "still_here",
+   "path": "scripts/broken.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "scripts/broken.py"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": ".venv",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "main",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "MotorDriver._write",
+   "target": "?log.debug",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "MotorDriver.set_speed",
+   "target": "MotorDriver._write",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "MotorDriver.set_speed",
+   "target": "SafeDriver.set_speed",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "MotorDriver.set_speed",
+   "target": "clamp",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "SafeDriver.set_speed",
+   "target": "MotorDriver.set_speed",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "detect",
+   "target": ".venv",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "detect",
+   "target": "?arr.mean",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "detect",
+   "target": "clamp",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "?handler",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "SafeDriver",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "main",
+   "target": "run",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "run",
+   "target": "MotorDriver.set_speed",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "run",
+   "target": "detect",
+   "confidence": "probable"
+  },
+  {
+   "kind": "calls",
+   "source": "run",
+   "target": "unused_helper",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "unused_helper",
+   "target": "clamp",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "robot/__init__.py",
+   "target": "robot/control/driver.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "robot/__init__.py",
+   "target": "robot/vision/__init__.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "robot/control/driver.py",
+   "target": "robot/util.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "robot/main.py",
+   "target": "robot/__init__.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "robot/main.py",
+   "target": "robot/control/driver.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "robot/main.py",
+   "target": "robot/util.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "robot/vision/__init__.py",
+   "target": "robot/vision/detector.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "robot/vision/detector.py",
+   "target": "robot/util.py",
+   "confidence": "certain"
+  },
+  {
+   "kind": "inherits",
+   "source": "SafeDriver",
+   "target": "MotorDriver",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "MotorDriver._write",
+   "target": "log",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "clamp",
+   "target": "_calls",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "clamp",
+   "target": "_calls",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "robot/control/driver.py",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "robot/main.py",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "robot/vision/detector.py",
+   "target": ".venv",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "robot/vision/detector.py",
+   "target": ".venv",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "scripts/ai_client.py",
+   "target": ".venv",
+   "confidence": "probable"
+  },
+  {
+   "kind": "writes_global",
+   "source": "clamp",
+   "target": "_calls",
+   "confidence": "certain"
+  }
+ ]
+}

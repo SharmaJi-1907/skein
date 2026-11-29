@@ -1,0 +1,269 @@
+{
+ "nodes": [
+  {
+   "kind": "library_wall",
+   "q": "<external-packages>",
+   "path": "<external-packages>"
+  },
+  {
+   "kind": "library_wall",
+   "q": "<python-stdlib>",
+   "path": "<python-stdlib>"
+  },
+  {
+   "kind": "class",
+   "q": "Base",
+   "path": "robot.py"
+  },
+  {
+   "kind": "class",
+   "q": "Robot",
+   "path": "robot.py"
+  },
+  {
+   "kind": "file",
+   "q": "robot.py",
+   "path": "robot.py"
+  },
+  {
+   "kind": "function",
+   "q": "Robot.move.inner",
+   "path": "robot.py"
+  },
+  {
+   "kind": "function",
+   "q": "clamp",
+   "path": "robot.py"
+  },
+  {
+   "kind": "function",
+   "q": "helper",
+   "path": "robot.py"
+  },
+  {
+   "kind": "function",
+   "q": "recurse",
+   "path": "robot.py"
+  },
+  {
+   "kind": "global",
+   "q": "SPEED_LIMIT",
+   "path": "robot.py"
+  },
+  {
+   "kind": "global",
+   "q": "_counter",
+   "path": "robot.py"
+  },
+  {
+   "kind": "global",
+   "q": "np",
+   "path": "robot.py"
+  },
+  {
+   "kind": "global",
+   "q": "r",
+   "path": "robot.py"
+  },
+  {
+   "kind": "method",
+   "q": "Base.describe",
+   "path": "robot.py"
+  },
+  {
+   "kind": "method",
+   "q": "Robot.__init__",
+   "path": "robot.py"
+  },
+  {
+   "kind": "method",
+   "q": "Robot.move",
+   "path": "robot.py"
+  },
+  {
+   "kind": "method",
+   "q": "Robot.moving",
+   "path": "robot.py"
+  },
+  {
+   "kind": "method",
+   "q": "Robot.stop",
+   "path": "robot.py"
+  },
+  {
+   "kind": "module_code",
+   "q": "<module>",
+   "path": "robot.py"
+  }
+ ],
+ "edges": [
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?MotorDriver",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "?r.move",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "Robot",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "<module>",
+   "target": "helper",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Robot.move",
+   "target": "?cfg.get",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Robot.move",
+   "target": "?getattr(...)()",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Robot.move",
+   "target": "?self.driver.set_speed",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Robot.move",
+   "target": "?sensors.read_all",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "calls",
+   "source": "Robot.move",
+   "target": "Robot.move.inner",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Robot.move",
+   "target": "clamp",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Robot.move",
+   "target": "helper",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Robot.stop",
+   "target": "Base.describe",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "Robot.stop",
+   "target": "Robot.move",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "helper",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "calls",
+   "source": "recurse",
+   "target": "recurse",
+   "confidence": "certain"
+  },
+  {
+   "kind": "imports",
+   "source": "robot.py",
+   "target": "?from . import sensors (sensors)",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "imports",
+   "source": "robot.py",
+   "target": "?from .motors import MotorDriver, PWM_MAX",
+   "confidence": "unknown"
+  },
+  {
+   "kind": "inherits",
+   "source": "Robot",
+   "target": "Base",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "Robot.move",
+   "target": "SPEED_LIMIT",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "Robot.move",
+   "target": "_counter",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "Robot.move",
+   "target": "_counter",
+   "confidence": "certain"
+  },
+  {
+   "kind": "reads_global",
+   "source": "helper",
+   "target": "SPEED_LIMIT",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "robot.py",
+   "target": "<external-packages>",
+   "confidence": "probable"
+  },
+  {
+   "kind": "uses_library",
+   "source": "robot.py",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "robot.py",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "uses_library",
+   "source": "robot.py",
+   "target": "<python-stdlib>",
+   "confidence": "certain"
+  },
+  {
+   "kind": "writes_global",
+   "source": "Robot.move",
+   "target": "_counter",
+   "confidence": "certain"
+  }
+ ]
+}
