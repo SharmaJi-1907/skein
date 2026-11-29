@@ -82,7 +82,8 @@ describe("F2 multi-file Python package", () => {
   it("walls: the venv and node_modules are single nodes with nothing inside", async () => {
     const { store, report } = await indexFixture("f2_multi_python");
     try {
-      expect(report.counts.walls).toBe(2);
+      expect(report.counts.wallFolders).toBe(2); // .venv and node_modules on disk
+      expect(report.counts.walls).toBe(3); // plus the synthetic Python standard library wall the viewer also draws (qafix bug 4)
       expect(store.findNodes({ path: ".venv/pyvenv.cfg" })).toEqual([]);
       expect(store.findNodes({ path: "node_modules/leftpad/index.js" })).toEqual([]);
     } finally { store.close(); }

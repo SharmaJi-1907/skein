@@ -1,0 +1,4 @@
+{
+  // build
+  "compilerOptions": { "outDir": "dist", "rootDir": "src", "module": "nodenext" }
+}
