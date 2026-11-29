@@ -20,10 +20,13 @@ export async function openIndex(root: string): Promise<GraphStore> {
   const store = await GraphStore.open(file);
   // A folder's index must have been built for this folder by Skein on this machine; one that names another root was
   // copied in (for example committed to the repository) and its rows cannot be trusted.
+  // An index with no recorded root is either still being written by its first run or was planted with the row deleted.
   const built = store.getMeta("root");
-  if (!st.isFile() && built !== null && built !== abs) {
+  if (!st.isFile() && built !== abs) {
+    const why = built !== null ? " (the index found there was built for another folder and was ignored)"
+      : store.hasContent() ? " (the index found there does not say which folder it was built for and was ignored)" : "";
     store.close();
-    throw new Error(`no index for ${abs} yet (the index found there was built for another folder and was ignored); index the folder first`);
+    throw new Error(`no index for ${abs} yet${why}; index the folder first`);
   }
   return store;
 }
@@ -138,6 +141,32 @@ function classFields(store: GraphStore, cls: GraphNode, incoming: GraphEdge[]) {
   return { fields: rows, constructedIn };
 }
 
+/** Source text returned by nodeDetail is capped: a node's text is for reading code, not for copying whole files out. */
+const SOURCE_MAX_BYTES = 200 * 1024;
+const SOURCE_MAX_LINES = 5000;
+
+/**
+ * Files whose text is never returned, whatever their language: keys, tokens and passwords. A prompt-injected agent could
+ * otherwise index a folder holding them and ask for the "source" of `id_rsa` or `.env`.
+ */
+export function isSecretFile(relPath: string): boolean {
+  const base = (relPath.split(/[\\/]/).pop() ?? relPath).toLowerCase();
+  return /^\.env(\..*)?$/.test(base) || base.endsWith(".env")
+    || /^id_(rsa|dsa|ecdsa|ed25519)(_sk)?(\..*)?$/.test(base)
+    || /\.(pem|key|p12|pfx|jks|keystore|ppk|gpg|asc|kdbx)$/.test(base)
+    || [".npmrc", ".pypirc", ".netrc", "_netrc", ".pgpass", ".git-credentials", ".htpasswd", ".dockercfg", "known_hosts", "authorized_keys"].includes(base)
+    || /^\.?credentials(\..*)?$/.test(base);
+}
+
+/** Why a node's source text is not returned, or null when it may be. */
+function sourceWithheld(node: GraphNode): string | null {
+  const p = node.anchor?.path ?? "";
+  if (isSecretFile(p)) return `source not returned: ${p} looks like a file of keys or credentials`;
+  // Recognised text formats (code, config, docs) are readable; a file Skein does not recognise at all is not.
+  if (node.language === "unknown") return `source not returned: ${p} is not a file type Skein recognises`;
+  return null;
+}
+
 export async function nodeDetail(store: GraphStore, root: string, nodeId: string, includeSource = false) {
   const node = store.getNode(nodeId);
   if (!node) return null;
@@ -150,8 +179,11 @@ export async function nodeDetail(store: GraphStore, root: string, nodeId: string
     const other = side === "source" ? store.getNode(e.sourceId) : (e.targetId ? store.getNode(e.targetId) : null);
     return { edge: e, other: other ? summary(other) : null };
   });
-  let source: { path: string; startLine: number; endLine: number; text: string } | null = null;
-  if (includeSource && node.anchor && node.kind !== "folder" && node.kind !== "library_wall" && !node.anchor.path.startsWith("<")) {
+  let source: { path: string; startLine: number; endLine: number; text: string; truncated?: string } | null = null;
+  let sourceNote: string | undefined;
+  const hasText = includeSource && node.anchor && node.kind !== "folder" && node.kind !== "library_wall" && !node.anchor.path.startsWith("<");
+  if (hasText) sourceNote = sourceWithheld(node) ?? undefined;
+  if (hasText && !sourceNote && node.anchor) {
     try {
       // The anchor comes from the index, which may be a crafted `.skein/index.db` shipped inside the workspace: read only
       // files that really are inside the root (after resolving `..` and symbolic links).
@@ -160,12 +192,21 @@ export async function nodeDetail(store: GraphStore, root: string, nodeId: string
       if (file !== base && !file.startsWith(base.endsWith(path.sep) ? base : base + path.sep)) throw new Error("outside the workspace");
       const text = await fs.readFile(file, "utf8");
       const lines = text.split("\n");
-      const s = Math.max(1, node.anchor.startLine); const e = Math.min(lines.length, Math.max(s, node.anchor.endLine));
-      source = { path: node.anchor.path, startLine: s, endLine: e, text: lines.slice(s - 1, e).join("\n") };
+      const s = Math.max(1, node.anchor.startLine); const wanted = Math.min(lines.length, Math.max(s, node.anchor.endLine));
+      let e = Math.min(wanted, s + SOURCE_MAX_LINES - 1);
+      let body = lines.slice(s - 1, e).join("\n");
+      let cut = e < wanted;
+      if (Buffer.byteLength(body, "utf8") > SOURCE_MAX_BYTES) {
+        body = Buffer.from(body, "utf8").subarray(0, SOURCE_MAX_BYTES).toString("utf8");
+        const nl = body.lastIndexOf("\n"); if (nl > 0) body = body.slice(0, nl); // whole lines, unless one line is over the limit
+        e = s + body.split("\n").length - 1; cut = true;
+      }
+      source = { path: node.anchor.path, startLine: s, endLine: e, text: body };
+      if (cut) sourceNote = source.truncated = `source truncated: lines ${s}-${e} of ${s}-${wanted} shown (limit ${SOURCE_MAX_LINES} lines or ${SOURCE_MAX_BYTES / 1024} KB); read the file for the rest`;
     } catch { source = null; }
   }
   const extra = node.kind === "class" ? classFields(store, node, incoming) : {};
-  return { node, parent: parent ? summary(parent) : null, children: children.map(summary), outgoing: named(outgoing, "target"), incoming: named(incoming, "source"), source, ...extra };
+  return { node, parent: parent ? summary(parent) : null, children: children.map(summary), outgoing: named(outgoing, "target"), incoming: named(incoming, "source"), source, ...(sourceNote ? { sourceNote } : {}), ...extra };
 }
 
 /**
