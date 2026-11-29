@@ -61,3 +61,5 @@ export function lineSample(conf, w = 26) {
 }
 export function fmtInt(n) { return Number(n).toLocaleString("en-US"); }
 export function shorten(s, max) { s = String(s ?? ""); return s.length > max ? s.slice(0, max - 1) + "…" : s; }
+/** Thousands separators for the counts inside an engine notice or limitation; digits in names, paths, versions, dates and anchors stay. Mirrors src/domain/format.ts. */
+export function fmtText(s) { return String(s ?? "").replace(/(?<![\w.:/\\#@$%'"`-])\d{4,}(?![\w/\\:%'"`-]|[.,]\d)/g, (d) => fmtInt(d)); }
