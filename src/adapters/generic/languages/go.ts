@@ -1,5 +1,5 @@
 import type { SyntaxNode } from "../../grammar.js";
-import { ifRule, stmtsAfter, caseLabel } from "../body.js";
+import { ifRule, stmtsAfter, caseLabel, type FlowRule } from "../body.js";
 import type { Declared, Heritage, HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
 /**
@@ -343,15 +343,17 @@ export const go: LanguageSpec = {
     blockScoped: true,
     blocks: ["statement_list"],
     flow: {
-      if_statement: ifRule("condition", "consequence", "alternative"),
+      if_statement: { ...ifRule("condition", "consequence", "alternative"), init: "initializer" } as FlowRule,
       for_statement: { kind: "loop", form: "for", body: "body" },
-      expression_switch_statement: { kind: "branch", form: "switch", condition: "value", arms: (n) => n.namedChildren.filter((c) => c.type === "expression_case" || c.type === "default_case").map((c) => ({ label: caseLabel(c.childForFieldName("value"), c.type === "default_case"), body: stmtsAfter(c, (x) => x.id === c.childForFieldName("value")?.id) })) },
-      type_switch_statement: { kind: "branch", form: "type-switch", arms: (n) => n.namedChildren.filter((c) => c.type === "type_case" || c.type === "default_case").map((c) => ({ label: caseLabel(c.childForFieldName("type"), c.type === "default_case"), body: stmtsAfter(c, (x) => x.id === c.childForFieldName("type")?.id) })) },
-      select_statement: { kind: "branch", form: "select", arms: (n) => n.namedChildren.filter((c) => c.type === "communication_case" || c.type === "default_case").map((c) => ({ label: caseLabel(c.childForFieldName("communication"), c.type === "default_case"), body: stmtsAfter(c, (x) => x.id === c.childForFieldName("communication")?.id) })) },
+      expression_switch_statement: { kind: "branch", form: "switch", condition: "value", breakable: true, init: "initializer", arms: (n) => n.namedChildren.filter((c) => c.type === "expression_case" || c.type === "default_case").map((c) => ({ label: caseLabel(c.childForFieldName("value"), c.type === "default_case"), body: stmtsAfter(c, (x) => x.id === c.childForFieldName("value")?.id) })) },
+      type_switch_statement: { kind: "branch", form: "type-switch", breakable: true, init: "initializer", arms: (n) => n.namedChildren.filter((c) => c.type === "type_case" || c.type === "default_case").map((c) => ({ label: caseLabel(c.childForFieldName("type"), c.type === "default_case"), body: stmtsAfter(c, (x) => x.id === c.childForFieldName("type")?.id) })) },
+      select_statement: { kind: "branch", form: "select", breakable: true, exhaustive: true, arms: (n) => n.namedChildren.filter((c) => c.type === "communication_case" || c.type === "default_case").map((c) => ({ label: caseLabel(c.childForFieldName("communication"), c.type === "default_case"), body: stmtsAfter(c, (x) => x.id === c.childForFieldName("communication")?.id) })) },
       return_statement: { kind: "exit", form: "return" },
       break_statement: { kind: "exit", form: "break" },
       continue_statement: { kind: "exit", form: "continue" },
       goto_statement: { kind: "exit", form: "goto" },
+      // `fallthrough` goes into the next case's statements
+      fallthrough_statement: { kind: "exit", form: "fallthrough" },
       labeled_statement: { kind: "wrap", body: (n) => n.namedChildren[n.namedChildCount - 1] ?? null },
       comment: { kind: "ignore" }, empty_statement: { kind: "ignore" },
     },
