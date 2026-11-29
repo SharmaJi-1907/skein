@@ -917,7 +917,9 @@ class FileWalker {
     const recvByType = this.s.receivers[n.type];
     if (recvByType && !this.sets.identifiers.has(n.type)) return { parts: [n.text], receiver: recvByType };
     if (this.sets.identifiers.has(n.type)) {
-      const recv = this.s.receivers[n.text] ?? null;
+      // own keys only: a name like `hasOwnProperty` or `constructor` must not find Object.prototype's member (it made
+      // `hasOwnProperty.call(...)` a this-receiver call)
+      const recv = Object.hasOwn(this.s.receivers, n.text) ? this.s.receivers[n.text]! : null;
       const q = this.s.nameOf && !recv ? this.s.nameOf(n, this.helpers(null)) : null;
       return { parts: [q ?? n.text], receiver: recv };
     }

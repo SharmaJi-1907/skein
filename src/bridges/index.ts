@@ -1,3 +1,4 @@
+import type { StatementSync } from "node:sqlite";
 import type { GraphStore } from "../graph/store.js";
 import type { FileRecord } from "../resolve/types.js";
 import type { RawArg, RawReference } from "../adapters/contract.js";
@@ -752,6 +753,7 @@ class Ctx {
   private importMaps = new Map<string, Map<string, string>>();
   private macros: Map<string, { value: string; where: string } | null> | null = null;
   private byPath: Map<string, FileRecord>;
+  private valueEdgeStmt: StatementSync | undefined;
   constructor(readonly store: GraphStore, readonly files: Map<string, FileRecord>, readonly texts: Map<string, string>) { this.byPath = files; }
 
   unitNode(f: FileRecord, qn: string): string { return f.unitIds.get(qn) ?? f.unitIds.get("<module>") ?? f.fileNodeId; }
@@ -779,7 +781,10 @@ class Ctx {
   /** The value edge the resolver drew for a function passed by name at this call site. */
   valueEdgeTarget(f: FileRecord, fromQn: string, line: number, raw: string): { id: string; qn: string } | null {
     const src = this.unitNode(f, fromQn);
-    const row = this.store.db.prepare("SELECT e.target_id id, n.qualified_name qn FROM edges e JOIN nodes n ON n.id = e.target_id WHERE e.source_id = ? AND e.kind = 'calls' AND e.raw_target = ? AND e.start_line = ? AND e.target_id IS NOT NULL LIMIT 1").get(src, raw, line) as { id: string; qn: string } | undefined;
+    // Through the source-id index, first inserted row first. Left to itself SQLite scanned every `calls` edge through the
+    // kind index (rowid order, so the same row), which was a quarter of index time on Django.
+    this.valueEdgeStmt ??= this.store.db.prepare("SELECT e.target_id id, n.qualified_name qn FROM edges e INDEXED BY idx_edges_source JOIN nodes n ON n.id = e.target_id WHERE e.source_id = ? AND e.kind = 'calls' AND e.raw_target = ? AND e.start_line = ? AND e.target_id IS NOT NULL ORDER BY e.rowid LIMIT 1");
+    const row = this.valueEdgeStmt.get(src, raw, line) as { id: string; qn: string } | undefined;
     return row ? { id: row.id, qn: row.qn } : null;
   }
 
