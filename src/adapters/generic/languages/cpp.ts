@@ -237,6 +237,10 @@ function declarationHook(n: SyntaxNode, h: SpecHelpers): HookResult {
   const fd = functionDeclarator(n.childForFieldName("declarator"));
   if (!fd) return "continue";
   if (n.parent?.type === "field_declaration_list") return { visit: [fd] };
+  if (h.owner === "<module>" && isVexingObject(n, fd)) { // `Encoder enc(PIN_A, PIN_B);` is an object: a global, constructed here
+    h.addReference({ target: cppTypeName(n.childForFieldName("type")!)!, node: n, form: "construct" });
+    return "continue";
+  }
   if (h.owner === "<module>") {
     const q = declaratorName(fd);
     if (q) {
@@ -246,6 +250,35 @@ function declarationHook(n: SyntaxNode, h: SpecHelpers): HookResult {
     }
   }
   return "handled"; // a local prototype inside a function body declares nothing callable here
+}
+
+/**
+ * C++'s most vexing parse: `Encoder enc(PIN_A, PIN_B);` at file scope, every argument a bare name (Arduino globals built
+ * from macros), reads as a prototype of a function taking types PIN_A and PIN_B. When the same file uses the name as an
+ * object (`enc.read()`, `enc->read()`), the prototype reading is impossible (a function has no members), so it is the
+ * declaration of a global of the declared class type, constructed with those arguments.
+ */
+function isVexingObject(n: SyntaxNode, fd: SyntaxNode): boolean {
+  const id = fd.childForFieldName("declarator");
+  const params = fd.childForFieldName("parameters");
+  const t = n.childForFieldName("type");
+  if (id?.type !== "identifier" || !params || !t || !(t.type === "type_identifier" || t.type === "qualified_identifier" || t.type === "template_type")) return false;
+  const name = cppTypeName(t); if (!name || PRIMITIVES.has(name)) return false;
+  const ps = params.namedChildren.filter((c) => c.type !== "comment");
+  if (!ps.length || !ps.every((p) => p.type === "parameter_declaration" && !p.childForFieldName("declarator"))) return false;
+  return objectNames(n.tree.rootNode).has(id.text);
+}
+
+const OBJECT_NAMES = new WeakMap<object, Set<string>>();
+/** Names used as the object of a member access (`x.m`, `x->m`) anywhere in the file. */
+function objectNames(root: SyntaxNode): Set<string> {
+  const key = root.tree as object;
+  let set = OBJECT_NAMES.get(key);
+  if (set) return set;
+  set = new Set();
+  for (const fe of root.descendantsOfType("field_expression")) { const a = fe.childForFieldName("argument"); if (a?.type === "identifier") set.add(a.text); }
+  OBJECT_NAMES.set(key, set);
+  return set;
 }
 
 function fieldDeclarationHook(n: SyntaxNode): HookResult {
@@ -381,7 +414,9 @@ export const cpp: LanguageSpec = {
     declares: { for_range_loop: (n) => { const d = n.childForFieldName("declarator"); return d ? { names: d.type === "identifier" ? [d] : d.descendantsOfType("identifier").slice(0, 1), form: "for", value: n.childForFieldName("right") } : null; } },
   },
   // bridge detection (RawReference.args)
-  arguments: { lists: ["initializer_list"], concat: ["+"], implicitFields: true, formatCallees: /(^|\.)(format|sprintf|snprintf)$/ },
+  // `PREFIX "cmd_vel"`: adjacent literals joined with a macro the build may define: built at build time, never a literal
+  arguments: { lists: ["initializer_list"], concat: ["+"], implicitFields: true, formatCallees: /(^|\.)(format|sprintf|snprintf)$/,
+    dynString: (n) => n.type === "concatenated_string" && cppString(n) === null },
   conditionals: [],
   preprocessor: { types: PREPROC, guard: isIncludeGuard },
   methodReferences: {

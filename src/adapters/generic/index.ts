@@ -375,9 +375,9 @@ class FileWalker {
     for (const c of n.namedChildren) this.walk(c, inner);
   }
 
-  /** Statement wrappers keep "directly at module level": `export const x`, `const a = 1, b = 2`, `x;`. */
+  /** Statement wrappers keep "directly at module level": `export const x`, `const a = 1, b = 2`, `x;`, Go `var ( a = 1 )`. */
   private isStatementWrapper(n: SyntaxNode): boolean {
-    return n.parent?.type === n.tree.rootNode.type || /declaration|statement|export/.test(n.type);
+    return n.parent?.type === n.tree.rootNode.type || /declaration|statement|export|_spec_list$/.test(n.type);
   }
 
   private visitClass(n: SyntaxNode, ctx: Ctx, rule: ClassRule, nameOverride: string | null): void {
