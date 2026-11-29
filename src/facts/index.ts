@@ -4,6 +4,7 @@ import type { GraphStore } from "../graph/store.js";
 import type { WalkResult } from "../intake/walk.js";
 import type { Fact } from "../domain/kinds.js";
 import type { FileRecord } from "../resolve/types.js";
+import { dockerEntryTarget } from "./entries.js";
 
 /**
  * Project facts (B1–B7, B9, T11, T12). Everything here is a parsing result about the analysed code.
@@ -55,7 +56,10 @@ export async function collectFacts(store: GraphStore, walk: WalkResult, files: M
   const lineCountOf = (relPath: string): number => { const r = files.get(relPath); if (r) return r.result.lineCount; const t = texts.get(relPath); return t === undefined || t.length === 0 ? 0 : t.split("\n").length; };
   let lines = 0; for (const f of walk.files) lines += lineCountOf(f.relPath);
   add("size", "lines_of_code", String(lines));
-  add("size", "walls", String(walk.stats.walls));
+  // Library walls: every library_wall node of the graph, the same set the viewer draws and counts — wall folders found
+  // on disk (venv, node_modules, vendor…) plus the synthetic walls resolution created (standard library, external packages).
+  const walls = libraryWallCounts(store);
+  add("size", "walls", String(walls.total));
   add("size", "noise_entries", String(walk.stats.noise));
 
   // --- languages ---
@@ -101,7 +105,13 @@ export async function collectFacts(store: GraphStore, walk: WalkResult, files: M
       for (const [i, raw] of text.split("\n").entries()) {
         const l = raw.trim();
         const from = l.match(/^FROM\s+(\S+)/i); if (from) add("docker", "base_image", from[1]!, f.relPath, i + 1);
-        const cmd = l.match(/^(CMD|ENTRYPOINT)\s+(.+)$/i); if (cmd) add("entry_points", `docker ${cmd[1]!.toUpperCase()}`, cmd[2]!, f.relPath, i + 1);
+        const cmd = l.match(/^(CMD|ENTRYPOINT)\s+(.+)$/i);
+        if (cmd) {
+          // on the project file the literal command runs, when provable; otherwise on the Dockerfile, saying why
+          const t = dockerEntryTarget(cmd[2]!, f.relPath, text, files, texts);
+          if (t.path) add("entry_points", `docker ${cmd[1]!.toUpperCase()}`, `${cmd[2]!} → ${t.path}  (${f.relPath}:${i + 1})`, t.path, null);
+          else add("entry_points", `docker ${cmd[1]!.toUpperCase()}`, `${cmd[2]!}  (not traced into the project: ${t.why})`, f.relPath, i + 1);
+        }
         const expose = l.match(/^EXPOSE\s+(.+)$/i); if (expose) add("docker", "expose", expose[1]!, f.relPath, i + 1);
       }
     }
@@ -127,6 +137,7 @@ export async function collectFacts(store: GraphStore, walk: WalkResult, files: M
     } catch { /* not a venv */ }
     if (/node_modules$/.test(w.relPath)) add("environments", w.relPath, "Node modules", w.relPath);
   }
+  for (const w of walls.synthetic) add("walls", w.qualifiedName, `${w.name} (outside the project; no folder on disk)`);
 
   // --- git ---
   try {
@@ -165,4 +176,14 @@ export async function collectFacts(store: GraphStore, walk: WalkResult, files: M
   }
 
   store.transaction(() => { for (const f of facts) store.addFact(f); });
+}
+
+/**
+ * The one definition of "library walls" shared by the index report, the facts and the viewer: every `library_wall` node.
+ * `folders` are wall folders found on disk; `synthetic` are walls for code outside the project (standard library, external packages).
+ */
+export function libraryWallCounts(store: GraphStore): { total: number; folders: number; synthetic: { name: string; qualifiedName: string }[] } {
+  const rows = store.db.prepare("SELECT name, qualified_name, path FROM nodes WHERE kind = 'library_wall' ORDER BY qualified_name").all() as unknown as { name: string; qualified_name: string; path: string | null }[];
+  const synthetic = rows.filter((r) => (r.path ?? "").startsWith("<")).map((r) => ({ name: r.name, qualifiedName: r.qualified_name }));
+  return { total: rows.length, folders: rows.length - synthetic.length, synthetic };
 }

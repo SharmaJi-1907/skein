@@ -210,3 +210,97 @@ function normJoin(dir: string, rel: string): string {
   for (const seg of rel.split("/")) { if (seg === "." || seg === "") continue; if (seg === "..") out.pop(); else out.push(seg); }
   return out.join("/");
 }
+
+/**
+ * A Dockerfile CMD/ENTRYPOINT → the project file it runs, when the literal command proves it (QA 2026-11-29: the fact
+ * sat on the Dockerfile, so tracing from it found nothing). Mapped: `python [-flags] -m pkg.mod` (exactly one project
+ * module `pkg/mod.py` or package `pkg/mod/__main__.py`), `python path/x.py`, `node path/x.js` (or its TypeScript source
+ * when tsconfig.json beside the Dockerfile sets both outDir and rootDir), and `./bin/x` or `/app/bin/x`. Container paths
+ * map back through `WORKDIR` and `COPY <src> <dest>` of the same Dockerfile. Anything else stays on the Dockerfile and
+ * `why` says what could not be proven. Nothing is executed.
+ */
+export function dockerEntryTarget(command: string, dockerPath: string, dockerText: string, files: Map<string, FileRecord>, texts: Map<string, string>): { path: string; why: null } | { path: null; why: string } {
+  const no = (why: string) => ({ path: null, why } as const);
+  let argv: string[];
+  const c = command.trim();
+  if (c.startsWith("[")) {
+    try { const j = JSON.parse(c) as unknown; if (!Array.isArray(j) || !j.every((x) => typeof x === "string")) return no("the exec form is not a list of strings"); argv = j as string[]; }
+    catch { return no("the exec form is not valid JSON"); }
+  } else {
+    if (/[|&;<>$`(){}"'\\*?]/.test(c)) return no("a shell command line; only one literal command is mapped");
+    argv = c.split(/\s+/).filter(Boolean);
+  }
+  if (!argv.length) return no("empty command");
+  const dir = dockerPath.split("/").slice(0, -1).join("/");
+  // WORKDIR and single-source COPY/ADD of the same Dockerfile (a later WORKDIR wins; COPY --from copies from another image)
+  let workdir: string | null = null; const copies: { src: string; dest: string }[] = [];
+  for (const raw of dockerText.split("\n")) {
+    const l = raw.trim();
+    const w = l.match(/^WORKDIR\s+(\S+)\s*$/i); if (w) workdir = w[1]!.startsWith("/") ? posixNorm(w[1]!) : workdir ? posixNorm(`${workdir}/${w[1]}`) : null;
+    const cp = l.match(/^(?:COPY|ADD)\s+(.+)$/i);
+    if (cp && !/--from\b/.test(cp[1]!)) {
+      const parts = cp[1]!.split(/\s+/).filter((p) => !p.startsWith("--"));
+      if (parts.length === 2 && !/[*?$]/.test(parts.join(" "))) { const dest = parts[1]!.startsWith("/") ? parts[1]! : workdir ? `${workdir}/${parts[1]}` : `/${parts[1]}`; copies.push({ src: parts[0]!, dest: posixNorm(dest) }); }
+    }
+  }
+  const exists = (p: string) => files.has(p) || texts.has(p);
+  const projectPath = (p: string): string | null => {
+    const container = p.startsWith("/") ? posixNorm(p) : workdir ? posixNorm(`${workdir}/${p}`) : null;
+    if (container) for (const { src, dest } of copies) {
+      const rest = container === dest ? "" : container.startsWith(dest === "/" ? "/" : `${dest}/`) ? container.slice(dest === "/" ? 1 : dest.length + 1) : null;
+      if (rest === null) continue;
+      const q = normJoin(dir, normJoin(src, rest)); if (q && exists(q)) return q;
+    }
+    if (!p.startsWith("/")) { const q = normJoin(dir, p); if (exists(q)) return q; }
+    return null;
+  };
+  const prog = argv[0]!.split("/").pop()!;
+  if (/^python(\d+(\.\d+)?)?$/.test(prog)) {
+    let i = 1;
+    while (i < argv.length && argv[i]!.startsWith("-") && argv[i] !== "-m" && argv[i] !== "-c") i += /^-[WX]$/.test(argv[i]!) ? 2 : 1;
+    const a = argv[i];
+    if (a === undefined) return no("python with no script or module");
+    if (a === "-c") return no("python -c runs inline code, not a project file");
+    if (a === "-m") {
+      const mod = argv[i + 1]; if (!mod || !/^[\w.]+$/.test(mod)) return no("python -m without a literal module name");
+      const rel = mod.replace(/\./g, "/");
+      const py = [...files.values()].filter((f) => f.language === "python");
+      const hits = py.filter((f) => [`${rel}.py`, `${rel}/__main__.py`].some((s) => f.relPath === s || f.relPath.endsWith(`/${s}`)));
+      if (hits.length === 1) return { path: hits[0]!.relPath, why: null };
+      return no(hits.length ? `module ${mod} matches ${hits.length} project files` : `module ${mod} is not a project file (an installed package?)`);
+    }
+    const p = projectPath(a); return p ? { path: p, why: null } : no(`${a} is not a file Skein indexed in the project (missing, or in an ignored folder such as bin/ or dist/)`);
+  }
+  if (prog === "node" || prog === "nodejs") {
+    let i = 1;
+    while (i < argv.length && argv[i]!.startsWith("-")) { if (/^(-e|-p|--eval|--print)$/.test(argv[i]!)) return no("node runs inline code, not a project file"); i += /^(-r|--require|--import|--loader)$/.test(argv[i]!) ? 2 : 1; }
+    const a = argv[i]; if (a === undefined) return no("node with no script");
+    const p = projectPath(a); if (p) return { path: p, why: null };
+    return tsSource(a, dir, projectPath, texts) ?? no(`${a} is not a project file and no tsconfig.json beside the Dockerfile maps it to a source (outDir and rootDir both set)`);
+  }
+  if (prog === "java") return no("java runs a built archive or class; Skein does not map it back to source");
+  if (!argv[0]!.includes("/")) return no(`${argv[0]} is a program on PATH, not a project file`);
+  const p = projectPath(argv[0]!); return p ? { path: p, why: null } : no(`${argv[0]} is not a file Skein indexed in the project (missing, or in an ignored folder such as bin/ or dist/)`);
+}
+
+/** `dist/x.js` → `src/x.ts` through tsconfig.json beside the Dockerfile, only when it sets both outDir and rootDir. */
+function tsSource(script: string, dir: string, projectPath: (p: string) => string | null, texts: Map<string, string>): { path: string; why: null } | null {
+  const raw = texts.get(normJoin(dir, "tsconfig.json")); if (!raw) return null;
+  let co: { outDir?: unknown; rootDir?: unknown };
+  try { co = ((JSON.parse(raw.replace(/^\s*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/,(\s*[}\]])/g, "$1")) as { compilerOptions?: typeof co }).compilerOptions) ?? {}; } catch { return null; }
+  if (typeof co.outDir !== "string" || typeof co.rootDir !== "string") return null;
+  const out = normJoin(dir, co.outDir), root = normJoin(dir, co.rootDir);
+  // the script as a project path, whether or not the built file exists in the project
+  const asProject = script.startsWith("/") ? null : normJoin(dir, script);
+  const cands = [asProject].filter((x): x is string => !!x);
+  for (const s of cands) {
+    if (!s.startsWith(`${out}/`)) continue;
+    const rest = s.slice(out.length + 1);
+    const ext = rest.match(/\.(m|c)?js$/); if (!ext) continue;
+    const stem = rest.slice(0, -ext[0].length);
+    for (const e of ext[1] === "m" ? [".mts"] : ext[1] === "c" ? [".cts"] : [".ts", ".tsx"]) { const p = projectPath(normJoin(root, stem + e).slice(dir ? dir.length + 1 : 0)); if (p) return { path: p, why: null }; }
+  }
+  return null;
+}
+
+function posixNorm(p: string): string { return "/" + normJoin("", p); }
