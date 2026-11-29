@@ -76,7 +76,7 @@ export class GenericAdapter implements Adapter {
       if (qualifiedName === "<module>") r = buildUnitBody(root, root.namedChildren, bs, { module: true });
       else {
         const fnTypes = new Set([...Object.keys(this.spec.functions), ...this.spec.functionValues]);
-        const fn = findUnitNode(root, startLine, endLine, fnTypes);
+        const fn = findUnitNode(root, startLine, endLine, fnTypes, qualifiedName);
         if (!fn) return null;
         const rule = this.spec.functions[fn.type];
         r = buildUnitBody(fn, fieldOf(fn, rule?.body ?? "body"), bs);
@@ -87,6 +87,8 @@ export class GenericAdapter implements Adapter {
   }
 }
 
+/** Assignment targets that are places in a container or behind a pointer (Level 3: read, not written). */
+const PLACE = /subscript|index_expression|element_access|element_reference|array_access|bracket_index|pointer_expression|dereference|call_expression|^call$|slice_expression/;
 /** The BodySpec of a generic language: spec.body (control flow) plus tables derived from the spec's own scope rules. */
 function bodySpecOf(spec: LanguageSpec, w: FileWalker): BodySpec {
   const b = spec.body!;
@@ -119,12 +121,19 @@ function bodySpecOf(spec: LanguageSpec, w: FileWalker): BodySpec {
     skip: [...spec.skip.filter((x) => !/^(template_string|interpolated)/.test(x)), ...(b.skip ?? [])],
     params: (fn) => spec.parameters(fn, h).map((p) => ({ name: p.name, node: p.node, type: p.type })),
     declares, assigns,
-    patternNames: (n) => w.patternNames(n),
+    // `a[i] = v`, `*p = v`, `o.f = v`: the target is a place, not a binding; its names are read (scan falls back to reading it)
+    patternNames: (n) => {
+      if (PLACE.test(n.type) || members[n.type]) return [];
+      return w.patternNames(n).filter((id) => { for (let p = id.parent; p && p.id !== n.id; p = p.parent) if (PLACE.test(p.type) || members[p.type]) return false; return true; });
+    },
     blockScoped: b.blockScoped,
     ...(b.assignDeclares ? { assignDeclares: true } : {}),
     ...(b.nameOf ? { nameOf: b.nameOf } : {}),
     ...(b.closureWrites ? { closureWrites: true } : {}),
     ...(b.limitations ? { limitations: b.limitations } : {}),
+    ...(b.labelOf ? { labelOf: b.labelOf } : {}),
+    ...(b.letShadows ? { letShadows: true } : {}),
+    ...(b.nonVariableFields ? { nonVariableFields: b.nonVariableFields } : {}),
   };
 }
 

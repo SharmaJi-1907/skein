@@ -292,6 +292,12 @@ export interface LanguageSpec {
     closureWrites?: boolean;
     /** Sentences always reported in coverage (what this language's Level 3 does not model). */
     limitations?: string[];
+    /** The label a break/continue names, or a labelled statement / loop carries (default: BodyBuilder.labelOf). */
+    labelOf?: BodySpec["labelOf"];
+    /** A `let` in the same block shadows the old binding (Rust). */
+    letShadows?: boolean;
+    /** Fields whose name is never a variable (Ruby `call` → `method`). */
+    nonVariableFields?: Record<string, string[]>;
   };
   /**
    * Opt-in: the callee text of an initialiser that builds a value, for RawReference.recvInit, when the call rules cannot see it

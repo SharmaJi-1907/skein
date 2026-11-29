@@ -33,7 +33,7 @@ export class CAdapter implements Adapter {
     try {
       const root = tree.rootNode;
       if (qualifiedName === "<module>") return buildUnitBody(root, root.namedChildren, C_BODY, { module: true });
-      const fn = findUnitNode(root, startLine, endLine, new Set(["function_definition"]));
+      const fn = findUnitNode(root, startLine, endLine, new Set(["function_definition"]), qualifiedName);
       if (!fn) return null;
       const r = buildUnitBody(fn, fn.childForFieldName("body"), C_BODY);
       if (fn.hasError) r.limitations.push("the unit has syntax errors; steps come from the part the parser could read");
