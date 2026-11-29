@@ -27,11 +27,10 @@ const flow: Record<string, FlowRule> = {
   elif_clause: PY_IF.elifRule,
   for_statement: { kind: "loop", form: "for", body: "body", else: elseOf },
   while_statement: { kind: "loop", form: "while", body: "body", else: elseOf },
-  try_statement: { kind: "try", body: "body",
+  try_statement: { kind: "try", body: "body", else: elseOf,
     finally: (n) => n.namedChildren.find((c) => c.type === "finally_clause")?.namedChildren.find((c) => c.type === "block") ?? null,
     handlers: (n) => [
       ...n.namedChildren.filter((c) => c.type === "except_clause" || c.type === "except_group_clause").map((c) => ({ label: "catch", body: c.namedChildren.find((x) => x.type === "block") ?? null, binds: c.descendantsOfType("as_pattern")[0]?.childForFieldName("alias")?.descendantsOfType("identifier")[0] ?? null })),
-      ...n.namedChildren.filter((c) => c.type === "else_clause").map((c) => ({ label: "else", body: c.childForFieldName("body") })),
     ] },
   match_statement: { kind: "branch", form: "match", condition: "subject", arms: (n) => (n.childForFieldName("body")?.namedChildren ?? []).filter((c) => c.type === "case_clause").map((c) => {
     const pats = c.namedChildren.filter((x) => x.type === "case_pattern");
@@ -73,7 +72,7 @@ export const PY_BODY: BodySpec = {
   },
   declares: {
     for_statement: (n) => { const l = n.childForFieldName("left"); return l ? { names: patternNames(l), form: "for", value: n.childForFieldName("right") } : null; },
-    as_pattern: (n) => { const a = n.childForFieldName("alias"); return a ? { names: a.descendantsOfType("identifier"), form: "with", value: n.namedChildren[0] ?? null } : null; },
+    as_pattern: (n) => { const a = n.childForFieldName("alias"); return a ? { names: a.descendantsOfType("identifier"), form: n.parent?.type === "except_clause" ? "catch" : "with", value: n.namedChildren[0] ?? null } : null; },
     named_expression: (n) => { const nm = n.childForFieldName("name"); return nm ? { names: [nm], form: "assign", value: n.childForFieldName("value") } : null; },
   },
   assigns: { assignment: { left: "left" }, augmented_assignment: { left: "left", compound: true } },

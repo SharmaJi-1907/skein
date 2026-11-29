@@ -58,6 +58,9 @@ export interface LspMergeResult {
   counts: { nodes: number; edges: number; lspNodes: number; lspEdges: number };
 }
 
+/** Version of the Level-3 engine (src/adapters/generic/body.ts and the language tables): part of the Level-3 cache key. */
+export const LEVEL3_ENGINE = "3";
+
 export class GraphStore {
   readonly db: DatabaseSync;
   readonly file: string;
@@ -92,6 +95,8 @@ export class GraphStore {
       }
     }
     const db = new DatabaseSync(file);
+    // a second process (viewer + MCP server) writing Level-3 rows at the same moment waits instead of failing
+    try { db.exec("PRAGMA busy_timeout = 5000"); } catch { /* not a database: the schema step reports it */ }
     const store = new GraphStore(db, file);
     const existing = store.getMeta("schema_version");
     // Skein never creates triggers or views. A database that has them was not written by Skein (for example a crafted
@@ -788,9 +793,11 @@ export class GraphStore {
    * (meta table, `level3:<unit id>`). A re-index of a changed file clears its rows (clearFileContents, by path).
    * `compute` re-parses the file with the language's adapter (D17: the store never parses).
    */
-  ensureLevel3(unit: GraphNode, compute: () => UnitBody | null): { cached: boolean; supported: boolean; limitations: string[] } {
+  /** `compute` null: the source on disk is not the indexed one; serve the cache when there is one, never write it. */
+  ensureLevel3(unit: GraphNode, compute: (() => UnitBody | null) | null): { cached: boolean; supported: boolean; limitations: string[] } {
     const path = unit.anchor?.path; if (!path) return { cached: false, supported: false, limitations: ["the unit has no source location"] };
-    const hash = this.getFileHash(path) ?? "";
+    // the engine version is part of the key: rows cached by an older Level-3 engine are recomputed
+    const hash = `${LEVEL3_ENGINE}|${this.getFileHash(path) ?? ""}`;
     const key = `level3:${unit.id}`;
     const prevRaw = this.getMeta(key);
     if (prevRaw) {
@@ -799,6 +806,7 @@ export class GraphStore {
         if (prev.hash === hash) return { cached: true, supported: prev.supported, limitations: prev.limitations };
       } catch { /* recompute */ }
     }
+    if (!compute) return { cached: false, supported: false, limitations: [] };
     const body = compute();
     const state = { hash, supported: body !== null, limitations: body?.limitations ?? [] };
     this.transaction(() => {

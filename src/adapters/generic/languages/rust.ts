@@ -391,7 +391,12 @@ export const rust: LanguageSpec = {
       yield_expression: { kind: "exit", form: "yield" },
       line_comment: { kind: "ignore" }, block_comment: { kind: "ignore" }, empty_statement: { kind: "ignore" },
     },
-    declares: { for_expression: (n) => { const p = n.childForFieldName("pattern"); return p ? { names: p.type === "identifier" ? [p] : p.descendantsOfType("identifier"), form: "for", value: n.childForFieldName("value") } : null; } },
+    // `let x = x + 1` in the same block is a new binding that shadows the old one
+    letShadows: true,
+    // match / if-let patterns are not listed as locals (docs/level3.md); a match inside a `let` reads its arms and
+    // `if let P = v` reads v, but binds nothing here (it used to make `None` a local)
+    declares: { match_arm: (n) => ({ names: [], form: "case", value: n.childForFieldName("value") }), let_condition: (n) => ({ names: [], form: "let", value: n.childForFieldName("value") }),
+      for_expression: (n) => { const p = n.childForFieldName("pattern"); return p ? { names: p.type === "identifier" ? [p] : p.descendantsOfType("identifier"), form: "for", value: n.childForFieldName("value") } : null; } },
   },
   // bridge detection (RawReference.args): `format!(...)` builds its string at runtime
   arguments: { lists: ["array_expression"], dynString: (n) => n.type === "macro_invocation" && /^(format|concat)$/.test(n.childForFieldName("macro")?.text ?? "") },

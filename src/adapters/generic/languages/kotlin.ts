@@ -225,10 +225,16 @@ export const kotlin: LanguageSpec = {
       return_expression: { kind: "exit", form: "return" },
       throw_expression: { kind: "exit", form: "throw" },
       jump_expression: (n) => (/^return/.test(n.text) ? { kind: "exit", form: "return" } : /^throw/.test(n.text) ? { kind: "exit", form: "throw" } : /^break/.test(n.text) ? { kind: "exit", form: "break" } : /^continue/.test(n.text) ? { kind: "exit", form: "continue" } : null),
+      // `break@outer` / `continue@outer`: label "break@" + the label's name
+      labeled_expression: (n) => { const l = n.namedChildren.find((c) => c.type === "label")?.text ?? ""; return l === "break@" ? { kind: "exit", form: "break" } : l === "continue@" ? { kind: "exit", form: "continue" } : null; },
       // `break` / `continue` alone on a line are read as plain names by this grammar
       identifier: (n) => (n.text === "break" ? { kind: "exit", form: "break" } : n.text === "continue" ? { kind: "exit", form: "continue" } : null),
       line_comment: { kind: "ignore" }, block_comment: { kind: "ignore" },
     },
+    // `outer@ for (...)` carries label "outer@"; `continue@outer` names identifier "outer"
+    labelOf: (n, jump) => (jump ? (n.type === "labeled_expression" ? n.namedChildren.find((c) => c.type === "identifier")?.text ?? null : null) : (n.namedChildren.find((c) => c.type === "label")?.text.replace(/@$/, "") ?? null)),
+    // `i++`, `--i`: read and written
+    assigns: { unary_expression: { left: (n) => (/^(\+\+|--)|(\+\+|--)$/.test(n.text) ? n.childForFieldName("argument") : null), compound: true } },
     declares: { for_statement: (n) => { const v = n.namedChildren.find((c) => c.type === "variable_declaration"); const id = v?.namedChildren.find((c) => c.type === "identifier"); return id ? { names: [id], form: "for", value: null } : null; } },
   },
   stringValue: (n) => kotlinString(n),

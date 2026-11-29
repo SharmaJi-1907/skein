@@ -161,7 +161,7 @@ export const java: LanguageSpec = {
       do_statement: { kind: "loop", form: "do-while", body: "body", postTest: true },
       switch_expression: { kind: "branch", form: "switch", condition: "condition", fallthrough: true, arms: (n) => (n.childForFieldName("body")?.namedChildren ?? []).filter((c) => c.type === "switch_block_statement_group" || c.type === "switch_rule").map((c) => {
         const lab = c.namedChildren.find((x) => x.type === "switch_label") ?? null;
-        return { label: caseLabel(lab, !!lab && /^default/.test(lab.text)), body: stmtsAfter(c, (x) => x.type === "switch_label") };
+        return { label: caseLabel(lab, !!lab && /^default/.test(lab.text)), body: stmtsAfter(c, (x) => x.type === "switch_label"), noFall: c.type === "switch_rule" };
       }) },
       try_statement: { kind: "try", body: "body", finally: (n) => n.namedChildren.find((c) => c.type === "finally_clause")?.namedChildren.find((c) => c.type === "block") ?? null,
         handlers: (n) => n.namedChildren.filter((c) => c.type === "catch_clause").map((c) => ({ label: "catch", body: c.childForFieldName("body"), binds: c.namedChildren.find((x) => x.type === "catch_formal_parameter")?.childForFieldName("name") ?? null })) },
@@ -176,6 +176,8 @@ export const java: LanguageSpec = {
       synchronized_statement: { kind: "wrap", body: "body", header: (n) => n.namedChildren.find((c) => c.type === "parenthesized_expression") ?? null },
       line_comment: { kind: "ignore" }, block_comment: { kind: "ignore" },
     },
+    // `i++`, `--i`: read and written
+    assigns: { update_expression: { left: (n) => n.namedChildren[0] ?? null, compound: true } },
     declares: { enhanced_for_statement: (n) => { const nm = n.childForFieldName("name"); return nm ? { names: [nm], form: "for", value: n.childForFieldName("value") } : null; } },
   },
   // bridge detection (RawReference.args): annotation `key = value` pairs are keywords

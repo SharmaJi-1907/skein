@@ -252,6 +252,8 @@ export const ruby: LanguageSpec = {
     blockScoped: false,
     assignDeclares: true,
     closureWrites: true,
+    // `obj.size` calls method `size`: never a read of a local named size
+    nonVariableFields: { call: ["method"] },
     blocks: ["then", "do", "else", "ensure"],
     flow: {
       if: ifRule("condition", "consequence", "alternative"),

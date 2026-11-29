@@ -216,6 +216,20 @@ The generic resolver follows the same honesty rules as the deep ones. A same-fil
 
 ---
 
+### D26 — Level 3 is computed on demand and cached in the same store (added 2026-11-29)
+**Decision:** The inside of a unit (parameters, locals, statements, branches, loops, exits, `flows_to`, `reads_local`, `writes_local`) is not produced during indexing. It is produced the first time a client opens that unit, by re-parsing that one file with the same adapter (`parseUnit`), and stored in the same SQLite store as children of the unit, keyed by the file's content hash. Changing the file clears it. Level-3 kinds never appear in Levels 1 and 2, impact, find or counts. Contract: `docs/level3.md`.
+
+**Why:** Statement-level nodes for a whole project would multiply index size and time for data that is read one function at a time. Storing the result in the same store keeps D1 (one graph, levels are filters); computing it lazily keeps indexing as fast as before.
+
+---
+
+### D27 — An HTTP call to a third-party host never matches the project's own routes (added 2026-11-29)
+**Decision:** Absolute URLs keep their host. A call may be matched to a project route only when its URL is relative, its host is local or a single label (`localhost`, loopback, `*.local`, `*.internal`, a compose service name), or the host appears as a literal in the project's configuration (env, compose, Kubernetes, settings modules, config defaults). Any other host becomes the exit point "outbound HTTP to <host>". A templated host keeps path-only matching.
+
+**Why:** Real projects call public APIs whose paths look like their own (`https://slack.com/api/...` matched a project's `/api/<slug>`). A false cross-service link is worse than a missing one (D8, D9).
+
+---
+
 ## Open
 
 Not yet decided. Do not assume an answer.

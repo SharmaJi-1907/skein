@@ -110,10 +110,12 @@ function showUnit(resp) {
       flow.recursive ? h("span.tag.warn", { title: flow.recursive === "direct" ? "calls itself" : "on a cycle of calls through other functions" }, `recursive (${flow.recursive})`) : null),
     h("div.fl-stats.muted", null, `${flow.params.length} parameter(s) · ${flow.locals.length} local(s) · ${flow.rows.length} step(s) · ${flow.rows.reduce((n, r) => n + r.calls.length, 0)} call(s)`));
   const limits = flow.coverage?.limitations?.length ? h("div.limits", null, ...flow.coverage.limitations.map((l) => h("div", null, fmtText(l)))) : null;
+  const hint = $("#hint"); if (hint) hint.hidden = true; // the 3D tips do not apply here
   clear(host).append(head, limits ?? "", h("div.fl-scroll"));
   renderFlow(host.querySelector(".fl-scroll"), flow, {
     select: (node, row) => renderStepPanel(node, row, flow),
-    call: (targetId) => focusNode(targetId),
+    // a call chip leaves the flowchart for the callee's file (Esc comes back here)
+    call: (targetId) => focusNode(targetId, { leaveUnit: true }),
     open: (path, line) => inWebview ? openInEditor(path, line) : copyText(`${path}:${line}`).then((ok) => toast(ok ? `Copied ${path}:${line}` : "Copy failed")),
   });
   renderCrumbs(); renderStatusUnit(flow); renderStepPanel(resp.focus, null, flow);
@@ -341,7 +343,8 @@ function nodeVisible(i) {
   const V = S.view;
   if (V) {
     if (V.hidden.size && V.hidden.has(G.id[i])) return false;
-    if (V.collapsed.size) for (let p = G.parent[i]; p >= 0; p = G.parent[p]) if (V.collapsed.has(G.id[p])) return false; // inside a collapsed class or file
+    // inside a collapsed or hidden class, file or folder: hiding a container hides what it holds
+    if (V.collapsed.size || V.hidden.size) for (let p = G.parent[i]; p >= 0; p = G.parent[p]) if (V.collapsed.has(G.id[p]) || V.hidden.has(G.id[p])) return false;
   }
   return true;
 }
@@ -501,10 +504,11 @@ function select(i, { fly = false, quiet = false, tab = true } = {}) {
 }
 function flyDistance(i) { const k = S.G.kind[i]; return k === "folder" ? 260 : k === "file" ? (S.G.scope === "symbols" ? 120 : 160) : k === "library_wall" ? 200 : S.G.scope === "file" ? 90 : 60; }
 
-async function focusNode(id, opts = {}) {
+async function focusNode(id, options = {}) {
+  const { leaveUnit, ...opts } = options;
   const G = S.G;
   const i = G?.index.get(id);
-  if (i !== undefined && nodeVisibleOrReveal(i)) return select(i, { fly: opts.fly ?? true, ...opts });
+  if (i !== undefined && !(leaveUnit && S.scope === "unit") && nodeVisibleOrReveal(i)) return select(i, { fly: opts.fly ?? true, ...opts });
   let d; try { d = await api("node", { id }); } catch (e) { return apiFailed(e) || toast(e.message); }
   if (!d) return toast("That node is no longer in the index. Re-index?");
   const n = d.node;
@@ -1329,7 +1333,8 @@ async function doReindex(btn) {
   finally { if (btn) { btn.disabled = false; btn.textContent = "Re-index"; } }
 }
 function showHint() {
-  if (prefs.get("hintSeen", false) || q.get("hints") === "0" || !$("#overlay").hidden && $("#overlay").querySelector("h2")) return;
+  // the orbit / open-a-file tips do not apply to a Level-3 flowchart
+  if (prefs.get("hintSeen", false) || q.get("hints") === "0" || S.scope === "unit" || !$("#overlay").hidden && $("#overlay").querySelector("h2")) return;
   const el = clear($("#hint"));
   el.append(h("h3", null, "Getting around"), h("ul", null,
     h("li", null, "Drag to orbit, right-drag to pan, scroll to zoom."),
