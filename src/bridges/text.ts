@@ -17,6 +17,8 @@ export interface TextSide {
   unitQn?: string;
   /** For the http route of a Next.js page handler: matching skips the method. */
   note?: string;
+  /** curl: the absolute URL as written, so the engine can check its host. */
+  url?: string;
 }
 export interface TextDynamic { kind: "config" | "db" | "http"; role: "provider" | "consumer"; framework: string; text: string; file: string; line: number }
 
@@ -220,7 +222,7 @@ export function curlSides(path: string, text: string): { sides: TextSide[]; dyna
       const url = u[1]!;
       if (/\$/.test(url.replace(/^https?:\/\/[^/]*/, ""))) { dynamic.push({ kind: "http", role: "consumer", framework: "curl", text: url.slice(0, 120), file: path, line: i + 1 }); continue; }
       const pm = url.match(/^https?:\/\/[^/]+(\/[^?#]*)?/);
-      sides.push({ kind: "http", role: "consumer", identifier: pm?.[1] ?? "/", file: path, line: i + 1, framework: "curl", method: method ?? "GET" });
+      sides.push({ kind: "http", role: "consumer", identifier: pm?.[1] ?? "/", file: path, line: i + 1, framework: "curl", method: method ?? "GET", url });
     }
   });
   return { sides, dynamic };

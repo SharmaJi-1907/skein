@@ -27,6 +27,10 @@ export interface Side {
   bus?: string;
   /** ASP.NET Core routes are case-insensitive. */
   ci?: boolean;
+  /** HTTP consumer: the literal host of an absolute URL (lower case, no port) and the URL as written (scheme://authority/path). */
+  host?: string; url?: string;
+  /** HTTP consumer whose literal host is neither local nor defined in the project's configuration: never matched (bug 10). */
+  outbound?: string;
 }
 export interface DynamicIdentifier { kind: BridgeKind; role: "provider" | "consumer"; framework: string; text: string; file: string; line: number; unit: string }
 
@@ -92,7 +96,7 @@ export function detectBridges(store: GraphStore, files: Map<string, FileRecord>,
             for (const full of routes.compose(row, ref, f, raw)) sides.push({ ...side, identifier: normPath(full.path), ...(full.partial ? { partial: full.partial } : {}) });
           } else {
             const p = pathOf(raw) ?? (row.relative && /^[\w.{}-]+(\/[^\s]*)?$/.test(raw) ? "/" + raw : null); if (p === null) continue;
-            sides.push({ ...side, identifier: normPath(p) });
+            sides.push({ ...side, identifier: normPath(p), ...hostOf(raw, normPath(p)) });
           }
         } else {
           if (!topicLike(id.value, row, proof)) continue;
@@ -106,6 +110,7 @@ export function detectBridges(store: GraphStore, files: Map<string, FileRecord>,
   }
   textSides(ctx, sides, dynamic);
   applyRemaps(ctx, sides);
+  markOutbound(ctx, sides);
   return link(store, sides, dynamic);
 }
 
@@ -170,6 +175,7 @@ function textSides(ctx: Ctx, sides: Side[], dynamic: DynamicIdentifier[]): void 
     if (!u) return;
     const side: Side = { kind: t.kind, role: t.role, identifier: t.kind === "http" ? normPath(t.identifier) : t.identifier, method: t.method ?? null, unitId: u.id, file: t.file, line: t.line, unit: u.qn, framework: t.framework };
     if (t.note) side.note = t.note;
+    if (t.kind === "http" && t.url) Object.assign(side, hostOf(t.url, side.identifier));
     sides.push(side);
   };
   for (const [file, text] of ctx.texts) {
@@ -255,6 +261,7 @@ function sameFamily(a: BridgeKind, b: BridgeKind): boolean { return a === b || (
 function matches(p: Side, c: Side): boolean {
   if (!sameFamily(p.kind, c.kind)) return false;
   if (p.kind === "http") {
+    if (c.outbound) return false; // a third-party host is not this project's server, whatever its path
     if (p.partial) return false; // the unknown prefix would decide the match
     if (p.method && c.method && p.method !== c.method) return false;
     // A route made only of parameters (`/<lang>/<path:url>`, `/{id}`) matches almost any path: never matched by identifier.
@@ -310,6 +317,69 @@ export function normPath(p: string): string {
   if (out.length > 1) out = out.replace(/\/+$/, "");   // EC-69 trailing slash
   return out || "/";
 }
+// ------------------------------------------------------------------ hosts of absolute URLs (bug 10)
+
+/**
+ * The literal host of an absolute URL ("https://slack.com/api/x" -> slack.com). A host that is not a plain host name (a
+ * template such as `{host}` or `${API}`) is configured at runtime and is not returned: such a call keeps matching by path.
+ */
+function hostOf(raw: string, path: string): { host?: string; url?: string } {
+  const m = raw.match(/^((?:https?|wss?):)?\/\/(?:[^@/]*@)?([^/?#]+)/i);
+  if (!m) return {};
+  const authority = m[2]!;
+  const host = authority.replace(/^\[([^\]]+)\](:\d+)?$/, "$1").replace(/:\d+$/, "").toLowerCase();
+  if (!/^[a-z0-9.-]+$/.test(host) && !/^[0-9a-f:]+$/.test(host)) return {};
+  return { host, url: `${m[1] ?? ""}//${authority}${path}` };
+}
+
+/** localhost, loopback, the unspecified address, *.local / *.internal / *.lan, and a bare single-label name (a compose service). */
+export function isLocalHost(host: string): boolean {
+  if (host === "localhost" || host.endsWith(".localhost") || host === "::1" || host === "0.0.0.0" || /^127\.\d+\.\d+\.\d+$/.test(host)) return true;
+  if (/\.(local|internal|lan)$/.test(host)) return true;
+  return !host.includes(".") && !host.includes(":") && !/^\d+$/.test(host);
+}
+
+/** Files whose literal values configure the running project: env files, compose, Kubernetes/Helm, Docker and config formats. */
+const CONFIG_FILE = /(^|\/)(\.env(\.[^/]*)?|[^/]*\.env|Dockerfile[^/]*|[^/]*\.(ya?ml|toml|ini|cfg|conf|properties|json|hcl|tf|tfvars))$/i;
+const CONFIG_DIR = /(^|\/)(k8s|kubernetes|helm|charts|deploy|deployment|manifests)\//i;
+/** Settings modules: every literal in them is configuration (Django settings.py, config.js, application config). */
+const SETTINGS_MODULE = /(^|\/)(settings|local_settings|config|configuration|conf)(\/[^/]*|[._-][^/]*)?\.(py|js|mjs|cjs|ts|rb|php|go|java|kt|exs?)$/i;
+/** Package manifests and lock files name the project's own homepage and registries, not hosts the running code calls. */
+const NOT_CONFIG = /(^|\/)(package(-lock)?\.json|composer\.(json|lock)|tsconfig[^/]*\.json|Cargo\.(toml|lock)|pyproject\.toml|Pipfile(\.lock)?|poetry\.lock|yarn\.lock|pnpm-lock\.yaml|[^/]*\.lock|go\.(mod|sum)|\.pre-commit-config\.yaml|\.github\/.*)$/i;
+/** A source line that reads configuration with a literal default: `os.environ.get("X", "https://host")`, `process.env.X || "..."`. */
+const CONFIG_DEFAULT = /\b(getenv|Getenv|environ\b|process\.env|ENV\[|ENV\.fetch|System\.getenv|env\(|config\(|getProperty\(|settings\.)/;
+const URL_HOST = /\b(?:https?|wss?):\/\/(?:[^\s@/"'`]*@)?(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+)/g;
+const BARE_HOST_VALUE = /[=:]\s*["']?([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})(?::\d+)?["']?\s*,?\s*$/;
+
+function projectHosts(texts: Map<string, string>): Set<string> {
+  const hosts = new Set<string>();
+  const addUrls = (s: string) => { for (const m of s.matchAll(URL_HOST)) hosts.add(m[1]!.replace(/^\[|\]$/g, "").toLowerCase()); };
+  for (const [file, text] of texts) {
+    if (text.length > 2_000_000 || NOT_CONFIG.test(file)) continue;
+    if (CONFIG_FILE.test(file) || CONFIG_DIR.test(file) || SETTINGS_MODULE.test(file)) {
+      for (const line of text.split("\n")) { addUrls(line); const b = line.match(BARE_HOST_VALUE); if (b) hosts.add(b[1]!.toLowerCase()); }
+      continue;
+    }
+    if (!/:\/\//.test(text)) continue;
+    for (const line of text.split("\n")) if (CONFIG_DEFAULT.test(line)) addUrls(line);
+  }
+  return hosts;
+}
+
+/**
+ * An HTTP call to an absolute URL may reach this project's routes only when its host is local or is written as a value in the
+ * project's configuration (env, compose, k8s, settings, a config default). Any other host is a third-party server: its call is
+ * never matched by path (https://slack.com/api/api.test is not the project's /api/<slug>) and becomes an outbound exit point.
+ */
+function markOutbound(ctx: Ctx, sides: Side[]): void {
+  let known: Set<string> | null = null;
+  for (const s of sides) {
+    if (s.kind !== "http" || s.role !== "consumer" || !s.host || isLocalHost(s.host)) continue;
+    known ??= projectHosts(ctx.texts);
+    if (!known.has(s.host)) s.outbound = s.host;
+  }
+}
+
 /** Path of a URL literal: "/x" or "http(s)://host/x"; anything else (a relative word, a format string) is not a path. */
 function pathOf(url: string): string | null {
   if (/\s/.test(url) || /%[sd]|\{\}/.test(url)) return null;
