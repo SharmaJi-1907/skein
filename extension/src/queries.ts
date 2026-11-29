@@ -2,6 +2,9 @@ import type { Engine } from "./engine.js";
 import type { FolderState } from "./folders.js";
 import { summarize, type ImpactSummary } from "./wording.js";
 
+/** MCP results are capped for agents (100 rows by default); the editor needs every row for counts and trees. */
+const ALL = 100000;
+
 /**
  * Engine queries shared by CodeLens, the commands and the tree view. Results are cached per folder generation (the cache
  * is dropped whenever the index or the language-server data changes), so typing never triggers engine work.
@@ -64,7 +67,7 @@ export class Queries {
   }
 
   impact(f: FolderState, nodeId: string, direction: "backward" | "forward", maxDepth = 12): Promise<ImpactOut> {
-    return this.engine.call<ImpactOut>(direction === "forward" ? "depends_on" : "impact_of", { root: f.root, nodeId, maxDepth });
+    return this.engine.call<ImpactOut>(direction === "forward" ? "depends_on" : "impact_of", { root: f.root, nodeId, maxDepth, limit: ALL });
   }
 
   /** Dependents summary for every function/method/class of a file, computed in one batch and cached until the index changes. */

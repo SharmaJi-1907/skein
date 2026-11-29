@@ -74,8 +74,8 @@ describe("webview protocol", () => {
     expect(planApi("/r", "layout.save", {}, { level: 1, positions: [["n_1", "x", 2, 3]] })).toMatchObject({ kind: "error", code: "bad_request" });
     expect(planApi("/r", "find", { q: "clamp", limit: "999" }, undefined)).toEqual({ kind: "tool", tool: "find_symbol", args: { root: "/r", query: "clamp", limit: 200 }, post: "matches" });
     expect(planApi("/r", "find", { q: " " }, undefined)).toEqual({ kind: "value", value: [] });
-    expect(planApi("/r", "impact", { node: "n", direction: "forward", depth: "99" }, undefined)).toEqual({ kind: "tool", tool: "depends_on", args: { root: "/r", nodeId: "n", maxDepth: 30 } });
-    expect(planApi("/r", "node", { id: "n", source: "1" }, undefined)).toEqual({ kind: "tool", tool: "get_node", args: { root: "/r", nodeId: "n", includeSource: true } });
+    expect(planApi("/r", "impact", { node: "n", direction: "forward", depth: "99" }, undefined)).toEqual({ kind: "tool", tool: "depends_on", args: { root: "/r", nodeId: "n", maxDepth: 30, limit: 100000 } });
+    expect(planApi("/r", "node", { id: "n", source: "1" }, undefined)).toEqual({ kind: "tool", tool: "get_node", args: { root: "/r", nodeId: "n", includeSource: true, limit: 100000 } });
     expect(planApi("/r", "meta", {}, undefined)).toEqual({ kind: "meta" });
     expect(planApi("/r", "facts.md", {}, undefined)).toEqual({ kind: "tool", tool: "export_facts_markdown", args: { root: "/r" } });
   });

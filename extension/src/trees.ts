@@ -106,7 +106,7 @@ export class FactsTree implements vscode.TreeDataProvider<Item> {
     if (!f.report) { const it = new Item(f.indexing ? "Indexing…" : "Not indexed yet"); it.iconPath = new vscode.ThemeIcon(f.indexing ? "sync~spin" : "circle-slash"); it.command = { command: "skein.reindex", title: "Index" }; return [it]; }
     const hit = this.cache.get(f.root); if (hit && hit.gen === f.generation) return hit.items;
     let res: { facts: Record<string, Fact[]> };
-    try { res = await this.engine.call("get_project_facts", { root: f.root }); }
+    try { res = await this.engine.call("get_project_facts", { root: f.root, limit: 100000 }); }
     catch (err) { const it = new Item(`Facts unavailable: ${(err as Error).message}`); it.iconPath = new vscode.ThemeIcon("warning"); return [it]; }
     const items: Item[] = [];
     const group = (title: string, cats: string[], iconId: string, expanded: boolean) => {
@@ -119,12 +119,15 @@ export class FactsTree implements vscode.TreeDataProvider<Item> {
         it.tooltip = `${x.category}: ${x.key} = ${x.value}`;
         g.children.push(it);
       }
+      if (facts.length > 500) { const more = new Item(`… ${facts.length - 500} more (Skein: Project Facts (Markdown) lists them all)`); more.iconPath = new vscode.ThemeIcon("ellipsis"); g.children.push(more); }
       items.push(g);
     };
     group("Entry points", ["entry_points"], "debug-start", true);
     group("Exit points", ["exit_points"], "debug-step-out", false);
     const known = new Set(["entry_points", "exit_points", "coverage"]);
-    for (const cat of Object.keys(res.facts).filter((c) => !known.has(c)).sort()) group(cat.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()), [cat], "info", false);
+    // The same section titles as `skein facts` and the Markdown export.
+    const titles: Record<string, string> = { ai_usage: "AI usage in the analysed code", config_undefined: "Config keys defined nowhere", database_tables: "Tables with no definition", dynamic_identifiers: "Identifiers built at runtime", dependencies: "Dependencies declared", build: "Build and configuration", walls: "Library walls", git: "Git", docker: "Docker", languages: "Languages", manifests: "Manifests", environments: "Environments", size: "Size" };
+    for (const cat of Object.keys(res.facts).filter((c) => !known.has(c)).sort()) group(titles[cat] ?? cat.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()), [cat], "info", false);
     const cov = new Item("Resolution coverage", vscode.TreeItemCollapsibleState.Collapsed); cov.iconPath = new vscode.ThemeIcon("graph");
     for (const x of res.facts.coverage ?? []) {
       let v = x.value; try { const j = JSON.parse(x.value) as Record<string, unknown>; v = Object.entries(j).map(([k, n]) => `${k} ${n}`).join(", "); } catch { /* plain */ }

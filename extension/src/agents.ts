@@ -83,7 +83,7 @@ export async function setupAgentsCommand(engine: Engine): Promise<void> {
     `- **Cursor**: registered automatically through Cursor's extension API when this extension runs in Cursor. Alternatively add the entry below to \`~/.cursor/mcp.json\`.`,
     `- **Antigravity**: has no extension API for MCP. Open the agent panel menu (…) → MCP Servers → Manage MCP Servers → View raw config, and add the \`skein\` entry below to \`${antigravityConfigPath()}\`.`,
     `  - Current state: ${ag.detail}`,
-    `- **Other agents** (Claude Code, Codex, Gemini CLI, …): run \`skein setup\` from a terminal (it shows a dry run first and backs up every file it changes).`,
+    `- **Other agents** (Claude Code, Codex, Gemini CLI, …): add the entry below to the agent's MCP configuration, or, if the Skein command-line tool is installed (npm package \`skein-code\`), run \`skein setup\` in a terminal: it shows a dry run first, backs up every file it changes, and also installs the Skein skill for agents that read skills.`,
     ``,
     `The command below uses this extension's bundled engine; its path changes when the extension updates, so run this command again after an update.`,
     ``,

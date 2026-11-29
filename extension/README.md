@@ -11,8 +11,9 @@ Everything runs on your machine. Nothing is uploaded, nothing is downloaded at r
 - **Dependents above every function.** A CodeLens such as `7 dependents (3 probable) · 2 unresolved calls may reach it`. Zero dependents is never shown as "safe" when unresolved calls exist nearby. While a file has unsaved changes its lenses are hidden (their positions come from the last index); they return a moment after you save.
 - **Impact view** in the Skein activity-bar container: everything that depends on the function under the cursor, grouped by file, with distinct icons for certain and probable results, and the unknown frontier always listed. Click any entry to open it. Right-click in the editor for **Impact of Symbol Under Cursor** and **Dependencies of Symbol Under Cursor**; the symbol is found by file and line, not by guessing from the word.
 - **The graph**, beside your code (**Skein: Open Graph** or the status bar). Clicking a node opens the source; moving the cursor moves the graph selection. The graph comes back after a window reload. It needs WebGL 2; where that is unavailable the panel says so and everything else keeps working.
-- **Entry points and project facts**: languages, dependencies, environments, entry and exit points, resolution coverage.
-- **Any language, through your language servers.** Skein parses 16+ languages itself. After indexing it also asks the editor's language servers, in the background and within a time budget, for the calls of every function (stored as certain edges marked *language server*) and, for languages Skein cannot parse, for classes and functions. Only what a server returns is stored; results are dropped as soon as their file changes.
+- **Entry Points and Facts** view: entry and exit points, languages, dependencies, environments, AI usage in the analysed code, resolution coverage. **Skein: Project Facts (Markdown)** opens the full report.
+- **Cross-service links.** HTTP calls matched to the routes that serve them, ROS topics and services, MQTT and other message queues, configuration keys and database tables, across languages. They are matched on literal identifiers, so they are always *probable*, and impact follows them.
+- **Any language, through your language servers.** Skein parses 16 languages itself: Python, C, C++ (and Arduino), JavaScript, TypeScript/TSX, Java, Kotlin, Scala, C#, Go, Rust, Zig, Ruby, PHP, Lua and shell. After indexing it also asks the editor's language servers, in the background and within a time budget, for the calls of every function (stored as certain edges marked *language server*) and, for languages Skein cannot parse, for classes and functions. Only what a server returns is stored; results are dropped as soon as their file changes.
 - **Agents.** The same engine is an MCP server with twelve tools. The extension registers it for VS Code agent mode and, in Cursor, through Cursor's MCP extension API. **Skein: Set Up Coding Agents** shows the entry for Antigravity and other agents.
 
 ![A large project in the overview](images/screenshots/syn1000-overview.png)
@@ -30,6 +31,7 @@ Indexing starts by itself in a trusted workspace, shows progress in the status b
 | `skein.autoIndex` | true | Index each trusted folder on startup |
 | `skein.indexOnSave` | true | Re-index incrementally after a save |
 | `skein.codeLens.enabled` | true | Dependents above functions and methods |
+| `skein.codeLens.classes` | false | Also above classes |
 | `skein.followCursor` | true | The graph follows the cursor |
 | `skein.languageServer.auto` | true | Ask language servers after indexing |
 | `skein.languageServer.maxFiles` / `budgetSeconds` / `concurrency` | 3000 / 120 / 4 | Bounds of the automatic pass |
