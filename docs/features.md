@@ -116,7 +116,9 @@ For someone who did not write the code (often because an AI did). Templates fill
 | H2 | Library cards | Which library names the code uses, where, and how often | built (CLI) |
 | H3 | Code cards | One file, class or function: its comment, inputs, what it uses, who uses it | built (CLI) |
 | H4 | Step-by-step stories | From a route or command through the code to its result | next |
-| H5 | Viewer tab, editor and MCP | The same content in the other front doors | next |
+| H5 | The guide | 3D map a few blocks at a time, a plain-words card for each, tour, search; the first screen of the viewer and the editor, and `get_view` `guide` for agents (D30) | done |
+| H6 | What could break | Colours everything that relies on the chosen block, on every level of the map | done |
+| H7 | What changed | Files and functions that differ since the person last looked, changed inputs, uses of removed code, untouched code that is affected; also `skein changes` and the editor's status bar | done |
 
 ---
 
