@@ -5,8 +5,8 @@ import * as path from "node:path";
  * viewer's small API onto MCP tool calls. Unit-tested without an editor.
  */
 
-export type ApiPath = "meta" | "view" | "layout.save" | "find" | "impact" | "node" | "facts" | "facts.md" | "reindex";
-const API_PATHS: readonly ApiPath[] = ["meta", "view", "layout.save", "find", "impact", "node", "facts", "facts.md", "reindex"];
+export type ApiPath = "meta" | "view" | "layout.save" | "find" | "impact" | "node" | "facts" | "facts.md" | "reindex" | "guide" | "guide.reviewed";
+const API_PATHS: readonly ApiPath[] = ["meta", "view", "layout.save", "find", "impact", "node", "facts", "facts.md", "reindex", "guide", "guide.reviewed"];
 
 export type ViewerMessage =
   | { type: "ready"; error?: string; message?: string }
@@ -96,6 +96,12 @@ export function planApi(root: string, p: ApiPath, q: Record<string, string>, bod
       if (q.focus) args.focusNodeId = q.focus;
       return { kind: "tool", tool: "get_view", args };
     }
+    case "guide": {
+      const ask = q.ask ?? "map"; if (!["map", "card", "changes", "tour", "find"].includes(ask)) return { kind: "error", message: "unknown question", code: "bad_request" };
+      const guide: Record<string, string> = { ask }; for (const k of ["ref", "show", "impactOf"] as const) if (q[k]) guide[k] = q[k].slice(0, 4096);
+      return { kind: "tool", tool: "get_view", args: { root, guide } };
+    }
+    case "guide.reviewed": return { kind: "tool", tool: "get_view", args: { root, personReviewed: true } };
     case "layout.save": {
       const b = body as { level?: unknown; positions?: unknown } | null | undefined;
       if (!b || typeof b !== "object" || typeof b.level !== "number" || !Number.isInteger(b.level) || b.level < 1 || b.level > 3 || !Array.isArray(b.positions) || b.positions.length > MAX_POSITIONS)

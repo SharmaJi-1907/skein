@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The panel opens on a simple 3D map for people who did not write the code: a few labelled blocks at a time, each explained in plain words, with a tour, "What could break?" and "What changed". The full graph is under **… → Expert view**.
+- New commands: **Skein: What Changed, and What Can It Break?** and **Skein: Explain This Code** (also on right-click). The status bar shows how many files changed since you last looked.
+- Files written by coding agents or other programs are noticed without an editor save (`skein.indexOnSave` covers both).
 - Security: `skein.nodePath` and `skein.enginePath` are read from user settings only (a workspace's `.vscode/settings.json` can no longer choose what the extension runs) and must be absolute paths to an existing file (`.mjs`/`.js` for the engine); anything else is logged and the bundled engine or automatic runtime discovery is used.
 
 ## 0.2.0

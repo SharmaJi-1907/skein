@@ -138,12 +138,17 @@ test("impact command: resolves the symbol by file + line and fills the impact tr
   assert(fwd.hops.some((h) => h.node.qualifiedName === "MotorDriver.set_speed"), "dependsOn misses MotorDriver.set_speed");
 }, true);
 
-test("webview: open graph, viewer sends ready and api view, host answers", async () => {
+test("webview: opens on the simple map; the expert graph opens on request", async () => {
   await openAt("robot/util.py", 1);
   const t0 = Date.now();
   await vscode.commands.executeCommand("skein.openGraph");
   const r = root("py");
   await waitFor("ready from the viewer", () => api.trace.some((t) => t.dir === "in" && t.root === r && (t.m as { type: string }).type === "ready"), 60_000);
+  const g = await waitFor("api guide from the viewer", () => api.trace.find((t) => t.dir === "in" && t.root === r && (t.m as { type: string; path?: string }).type === "api" && (t.m as { path: string }).path === "guide"), 60_000);
+  const gr = await waitFor("api:result for guide", () => api.trace.find((t) => t.dir === "out" && (t.m as { type: string; id?: number }).type === "api:result" && (t.m as { id: number }).id === (g.m as { id: number }).id), 60_000);
+  metrics.timeToFirstMapMs = Date.now() - t0;
+  const gm = gr.m as { ok: boolean; data?: { nodes: { name: string }[] }; error?: string }; assert(gm.ok && (gm.data?.nodes.length ?? 0) > 1, `guide failed: ${gm.error}`);
+  api.panels.get(r)!.post({ type: "expert" });
   const req = await waitFor("api view from the viewer", () => api.trace.find((t) => t.dir === "in" && t.root === r && (t.m as { type: string; path?: string }).type === "api" && (t.m as { path: string }).path === "view"), 60_000);
   const id = (req.m as { id: number }).id;
   const res = await waitFor("api:result for view", () => api.trace.find((t) => t.dir === "out" && (t.m as { type: string; id?: number }).type === "api:result" && (t.m as { id: number }).id === id), 60_000);
@@ -173,6 +178,8 @@ test("webview: every api path answers through the host, with errors coded", asyn
   const sym = await ask("view", { scope: "symbols", folder: "robot" }); assert(sym.ok, `symbols view ${sym.error}`);
   const save = await ask("layout.save", {}, { level: 1, positions: [[id, 1, 2, 3]] }); assert(save.ok && typeof save.data.saved === "number", `layout.save ${JSON.stringify(save)}`);
   const badSave = await ask("layout.save", {}, { level: 1, positions: [["x", "y"]] }); assert(!badSave.ok && badSave.code === "bad_request", "bad layout accepted");
+  const card = await ask("guide", { ask: "card", ref: `n:${id}` }); assert(card.ok && card.data.title === "clamp" && card.data.risk.items.length > 0, `guide card ${JSON.stringify(card).slice(0, 200)}`);
+  const badAsk = await ask("guide", { ask: "nope" }); assert(!badAsk.ok && badAsk.code === "bad_request", "unknown guide question accepted");
   const bad = await ask("node", { id: "n_doesnotexist" }); assert(!bad.ok && bad.error, "missing node did not fail");
   const before = api.trace.length;
   await p.receive({ type: "api", id: "x", path: "view" }); await p.receive({ type: "nope" }); await p.receive({ type: "api", id: 5, path: "../../etc" });
@@ -227,6 +234,7 @@ test("commands: every contributed command runs", async () => {
   await cmd("skein.showImpact", root("py"), clamp.id);
   await cmd("skein.openLocation", root("py"), "robot/util.py", line);
   await cmd("skein.openGraph");
+  await openAt("robot/util.py", line + 1); await cmd("skein.explainHere"); await cmd("skein.whatChanged");
   await openAt("robot/util.py", 1); // with several folders and no active editor the command would ask which folder
   await cmd("skein.enrichWithLanguageServer");
   // Regression (intermittent full-suite failure): with keyboard focus in the Output panel, `activeTextEditor` is the
@@ -245,6 +253,18 @@ test("commands: every contributed command runs", async () => {
   const cmds = (vscode.extensions.getExtension("skein-code.skein-vscode")!.packageJSON.contributes.commands as { command: string }[]).map((c) => c.command);
   metrics.commandsRun = cmds;
 }, false);
+
+test("a file written on disk by another program is noticed and listed as changed", async () => {
+  const f = folder("py"); const file = path.join(root("py"), "robot/agent_made.py");
+  await fs.writeFile(file, "def made_by_agent(speed):\n    return speed * 2\n");
+  try {
+    await waitFor("the new function in the index", async () => (await find("py", "made_by_agent")).length > 0, 30_000);
+    const c = await api.engine.call<{ files: { path: string; change: string }[] }>("get_view", { root: root("py"), guide: { ask: "changes" } });
+    assert(c.files.some((x) => x.path === "robot/agent_made.py" && x.change === "new"), `changes: ${JSON.stringify(c.files)}`);
+    await waitFor("the change count", () => f.changes > 0, 10_000);
+  } finally { await fs.rm(file, { force: true }); }
+  await waitFor("the file gone from the index", async () => (await find("py", "made_by_agent")).length === 0, 30_000);
+}, true);
 
 test("save → incremental re-index: CodeLens updates to 8 dependents", async () => {
   const f = folder("py");

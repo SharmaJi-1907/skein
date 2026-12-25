@@ -88,13 +88,13 @@ export function activate(ctx: vscode.ExtensionContext): SkeinTestApi {
   const busy = new Map<string, string>();
   const renderStatus = () => {
     if (lastError) { status.text = "$(warning) Skein"; status.tooltip = `Skein: ${lastError}\nClick to show the log.`; status.command = "skein.showOutput"; return; }
-    status.command = "skein.openGraph";
+    const changed = fs_.all().reduce((a, f) => a + f.changes, 0);
+    status.command = changed ? "skein.whatChanged" : "skein.openGraph";
     if (busy.size) { status.text = `$(sync~spin) Skein: ${[...busy.values()][0]}`; status.tooltip = `${[...busy.entries()].map(([r, w]) => `${path.basename(r)}: ${w}`).join("\n")}\nRun "Skein: Cancel Indexing" to stop.`; return; }
     const all = fs_.all().filter((f) => f.counts);
-    const nodes = all.reduce((a, f) => a + (f.counts?.nodes ?? 0), 0);
     const unknown = all.reduce((a, f) => a + Object.values(f.report?.resolution ?? {}).reduce((b, r) => b + r.unknown, 0), 0);
     const lspE = all.reduce((a, f) => a + (f.lsp?.lspEdges ?? 0), 0);
-    status.text = all.length ? `$(type-hierarchy) Skein ${nodes.toLocaleString()}` : "$(type-hierarchy) Skein";
+    status.text = changed ? `$(type-hierarchy) Skein: ${changed.toLocaleString()} changed` : "$(type-hierarchy) Skein";
     const rt = search?.found ? `${search.found.candidate.source} runtime, Node ${search.found.version}` : "engine not started";
     status.tooltip = all.length ? `Skein: ${all.map((f) => `${f.name}: ${f.counts!.nodes} nodes, ${f.counts!.edges} edges`).join("; ")}\n${unknown} unresolved references (unknown edges)${lspE ? `\n${lspE} edges from language servers` : ""}\n${rt}\nClick to open the graph.` : `Skein (${rt}). Click to open the graph.`;
   };
@@ -115,6 +115,7 @@ export function activate(ctx: vscode.ExtensionContext): SkeinTestApi {
   const afterGraphChange = (f: FolderState) => {
     queries.clear(f); renderStatus(); lens.refresh(); factsTree.refresh();
     panels.get(f.root)?.post({ type: "reload" });
+    void eng.call<{ files: unknown[]; moreFiles: number }>("get_view", { root: f.root, guide: { ask: "changes" } }).then((c) => { f.changes = c.files.length + c.moreFiles; renderStatus(); }).catch((e) => log(`could not count the changes: ${(e as Error).message}`));
   };
 
   eng.onStart(() => { lastError = null; renderStatus(); });
@@ -229,10 +230,15 @@ export function activate(ctx: vscode.ExtensionContext): SkeinTestApi {
     const p = panels.get(root);
     if (p) p.post({ type: "impact", nodeId, direction });
   };
+  /** The simple view in a panel, asked to show something. */
+  const guideAt = async (f: FolderState, m: { type: string; [k: string]: unknown }) => { if (!(await ensureIndexed(f))) return; const p = await openPanel(f); p.post(m); };
   const wrap = <A extends unknown[]>(fn: (...a: A) => Promise<unknown>) => async (...a: A) => { try { await fn(...a); } catch (e) { fail(e); } };
 
   ctx.subscriptions.push(
     vscode.commands.registerCommand("skein.openGraph", wrap(async () => { const f = await fs_.pick("Open the graph of which folder?"); if (!f) { void vscode.window.showWarningMessage("Skein: open a folder first."); return; } await openPanel(f); })),
+    vscode.commands.registerCommand("skein.whatChanged", wrap(async () => { const f = await fs_.pick("Changes of which folder?"); if (!f) { void vscode.window.showWarningMessage("Skein: open a folder first."); return; } await guideAt(f, { type: "changes" }); })),
+    // from the editor: the code at the cursor; from the file list: that file or folder
+    vscode.commands.registerCommand("skein.explainHere", wrap(async (uri?: vscode.Uri) => { const t = await editorTarget(uri instanceof vscode.Uri ? uri : undefined); if (t) await guideAt(t.f, { type: "explain", path: t.rel, line: uri instanceof vscode.Uri && uri.toString() !== vscode.window.activeTextEditor?.document.uri.toString() ? 0 : t.line }); })),
     vscode.commands.registerCommand("skein.impact", wrap(impactCommand("backward"))),
     vscode.commands.registerCommand("skein.dependsOn", wrap(impactCommand("forward"))),
     vscode.commands.registerCommand("skein.showImpact", wrap((root: string, nodeId: string, dir?: "backward" | "forward") => showImpact(root, nodeId, dir ?? "backward"))),
@@ -260,6 +266,17 @@ export function activate(ctx: vscode.ExtensionContext): SkeinTestApi {
   );
 
   // ---------- events ----------
+  /** Coding agents write files themselves, without an editor save: watch the folder too, so their changes show up. */
+  const watchDisk = (): vscode.Disposable => {
+    const w = vscode.workspace.createFileSystemWatcher("**/*");
+    const seen = (uri: vscode.Uri) => {
+      if (uri.scheme !== "file" || !cfg().get<boolean>("indexOnSave", true)) return;
+      const f = fs_.forUri(uri); if (!f || !f.report || f.pending(uri)) return;
+      if (/(^|\/)(\.git|\.skein|node_modules|\.venv|venv|__pycache__|dist|build|out|target|coverage|\.next|\.cache|logs?)(\/|$)/.test(f.rel(uri))) return;
+      f.scheduleSave(uri, 1500, () => { const changed = [...f.changedFiles]; void indexFolder(f, `changed on disk: ${changed.slice(0, 5).join(", ")}`, false).then((r) => { if (r) autoLsp(f, changed); }).catch(fail); });
+    };
+    return vscode.Disposable.from(w, w.onDidChange(seen), w.onDidCreate(seen), w.onDidDelete(seen));
+  };
   ctx.subscriptions.push(
     vscode.workspace.onDidSaveTextDocument((doc) => {
       if (!cfg().get<boolean>("indexOnSave", true)) return;
@@ -270,6 +287,7 @@ export function activate(ctx: vscode.ExtensionContext): SkeinTestApi {
         void indexFolder(f, `saved ${changed.join(", ")}`, false).then((r) => { if (r) autoLsp(f, changed); }).catch(fail);
       });
     }),
+    watchDisk(),
     vscode.workspace.onDidChangeWorkspaceFolders(() => { const { added, removed } = fs_.sync(); for (const r of removed) { panels.get(r.root)?.dispose(); } factsTree.refresh(); for (const a of added) startFolder(a); }),
     vscode.workspace.onDidGrantWorkspaceTrust(() => { for (const f of fs_.all()) startFolder(f); }),
     vscode.workspace.onDidChangeConfiguration((e) => {
@@ -294,7 +312,11 @@ export function activate(ctx: vscode.ExtensionContext): SkeinTestApi {
   // ---------- start ----------
   const startFolder = (f: FolderState) => {
     if (!vscode.workspace.isTrusted || !cfg().get<boolean>("autoIndex", true)) return;
-    void indexFolder(f, "startup", false).then((r) => { if (r) autoLsp(f); }).catch(fail);
+    void indexFolder(f, "startup", false).then((r) => {
+      if (!r) return; autoLsp(f);
+      if (ctx.globalState.get("welcomed", false)) return; void ctx.globalState.update("welcomed", true);
+      void vscode.window.showInformationMessage(`Skein has read ${f.name}. Do you want to see it as a simple 3D map?`, "Show me").then((x) => { if (x) void vscode.commands.executeCommand("skein.openGraph"); });
+    }).catch(fail);
   };
   const mcpMode = registerMcp(ctx, eng, log);
   log(`Skein ${version} in ${vscode.env.appName} ${vscode.version} (${process.platform}); MCP registration: ${mcpMode}; trusted: ${vscode.workspace.isTrusted}`);

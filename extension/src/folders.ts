@@ -16,6 +16,8 @@ export class FolderState {
   report: IndexReport | null = null;
   indexedAt: string | null = null;
   counts: { nodes: number; edges: number } | null = null;
+  /** Files that differ since the user last said they had looked. */
+  changes = 0;
   lsp: { lspNodes: number; lspEdges: number } | null = null;
   indexing: Promise<IndexReport | null> | null = null;
   private again = false;
@@ -34,6 +36,8 @@ export class FolderState {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => { this.saveTimer = null; run(); }, delayMs);
   }
+  /** An editor save of this file is already waiting to be indexed. */
+  pending(uri: vscode.Uri): boolean { return this.saveTimer !== null && this.changedFiles.has(this.rel(uri)); }
   dispose(): void { if (this.saveTimer) clearTimeout(this.saveTimer); this.cancel?.cancel(); }
 
   /** Run (or join) an index. A request that arrives while one runs is coalesced into one follow-up run. */
