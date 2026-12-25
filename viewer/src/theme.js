@@ -27,7 +27,7 @@ export function readTheme() {
   return {
     bg, fog: v("--c-canvas-fog", bg), grid: v("--c-grid", "#888888"), fg: v("--c-text", "#e2e5eb"), muted: v("--c-text-muted", "#9aa2b1"), accent: v("--c-accent", "#7ea6ff"),
     certain: v("--c-certain", "#6cbf8f"), probable: v("--c-probable", "#e3b354"), unknown: v("--c-unknown", "#ef7a82"), structure: v("--c-structure", "#4a5161"),
-    entry: v("--k-entry", "#f5cf62"), kinds, dark: document.documentElement.classList.contains("theme-light") ? false : isDark(bg),
+    entry: v("--k-entry", "#f5cf62"), kinds, guide: { folder: v("--g-folder", "#2a94a8"), function: v("--g-function", "#2f9e58") }, dark: document.documentElement.classList.contains("theme-light") ? false : isDark(bg),
   };
 }
 export function isDark(color) { const [r, g, b] = rgb(color); return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 0.5; }

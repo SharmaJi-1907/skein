@@ -1,5 +1,6 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
+import { finishReview, noteFile } from "./changes.js";
 import { walkWorkspace, readText, type WalkResult } from "../intake/walk.js";
 import { extractZip } from "../intake/zip.js";
 import { GraphStore } from "../graph/store.js";
@@ -175,6 +176,7 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
       if (read.note) decodeNotes.push({ path: f.relPath, note: read.note });
       texts.set(f.relPath, text);
       const hash = hashes.get(f.relPath)!;
+      noteFile(store, f.relPath, hash, text);
       const previous = store.getFileHash(f.relPath);
       // The cached adapter result for this content and code. A stale entry (other content, or other engine code: an
       // upgrade, a grammar change) means the file is parsed and its stored nodes rewritten. No entry with unchanged
@@ -276,6 +278,7 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
     });
     // Language-server data (editor extension): drop results whose file changed, keep superseded unknown edges superseded.
     store.reconcileLsp();
+    finishReview(store, walk);
 
     const failures = store.listFailures();
     const unknownTotal = Object.values(resolution).reduce((a, s) => a + s.unknown, 0);

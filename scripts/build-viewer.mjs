@@ -15,7 +15,7 @@ const worker = await build({
 });
 const workerCode = worker.outputFiles[0].text;
 await build({
-  entryPoints: [join(src, "main.js")],
+  entryPoints: [join(src, "app.js")],
   bundle: true, minify: true, format: "iife", target: ["es2022"],
   outfile: join(dist, "app.js"),
   define: { __SKEIN_LAYOUT_WORKER__: JSON.stringify(workerCode) },

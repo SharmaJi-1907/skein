@@ -7,7 +7,10 @@ export const inWebview = !!vscode;
 const pending = new Map(); let seq = 0;
 const hostHandlers = new Map();
 /** Register a handler for a host → viewer message type (focus, impact, reload, reveal). */
-export function onHost(type, fn) { hostHandlers.set(type, fn); }
+export function onHost(type, fn) { hostHandlers.set(`${scope}:${type}`, fn); }
+/** The guide and the expert graph each answer the host while they are on screen; "*" answers always. */
+export function hostScope(name) { scope = name; }
+let scope = "*";
 
 if (vscode) addEventListener("message", (ev) => {
   const m = ev.data; if (!m || typeof m !== "object" || typeof m.type !== "string") return;
@@ -16,7 +19,7 @@ if (vscode) addEventListener("message", (ev) => {
     if (m.ok) p.resolve(m.data); else p.reject(apiError(m.error || "request failed", m.code));
     return;
   }
-  hostHandlers.get(m.type)?.(m);
+  (hostHandlers.get(`${scope}:${m.type}`) ?? hostHandlers.get(`*:${m.type}`))?.(m);
 });
 
 function apiError(message, code) {

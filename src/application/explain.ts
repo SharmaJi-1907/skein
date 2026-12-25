@@ -12,7 +12,7 @@ import { CALLED_HERE } from "./query.js";
  */
 
 const DEPENDS = "('imports','calls','inherits','reads_global','writes_global','bridges_to')";
-const SIDE_FOLDER = /(^|\/)(examples?|samples?|demos?|docs?|docs_src|benchmarks?|bench|fixtures|scripts|tools|\.[^/]+)\//i;
+export const SIDE_FOLDER = /(^|\/)(examples?|samples?|demos?|docs?|docs_src|benchmarks?|bench|fixtures|scripts|tools|\.[^/]+)\//i;
 export function isTestFile(p: string): boolean {
   return /(^|\/)(tests?|__tests__|specs?|testing)\//i.test(p) || /(^|\/)(test_[^/]*|conftest)\.py$|_test\.\w+$|_spec\.rb$|\.(test|spec)\.\w+$|(Test|Tests)\.(java|kt|cs|scala)$/.test(p);
 }
@@ -39,7 +39,7 @@ function codeFiles(store: GraphStore, codeLanguages: ReadonlySet<string>): FileI
   return rows.filter((r) => codeLanguages.has(r.language) && r.lines > 0).map((r) => ({ ...r, test: isTestFile(r.path), side: SIDE_FOLDER.test(r.path) }));
 }
 
-function fileLinks(store: GraphStore): Link[] {
+export function fileLinks(store: GraphStore): Link[] {
   return store.db.prepare(`SELECT s.path "from", t.path "to", count(*) count FROM edges e JOIN nodes s ON s.id = e.source_id JOIN nodes t ON t.id = e.target_id
     WHERE e.kind IN ${DEPENDS} AND e.confidence <> 'unknown' AND t.is_wall = 0 AND s.path <> t.path GROUP BY 1, 2 ORDER BY 1, 2`).all() as unknown as Link[];
 }
@@ -137,7 +137,7 @@ export function projectOverview(store: GraphStore, codeLanguages: ReadonlySet<st
 }
 
 /** How the program starts, most direct first; routes apart. Tests, CI and linters are not how a program starts. */
-function startPoints(store: GraphStore): { starts: StartPoint[]; routes: StartPoint[] } {
+export function startPoints(store: GraphStore): { starts: StartPoint[]; routes: StartPoint[] } {
   const WHOLE = /^(python __main__|main function|main method|console script|package bin|docker|Procfile|compose service|systemd|django manage|arduino|cmake exec|android activity|ROS launch|npm run|conventional)/i;
   const found = new Map<string, StartPoint & { r: number }>(); const routes: StartPoint[] = [];
   for (const f of store.listFacts("entry_points")) {
@@ -169,7 +169,7 @@ function readingOrder(files: FileInfo[], starts: StartPoint[], routes: StartPoin
   const ok = new Set(files.map((f) => f.path)); for (const s of starts) if (s.whole && !s.side && s.path && info.has(s.path)) ok.add(s.path);
   const picked = new Map<string, string>();
   const relied = (p: string) => { const k = fanIn.get(p) ?? 0; return k ? `${fmtInt(k)} other ${k === 1 ? "file relies" : "files rely"} on it` : ""; };
-  for (const s of starts) if (s.whole && !s.side && s.path && ok.has(s.path) && !picked.has(s.path) && picked.size < 2) picked.set(s.path, "the program starts here");
+  for (const s of starts) if (s.whole && !s.side && s.path && ok.has(s.path) && !picked.has(s.path) && picked.size < 2) picked.set(s.path, s.how.startsWith("conventional") ? "named like a starting point" : "the program starts here");
   if (![...picked.keys()].some((p) => out.has(p))) {
     const top = files.filter((f) => !fanIn.get(f.path) && (out.get(f.path)?.length ?? 0) > 1).sort((a, b) => out.get(b.path)!.length - out.get(a.path)!.length)[0];
     if (top) picked.set(top.path, `nothing else uses it and it uses ${fmtInt(out.get(top.path)!.length)} files, so it is probably a way in`);

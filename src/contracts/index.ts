@@ -58,6 +58,12 @@ export const GetViewInput = IndexRefInput.extend({
   maxFiles: z.number().int().min(1).max(200000).optional().describe("Overview budget; above it folders are collapsed"),
   maxSymbols: z.number().int().min(1).max(500000).optional().describe("Symbols budget; above it the overview is returned with a notice"),
   maxEdges: z.number().int().min(1).max(2000000).optional(),
+  guide: z.object({
+    ask: z.enum(["map", "card", "changes", "tour", "find"]).describe("changes = files and functions that differ since the person last said they had looked, and the unchanged code that uses them; card = one thing explained in simple words, with what could break; map = the blocks inside the project, a folder, a file, a class or around a function; tour = where to start reading; find = the map that shows `show`"),
+    ref: z.string().max(4096).optional().describe("map, card: '' = project, f:<path> = file, n:<node id> = class or function, lib:<name> = library, g:... = folder as returned by a map"),
+    show: z.string().max(4096).optional(), impactOf: z.string().max(4096).optional().describe("map: also mark what a change to this reference can reach"),
+  }).optional().describe("Plain-words view for people who did not write the code. When set, everything else is ignored."),
+  personReviewed: z.literal(true).optional().describe("Editor only: the person pressed 'I have looked at this'. Agents must not send it: it clears the list of changes the person has not seen."),
   saveLayout: z.object({ level: z.number().int().min(1).max(3), positions: z.array(z.tuple([z.string(), z.number(), z.number(), z.number()])).max(300000) }).optional()
     .describe("Viewer only: persist node positions in the layout cache and return { saved } instead of a slice"),
 });

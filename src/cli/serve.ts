@@ -4,7 +4,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { openIndex, viewSlice, impactReport, nodeDetail, findSymbol, groupedFacts, factsMarkdown, graphSlice, saveViewLayout, level3Slice, sourceRoot, type ViewScope } from "../application/query.js";
-import { indexWorkspace } from "../application/index.js";
+import { CODE_LANGUAGES, indexWorkspace } from "../application/index.js";
+import { guide, setReviewed, type GuideQuery } from "../application/guide.js";
 
 /**
  * Local viewer server. Binds 127.0.0.1 only (INV-4). Serves viewer/dist and a small JSON API that mirrors the MCP tools.
@@ -46,6 +47,13 @@ export async function viewerApi(abs: string, p: string, q: (k: string) => string
         if (focus && !store.getNode(focus)) focus = store.fileNode(focus)?.id ?? focus; // allow a file path as focus
         return viewSlice(store, level, focus, (q("expand") ?? "").split(",").filter(Boolean));
       }
+      case "guide": {
+        const ask = q("ask") ?? "map"; if (!["map", "card", "changes", "tour", "find"].includes(ask)) throw new ApiError("bad_request", "ask must be map, card, changes, tour or find");
+        const r = guide(store, CODE_LANGUAGES, { ask: ask as GuideQuery["ask"], ref: q("ref"), show: q("show"), impactOf: q("impactOf") });
+        if (!r) throw new ApiError("not_found", "that part of the project is not in the index any more", 404);
+        return r;
+      }
+      case "guide.reviewed": return setReviewed(store);
       case "layout.save": {
         const b = body as { level?: unknown; positions?: unknown } | null;
         if (!b || typeof b.level !== "number" || !Array.isArray(b.positions)) throw new ApiError("bad_request", "expected { level, positions }");
@@ -93,7 +101,7 @@ export async function serveViewer(root: string, opts: { port: number; open: bool
         const origin = req.headers.origin; const site = req.headers["sec-fetch-site"];
         if ((origin !== undefined && !allowedOrigins.has(origin)) || (site !== undefined && site !== "same-origin" && site !== "none")) { send(403, { "content-type": "text/plain" }, "cross-site request refused"); return; }
         const api = url.pathname.replace(/^\/api\//, "");
-        if ((api === "reindex" || api === "layout.save") && (req.method !== "POST" || !/^application\/json\b/i.test(req.headers["content-type"] ?? ""))) { send(405, { "content-type": "text/plain" }, `${api} needs a POST with a JSON body`); return; }
+        if ((api === "reindex" || api === "layout.save" || api === "guide.reviewed") && (req.method !== "POST" || !/^application\/json\b/i.test(req.headers["content-type"] ?? ""))) { send(405, { "content-type": "text/plain" }, `${api} needs a POST with a JSON body`); return; }
         const body = req.method === "POST" ? await readBody(req) : null;
         const data = await viewerApi(abs, api, (k) => url.searchParams.get(k) ?? undefined, body);
         send(200, { "content-type": "application/json" }, JSON.stringify(data));
