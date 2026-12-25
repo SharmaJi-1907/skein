@@ -39,6 +39,7 @@ Skein builds one graph of a multi-language workspace and answers *what breaks if
 
 ## 4. Next steps
 
+0. `skein explain` (D29, branch `feat/explain`): overview, library cards and code cards are built for the CLI. Next: step-by-step stories, then the viewer tab, the editor and MCP.
 1. Dependency-scoped re-resolution so a one-file change takes about a second at any size.
 2. Vue, Svelte, Swift and Dart adapters (official grammar packages first; D23 supply-chain rule).
 3. HTTP calls through configured base URLs; OpenAPI routes; DRF routers.

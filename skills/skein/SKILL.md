@@ -76,7 +76,8 @@ plan, and only with the user's approval `skein setup --yes`. Restart the agent a
 Doctor cannot prove the running agent has connected; a restart is required.
 
 The CLI is an equivalent fallback: `skein index <folder>`, `skein impact <name>`,
-`skein show <name> --source`, `skein facts --markdown`.
+`skein show <name> --source`, `skein facts --markdown`. For a user who wants to understand code they did not write,
+`skein explain <folder>` and `skein explain <name> <folder>` print it in plain words.
 
 See `references/reading-impact.md` for worked examples, `references/python.md` for what the
 Python resolver can and cannot see, and `references/bridges.md` for cross-boundary links.

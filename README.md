@@ -22,6 +22,8 @@ Requires Node.js 22.5+ (it uses the built-in SQLite module). Nothing else: no Py
 ```bash
 npm install -g skein-code       # or: npm install -g ./skein-code-0.1.0.tgz
 skein index path/to/project     # writes path/to/project/.skein/index.db (set SKEIN_INDEX_DIR to keep it elsewhere)
+skein explain path/to/project   # the project in plain words: parts, libraries, how it starts, what to read first
+skein explain some_name path/to/project   # one file, class, function or library in plain words
 skein impact some_function path/to/project
 skein find some_name path/to/project      # node ids, when a name matches several symbols
 skein facts path/to/project
@@ -45,6 +47,10 @@ node scripts/skein.mjs setup --dry-run      # shows what would be written
 node scripts/skein.mjs setup --yes          # registers the MCP server in your agents
 ```
 
+## Understand code you did not write
+
+`skein explain` is for a codebase you inherited or that an AI wrote for you. It says what the project is, how it starts, what its main parts are and how they rely on each other, which libraries it uses and for what, and which files to read first. `skein explain <name>` does the same for one file, class, function or library. The words come from the code and the comments in it; what could not be followed is said.
+
 ## Status
 
 As of 2026-11-29 (see `PROJECT_STATE.md` for detail):
@@ -54,7 +60,7 @@ As of 2026-11-29 (see `PROJECT_STATE.md` for detail):
 - **Viewer:** the whole project in 3D, with a shape and colour per kind of code element, impact highlight, entry-point tracing and filters; a right-click menu to pin, hide, focus or expand any node; class fields with linked types; and **Level 3**, the inside of one function drawn as a flowchart.
 - **Speed:** unchanged files are never re-parsed; re-indexing an unchanged 500k-line project takes about a second.
 - **VS Code extension:** no setup, CodeLens with dependent counts, impact tree, graph synced with the cursor, MCP registration for agent mode. Tested inside VS Code, Cursor and Antigravity.
-- **Tests:** 438 passing (`npm test`), plus extension unit and in-editor suites, with golden graphs and a tripwire fixture per language that fails if anything is ever wrongly marked `certain`.
+- **Tests:** 449 passing (`npm test`), plus extension unit and in-editor suites, with golden graphs and a tripwire fixture per language that fails if anything is ever wrongly marked `certain`.
 
 ## Documents
 
