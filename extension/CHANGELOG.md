@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - The panel opens on a simple 3D map for people who did not write the code: a few labelled blocks at a time, each explained in plain words, with a tour, "What could break?" and "What changed". The full graph is under **… → Expert view**.
 - New commands: **Skein: What Changed, and What Can It Break?** and **Skein: Explain This Code** (also on right-click). The status bar shows how many files changed since you last looked.

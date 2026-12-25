@@ -30,7 +30,7 @@ packages; do not edit by hand.
 | cookie@0.7.2 | MIT |
 | cookie-signature@1.2.2 | MIT |
 | cors@2.8.6 | MIT |
-| cross-spawn@7.0.6 | MIT |
+| cross-spawn@7.1.2 | MIT |
 | debug@4.4.3 | MIT |
 | depd@2.0.0 | MIT |
 | dunder-proto@1.0.1 | MIT |
@@ -57,7 +57,7 @@ packages; do not edit by hand.
 | gopd@1.2.0 | MIT |
 | has-symbols@1.1.0 | MIT |
 | hasown@2.0.4 | MIT |
-| hono@4.13.23 | MIT |
+| hono@4.13.28 | MIT |
 | http-errors@2.0.1 | MIT |
 | iconv-lite@0.7.3 | MIT |
 | inherits@2.0.4 | ISC |
@@ -629,7 +629,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### cross-spawn@7.0.6 (MIT)
+### cross-spawn@7.1.2 (MIT)
 
 ```
 The MIT License (MIT)
@@ -1350,7 +1350,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### hono@4.13.23 (MIT)
+### hono@4.13.28 (MIT)
 
 ```
 MIT License
