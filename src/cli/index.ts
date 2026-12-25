@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { indexWorkspace } from "../application/index.js";
 import { CODE_LANGUAGES } from "../application/index.js";
 import { projectOverview, overviewText, libraryCards, libraryText, codeCard, codeText } from "../application/explain.js";
+import { changesText, guide, setReviewed, type GuideChanges } from "../application/guide.js";
 import { fmtInt, fmtCountsInText } from "../domain/format.js";
 import { openIndex, sourceRoot, impactReport, findSymbol, factsMarkdown, groupedFacts, nodeDetail, listBridges, bridgeSides } from "../application/query.js";
 import { runSetup, runDoctor, runUninstall } from "../application/setup.js";
@@ -14,6 +15,7 @@ Usage:
   skein index <folder|zip> [--reset] [--json]      build or refresh the index (.skein/index.db)
   skein explain [<folder>] [--json]                 the project in plain words: parts, libraries, how it starts, what to read first
   skein explain <name> [<folder>] [--json]          one file, class, function or library in plain words
+  skein changes [<folder>] [--reviewed] [--json]    what changed since you last looked, and what that can break
   skein facts [<folder>] [--markdown|--json]        project facts panel
   skein find <name> [<folder>] [--kind k] [--limit n] [--json]   find symbols (node ids for the other commands)
   skein impact <name|nodeId> [<folder>] [--depth n] [--limit n] [--min certain] [--json]   what breaks if this changes
@@ -33,6 +35,7 @@ Confidence on every edge: certain · probable · unknown. Skein finds most links
 const DETAIL: Record<string, string> = {
   index: "Parses every file of the folder (or zip) and stores the graph in .skein/index.db inside it, or under $SKEIN_INDEX_DIR when that is set. Run it again after edits: unchanged files are reused. --reset rebuilds from scratch. Files that could not be parsed are listed, never skipped silently.",
   explain: "For code you did not write. With a folder: what the project says it is, how it starts, its main parts and how they rely on each other, which libraries it uses and for what, and which files to read first. With a name: what that file, class, function or library is, what it uses and who uses it. The index is refreshed first. Built from the code and its comments, without AI; links Skein could not follow are said. Save it with `skein explain > overview.md`.",
+  changes: "Compares the code with the last time you said you had looked (the first index sets that point by itself): new, changed and removed files and functions, changed inputs, and the untouched code that uses them. Made for code an AI edits for you. --reviewed prints the list and then starts again from here. Nothing is written into your project except the .skein index.",
   facts: "Languages, manifests, dependencies, environments, Docker, git, entry and exit points, config keys and tables with no definition, AI usage in the analysed code, library walls, resolution coverage and the files not fully analysed. Markdown by default; save it with `skein facts > facts.md`.",
   find: "Matches names, qualified names (Class.method), module paths (pkg.module.func) and file paths by substring, exact names first. Prints one node per line: id, kind, qualified name, path:line. Exits 1 when nothing matches.",
   impact: "Everything that depends on the symbol, transitively: one line per dependent, indented by hops, with [certain] or [probable] for the weakest link on the way. The unknown frontier lists calls Skein could not resolve near it; they may hide more dependents. A name that matches several symbols uses the first and lists the others with their ids; pass an id (n_...) to pick one. --min certain hides probable results; --limit caps the lines printed (default 200); --depth caps the hops walked (default 12).",
@@ -107,6 +110,12 @@ export async function runCli(argv: string[]): Promise<number> {
           if (!card) { err(`nothing in this project is called '${name}'; skein find <part of the name> lists candidates, and skein explain lists the libraries`); return 1; }
           out(flags.json ? JSON.stringify(card, null, 2) : codeText(card));
         } finally { store.close(); }
+        return 0;
+      }
+      case "changes": {
+        const root = positional[0] ?? "."; await indexWorkspace(root, { onProgress: (m) => { err(`  ${m}`); } });
+        const store = await openIndex(root);
+        try { const c = guide(store, CODE_LANGUAGES, { ask: "changes" }) as GuideChanges; out(flags.json ? JSON.stringify(c, null, 2) : changesText(c)); if (flags.reviewed) { setReviewed(store); err("Noted: the next list starts from here."); } } finally { store.close(); }
         return 0;
       }
       case "find": {

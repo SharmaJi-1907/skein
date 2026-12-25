@@ -12,18 +12,27 @@ It runs on your machine. Nothing is uploaded. It contains no AI. Every edge is m
 |---|---|---|
 | **MCP server** | Coding agents (Claude Code, Cursor, VS Code, Codex, …) | `skein setup --yes` registers it and installs a skill that tells the agent to call `impact_of` before editing |
 | **CLI** | You, in a terminal | `skein index .` then `skein impact <function>` |
-| **Viewer** | Looking at the graph | `skein view .` opens a local page on 127.0.0.1 |
-| **VS Code extension** | You, in the editor (also Cursor, Antigravity) | install `extension/skein-vscode.vsix`: dependent counts above functions, an impact tree, the graph beside your code, no setup |
+| **Viewer** | Anyone, also people who did not write the code | `skein view .` opens a simple 3D map on 127.0.0.1, with every block explained in plain words |
+| **VS Code extension** | You, in the editor (also Cursor, Antigravity) | install `extension/skein-vscode.vsix`: the same 3D map beside your code, **What Changed** after an AI edits it, dependent counts above functions, no setup |
 
-## Install
+![The simple view: a project as labelled blocks, with an explanation beside them](images/screenshots/guide-map.png)
+
+## Install in your editor (easiest)
+
+1. Get `skein-vscode.vsix`. It is not in the editor marketplaces yet: build it with `npm install && npm run build && cd extension && npm install && npm run package`.
+2. In VS Code, Cursor or Antigravity open **Extensions**, press the **…** menu, choose **Install from VSIX…** and pick the file.
+3. Open your project. Skein reads it by itself and offers to show the map. Nothing else to install or set.
+
+## Install for the terminal
 
 Requires Node.js 22.5+ (it uses the built-in SQLite module). Nothing else: no Python, no compiler, no database.
 
 ```bash
-npm install -g skein-code       # or: npm install -g ./skein-code-0.1.0.tgz
+npm pack && npm install -g ./skein-code-0.1.0.tgz   # from a checkout of this repository; not on npm yet
 skein index path/to/project     # writes path/to/project/.skein/index.db (set SKEIN_INDEX_DIR to keep it elsewhere)
 skein explain path/to/project   # the project in plain words: parts, libraries, how it starts, what to read first
 skein explain some_name path/to/project   # one file, class, function or library in plain words
+skein changes path/to/project   # what changed since you last looked, and what that can break
 skein impact some_function path/to/project
 skein find some_name path/to/project      # node ids, when a name matches several symbols
 skein facts path/to/project
@@ -49,6 +58,18 @@ node scripts/skein.mjs setup --yes          # registers the MCP server in your a
 
 ## Understand code you did not write
 
+The first screen of the viewer (and of the editor extension) is made for people who did not write the code:
+
+- **A 3D map, a few blocks at a time.** The project's parts, then the files in a part, the functions in a file, and what surrounds one function. Taller means more code, an arrow means "uses", a flag marks where the program starts. Double-click goes inside, **Back** comes out.
+- **Every block explained** in the side panel: what it is, what goes in and comes out, what it uses, who uses it. A sentence is a comment from the code, a fact from the graph, or a guess from the name that says "judging by its name".
+- **What could break?** colours everything that relies on the chosen block, on any level of the map.
+- **What changed** lists what is different since you last pressed *I have looked at this*: new, changed and removed functions, changed inputs, code that still uses something removed, and untouched code that uses what changed. It works whoever made the edit, you or an AI.
+- **Tour** walks through the project from where it starts. **Copy for my AI** copies the facts with a question, for any AI chat.
+
+The full graph with every link is still there: **… → Expert view**.
+
+![What changed: the changed parts stand out, with what to check first](images/screenshots/guide-changes.png)
+
 `skein explain` is for a codebase you inherited or that an AI wrote for you. It says what the project is, how it starts, what its main parts are and how they rely on each other, which libraries it uses and for what, and which files to read first. `skein explain <name>` does the same for one file, class, function or library. The words come from the code and the comments in it; what could not be followed is said.
 
 ## Status
@@ -60,7 +81,7 @@ As of 2026-11-29 (see `PROJECT_STATE.md` for detail):
 - **Viewer:** the whole project in 3D, with a shape and colour per kind of code element, impact highlight, entry-point tracing and filters; a right-click menu to pin, hide, focus or expand any node; class fields with linked types; and **Level 3**, the inside of one function drawn as a flowchart.
 - **Speed:** unchanged files are never re-parsed; re-indexing an unchanged 500k-line project takes about a second.
 - **VS Code extension:** no setup, CodeLens with dependent counts, impact tree, graph synced with the cursor, MCP registration for agent mode. Tested inside VS Code, Cursor and Antigravity.
-- **Tests:** 449 passing (`npm test`), plus extension unit and in-editor suites, with golden graphs and a tripwire fixture per language that fails if anything is ever wrongly marked `certain`.
+- **Tests:** 460 passing (`npm test`), plus extension unit and in-editor suites, with golden graphs and a tripwire fixture per language that fails if anything is ever wrongly marked `certain`.
 
 ## Documents
 

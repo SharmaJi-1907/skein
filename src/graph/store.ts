@@ -89,7 +89,7 @@ export interface LspMergeResult {
 export const LEVEL3_ENGINE = "3";
 
 /** The tables SCHEMA_SQL creates. */
-const SKEIN_TABLES = ["meta", "files", "nodes", "edges", "parse_failures", "facts", "parse_cache", "layout"];
+const SKEIN_TABLES = ["meta", "files", "nodes", "edges", "parse_failures", "facts", "parse_cache", "layout", "review"];
 
 export class GraphStore {
   readonly db: DatabaseSync;

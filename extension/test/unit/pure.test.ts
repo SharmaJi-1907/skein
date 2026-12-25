@@ -68,6 +68,9 @@ describe("webview protocol", () => {
     expect(resolveInside("C:\\w", "a\\b.ts", path.win32)).toBe("C:\\w\\a\\b.ts");
   });
   it("maps viewer API calls onto MCP tools exactly", () => {
+    expect(planApi("/r", "guide", { ask: "map", ref: "f:a.ts", extra: "x" }, undefined)).toEqual({ kind: "tool", tool: "get_view", args: { root: "/r", guide: { ask: "map", ref: "f:a.ts" } } });
+    expect(planApi("/r", "guide", { ask: "rm" }, undefined)).toMatchObject({ kind: "error", code: "bad_request" });
+    expect(planApi("/r", "guide.reviewed", {}, {})).toEqual({ kind: "tool", tool: "get_view", args: { root: "/r", personReviewed: true } });
     expect(planApi("/r", "view", { scope: "file", focus: "src/a.ts", expand: "a,b", maxFiles: "500" }, undefined)).toEqual({ kind: "tool", tool: "get_view", args: { root: "/r", level: 2, scope: "file", focusNodeId: "src/a.ts", expandFolders: ["a", "b"], maxFiles: 500 } });
     expect(planApi("/r", "view", { scope: "symbols", folder: "src", expand: "" }, undefined)).toEqual({ kind: "tool", tool: "get_view", args: { root: "/r", level: 1, scope: "symbols", folder: "src", expandFolders: [] } });
     expect(planApi("/r", "layout.save", {}, { level: 1, positions: [["n_1", 1, 2, 3]] })).toEqual({ kind: "tool", tool: "get_view", args: { root: "/r", level: 1, saveLayout: { level: 1, positions: [["n_1", 1, 2, 3]] } } });

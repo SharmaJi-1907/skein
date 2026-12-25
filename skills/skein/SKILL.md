@@ -51,6 +51,11 @@ the user did not ask you to analyse.
    `truncated` says whether anything was left out.
 4. `get_node { root, nodeId, includeSource: true }` when you need the code and its edges.
 5. `explain_edge { root, edgeId }` when the user asks why Skein believes a link exists.
+6. After you edit code: `index_workspace` again, then `get_view { root, guide: { ask: "changes" } }`. It lists
+   changed functions, changed inputs, uses of removed code and untouched code that is affected. Check each
+   `warning` and tell the user in simple words. Never send `personReviewed`: only the person clears that list.
+7. To explain code to someone who did not write it: `get_view { root, guide: { ask: "card", ref } }` with
+   `f:<path>`, `n:<node id>` or `lib:<name>`. `from: "name"` means the sentence is a guess from a name: say so.
 
 Every result carries `coverage { status, limitations }`. Errors carry `error { code, message,
 remediation }`: `no_index` (call `index_workspace`), `index_busy` (an index run is still
@@ -77,7 +82,8 @@ Doctor cannot prove the running agent has connected; a restart is required.
 
 The CLI is an equivalent fallback: `skein index <folder>`, `skein impact <name>`,
 `skein show <name> --source`, `skein facts --markdown`. For a user who wants to understand code they did not write,
-`skein explain <folder>` and `skein explain <name> <folder>` print it in plain words.
+`skein explain <folder>` and `skein explain <name> <folder>` print it in plain words, `skein changes <folder>` lists what
+changed since they last looked, and `skein view <folder>` opens the simple map.
 
 See `references/reading-impact.md` for worked examples, `references/python.md` for what the
 Python resolver can and cannot see, and `references/bridges.md` for cross-boundary links.

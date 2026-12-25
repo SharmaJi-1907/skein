@@ -91,6 +91,13 @@ CREATE TABLE IF NOT EXISTS parse_cache (
   result BLOB NOT NULL
 );
 
+-- What the user last looked at (application/changes.ts): per file, one number per line then (base_*) and now.
+CREATE TABLE IF NOT EXISTS review (
+  path TEXT PRIMARY KEY,
+  base_hash TEXT, base_lines BLOB, base_units TEXT,
+  hash TEXT, lines BLOB
+);
+
 CREATE TABLE IF NOT EXISTS layout (
   node_id TEXT PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,
   level INTEGER NOT NULL,

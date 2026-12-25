@@ -250,3 +250,9 @@ Not yet decided. Do not assume an answer.
 **Why:** People now own code that an AI wrote and nobody read. The graph already holds the answer to "how does this fit together", but as nodes and edges. D4 (no AI) stands: an agent that wants richer prose can write it from Skein's data.
 **Limits stated to the user:** what the code does, not why; comments may be out of date; links that could not be followed are counted.
 **Also changed:** every HTTP route is an entry point (before, only routes nothing in the project called), and forward results are listed in the order of the calls.
+
+### D30 — The first screen is for people who did not write the code (added 2026-12-25)
+**Decision:** the viewer and the editor panel open on the guide: a map of at most about 16 blocks per level (project, part, file, class, function), each with a plain-words card, a tour, "What could break?" and "What changed". The full graph (D24) becomes the Expert view, started only on request. Meanings of names, folders and libraries come from fixed tables in `src/application/words.ts`; a sentence made from a name is always introduced as a guess (D4, D9, D29).
+**Changes since you last looked:** the index keeps one 32-bit number per line of each file as the point of comparison, never text; files that hold secrets are compared as a whole. Only the person moves that point (a button, or `skein changes --reviewed`). The MCP field for it is marked as not for agents.
+**Interface:** `get_view` gains `guide` and `personReviewed`; the catalogue stays at twelve tools (D19).
+**Limits stated to the user:** links that could not be followed are missing from the map; "nothing relies on this" is never called safe.
