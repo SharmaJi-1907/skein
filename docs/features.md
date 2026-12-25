@@ -122,6 +122,17 @@ For someone who did not write the code (often because an AI did). Templates fill
 
 ---
 
+## I. Future updates
+
+Asked for by the owner on 2026-12-26. Do not start either before the current version has been tested completely by the owner. Each needs a decision in `decisions.md` first (O4, O5), because it changes a rule.
+
+| ID | Feature | What it does | State |
+|---|---|---|---|
+| I1 | Changes from Git history | "What changed" can also compare with an earlier commit, a date or a branch: who, when, their message, and what it can break. Reads only the history already on this computer; never fetches | future update |
+| I2 | Demo run | The person types an example input for one function or one file, runs it, and steps forward and back: current line, values, path taken, files entered, final result against the expected one. Saved examples. Python first, then JavaScript/TypeScript; C/C++ decided later | future update |
+
+---
+
 ## G. Deliberately excluded
 
 Do not build these. They were considered and rejected.
@@ -134,5 +145,5 @@ Do not build these. They were considered and rejected.
 | Cloud or hosted analysis | Source code never leaves the user's machine. |
 | Bug detection | Skein shows how code connects, not whether it is correct. |
 | Code editing or refactoring | Read-only tool. |
-| Git history visualisation | Different problem. |
+| Git history visualisation | Different problem. Asked for again on 2026-12-26: planned as I1. |
 | Team and collaboration features | Single user, local. |
