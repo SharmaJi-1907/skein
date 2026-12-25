@@ -106,6 +106,20 @@ The first language is Python, then C, then C++. See `decisions.md` D14.
 
 ---
 
+## H. Understanding unfamiliar code
+
+For someone who did not write the code (often because an AI did). Templates filled from the graph and quoted comments; no AI (D4, D29).
+
+| ID | Feature | What it does | State |
+|---|---|---|---|
+| H1 | Project overview | `skein explain`: what it is, how it starts, main parts, reading order, what is unclear | built (CLI) |
+| H2 | Library cards | Which library names the code uses, where, and how often | built (CLI) |
+| H3 | Code cards | One file, class or function: its comment, inputs, what it uses, who uses it | built (CLI) |
+| H4 | Step-by-step stories | From a route or command through the code to its result | next |
+| H5 | Viewer tab, editor and MCP | The same content in the other front doors | next |
+
+---
+
 ## G. Deliberately excluded
 
 Do not build these. They were considered and rejected.

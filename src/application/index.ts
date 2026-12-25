@@ -11,6 +11,10 @@ import { GENERIC_LANGUAGES } from "../adapters/generic/languages/index.js";
 import type { Adapter, AdapterResult } from "../adapters/contract.js";
 import { resolveAll, type FileRecord, type ResolveStats } from "../resolve/index.js";
 import { collectFacts, libraryWallCounts } from "../facts/index.js";
+import { collectLibraryUsage, projectAbout } from "../facts/libraries.js";
+import { attachDocs } from "../adapters/docs.js";
+import { isSecretFile } from "../domain/classify.js";
+import { CALLED_HERE } from "./query.js";
 import { detectBridges, type BridgeStats } from "../bridges/index.js";
 import { collectEntryExit } from "../facts/entries.js";
 import { contentHash } from "../domain/ids.js";
@@ -41,7 +45,7 @@ export interface IndexReport {
 
 // Programming languages: a file in one of these with no adapter makes coverage partial. Config and doc formats (json,
 // yaml, toml, markdown, html, css, ...) are file nodes by design and never do.
-const CODE_LANGUAGES = new Set(["python", "c", "cpp", "javascript", "typescript", "java", "kotlin", "scala", "c_sharp", "go", "rust", "zig", "ruby", "php", "lua", "shell", "swift", "dart", "objc", "vue", "svelte", "sql"]);
+export const CODE_LANGUAGES = new Set(["python", "c", "cpp", "javascript", "typescript", "java", "kotlin", "scala", "c_sharp", "go", "rust", "zig", "ruby", "php", "lua", "shell", "swift", "dart", "objc", "vue", "svelte", "sql"]);
 const adapters: Record<string, () => Adapter> = { python: () => new PythonAdapter(), c: () => new CAdapter() };
 // Generic tier (D23): every language in the registry. Grammars load lazily, on the first file of that language.
 for (const spec of GENERIC_LANGUAGES) adapters[spec.language] ??= () => new GenericAdapter(spec);
@@ -197,6 +201,7 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
           await adapter.init();
           try {
             result = adapter.parse(f.relPath, text);
+            if (!isSecretFile(f.relPath)) attachDocs(result, text);
           } catch (e) {
             crashed = (e as Error).message;
           }
@@ -246,6 +251,10 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
     store.transaction(() => {
       // a configuration key or table defined but never read is not an entry point: only routes, topics and services are
       for (const p of bridges.unmatchedProviders) if (p.kind !== "config" && p.kind !== "db") store.addFact({ category: "entry_points", key: p.kind === "http" ? `http route${p.method ? " " + p.method : ""}` : `${p.kind} ${p.method ?? "publisher"}`, value: `${p.identifier}  (${p.unit})${p.partial ? `  [prefix unknown: ${p.partial}]` : ""}`, path: p.file, line: p.line });
+      // a route is an entry point whether or not something in the project (often a test) also calls it
+      for (const p of bridges.matchedProviders) if (p.kind === "http") store.addFact({ category: "entry_points", key: `http route${p.method ? " " + p.method : ""}`, value: `${p.identifier}  (${p.unit})${CALLED_HERE}`, path: p.file, line: p.line });
+      for (const fact of collectLibraryUsage(store, files)) store.addFact(fact);
+      const about = projectAbout(texts); if (about) store.addFact(about);
       for (const fact of collectEntryExit(files, texts)) store.addFact(fact);
       // identifiers built at runtime: never matched, listed so the user knows which links could not be checked (D7)
       for (const d of bridges.dynamic) store.addFact({ category: "dynamic_identifiers", key: `${d.kind} ${d.role} (${d.framework})`, value: `${d.text}  (${d.unit})`, path: d.file, line: d.line });

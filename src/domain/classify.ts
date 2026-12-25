@@ -175,3 +175,16 @@ export function shebangLanguage(firstLine: string): Language | null {
   if (/^(lua[\d.]*|luajit|resty)$/.test(prog)) return "lua";
   return null;
 }
+
+/**
+ * Files whose text is never returned, whatever their language: keys, tokens and passwords. A prompt-injected agent could
+ * otherwise index a folder holding them and ask for the "source" of `id_rsa` or `.env`.
+ */
+export function isSecretFile(relPath: string): boolean {
+  const base = (relPath.split(/[\\/]/).pop() ?? relPath).toLowerCase();
+  return /^\.env(\..*)?$/.test(base) || base.endsWith(".env")
+    || /^id_(rsa|dsa|ecdsa|ed25519)(_sk)?(\..*)?$/.test(base)
+    || /\.(pem|key|p12|pfx|jks|keystore|ppk|gpg|asc|kdbx)$/.test(base)
+    || [".npmrc", ".pypirc", ".netrc", "_netrc", ".pgpass", ".git-credentials", ".htpasswd", ".dockercfg", "known_hosts", "authorized_keys"].includes(base)
+    || /^\.?credentials(\..*)?$/.test(base);
+}

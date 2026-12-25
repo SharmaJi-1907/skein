@@ -244,3 +244,9 @@ Not yet decided. Do not assume an answer.
 | O1 | Whether Level 3 moves to 3D later | Deferred until Level 3 exists. |
 | O2 | Maximum project size supported before readability breaks | Needs measurement, not guessing. |
 | ~~O3~~ | ~~Whether analysis results are cached between runs~~ | Resolved by D2 (2026-11-27): yes, by content hash in `.skein/index.db`. |
+
+### D29 — Explanations are templates and quotes, never generated (added 2026-12-25)
+**Decision:** `skein explain` describes a project, a library or one piece of code in plain words for someone who did not write it. Every sentence is a fixed template filled from the graph and the facts, or a comment quoted from the code. Comments are the first paragraph of a docstring or of the comment block directly above a definition, stored as `meta.doc`; never taken from credential files, control characters removed. Library usage is recorded per file and library name from the names an import binds.
+**Why:** People now own code that an AI wrote and nobody read. The graph already holds the answer to "how does this fit together", but as nodes and edges. D4 (no AI) stands: an agent that wants richer prose can write it from Skein's data.
+**Limits stated to the user:** what the code does, not why; comments may be out of date; links that could not be followed are counted.
+**Also changed:** every HTTP route is an entry point (before, only routes nothing in the project called), and forward results are listed in the order of the calls.

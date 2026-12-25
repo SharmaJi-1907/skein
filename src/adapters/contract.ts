@@ -130,6 +130,8 @@ export interface AdapterResult {
   exports: string[];
   failures: LocalFailure[];
   lineCount: number;
+  /** Header comment of the file, as written (src/adapters/docs.ts). */
+  fileDoc?: string;
 }
 
 export interface Adapter {
