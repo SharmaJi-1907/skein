@@ -52,6 +52,7 @@ export class PythonAdapter implements Adapter {
     const ctx = new FileContext(relPath, text, result);
     try {
       ctx.collectModuleGlobals(root);
+      ctx.collectImportSources(root);
       ctx.visitBlock(root, "<module>", null, false);
       ctx.finishModule(root);
     } finally {
@@ -83,6 +84,32 @@ class FileContext {
   private attrInits = new Map<string, Map<string, string | null>>();
 
   constructor(readonly relPath: string, readonly text: string, readonly out: AdapterResult) {}
+
+  /**
+   * Names that every import of the file, at any depth, binds to the same thing and that no def, class or module-level
+   * assignment also defines. A function that imports such a name uses that import, so its calls can be resolved; any
+   * other function-level import stays an unresolved local (bindings are kept per file, so a name with two sources
+   * could reach the wrong one).
+   */
+  private readonly singleSource = new Set<string>();
+  collectImportSources(root: SyntaxNode): void {
+    const sources = new Map<string, Set<string>>();
+    const note = (local: string, source: string) => { const s = sources.get(local); if (s) s.add(source); else sources.set(local, new Set([source])); };
+    for (const stmt of root.descendantsOfType(["import_statement", "import_from_statement"])) {
+      if (!stmt) continue;
+      const from = stmt.childForFieldName("module_name");
+      for (const c of stmt.namedChildren) {
+        if (from && c.id === from.id) continue;
+        const name = c.type === "aliased_import" ? c.childForFieldName("name")?.text : c.type === "dotted_name" ? c.text : undefined; if (!name) continue;
+        const alias = c.type === "aliased_import" ? c.childForFieldName("alias")?.text : undefined;
+        if (from) note(alias ?? name, `${from.text}:${name}`); else note(alias ?? name.split(".")[0]!, alias ? name : name.split(".")[0]!);
+      }
+    }
+    if (!sources.size) return;
+    const defined = new Set<string>();
+    for (const d of root.descendantsOfType(["function_definition", "class_definition"])) { const nm = d?.childForFieldName("name")?.text; if (nm) defined.add(nm); }
+    for (const [name, s] of sources) if (s.size === 1 && !defined.has(name) && !this.moduleGlobals.has(name)) this.singleSource.add(name);
+  }
 
   /** Names assigned at module level, so functions can report reads/writes of them. */
   collectModuleGlobals(root: SyntaxNode): void {
@@ -334,7 +361,9 @@ class FileContext {
     const own = new Set<string>(paramInfo.names);
     const declaredGlobals = new Set<string>();
     const nestedDefs = new Set<string>();
-    collectLocals(body, own, declaredGlobals, nestedDefs);
+    const imported = new Set<string>();
+    collectLocals(body, own, declaredGlobals, nestedDefs, imported);
+    for (const name of imported) if (!this.singleSource.has(name)) own.add(name);
     const locals = new Set<string>([...(this.enclosing[this.enclosing.length - 1] ?? []), ...own]);
     for (const g of declaredGlobals) locals.delete(g);
     for (const d of nestedDefs) locals.delete(d);
@@ -458,6 +487,8 @@ class FileContext {
         case "function_definition": case "class_definition": case "decorated_definition":
           // Nested definitions inside expressions/blocks are handled by visitStatement when reached via a block; here just register.
           this.visitStatement(n, owner, ownerClass, cond); return;
+        // an import inside a try, if or with of a function; directly in its body it is handled by visitFunction
+        case "import_statement": case "import_from_statement": this.visitStatement(n, owner, ownerClass, true); return;
         case "list_comprehension": case "set_comprehension": case "dictionary_comprehension": case "generator_expression": {
           // Comprehension targets are locals of the comprehension: `[item.close() for item in items]` never means a module-level `item`.
           const inner = new Set(locals);
@@ -696,7 +727,7 @@ function lambdaParams(lambda: SyntaxNode): string[] {
 }
 
 /** Names bound inside a function body: assignments, for targets, with-as, except-as, comprehensions are scoped so skipped, plus `global` declarations. */
-function collectLocals(body: SyntaxNode, locals: Set<string>, declaredGlobals: Set<string>, nestedDefs: Set<string> = new Set()): void {
+function collectLocals(body: SyntaxNode, locals: Set<string>, declaredGlobals: Set<string>, nestedDefs: Set<string> = new Set(), imported: Set<string> = locals): void {
   const visit = (n: SyntaxNode): void => {
     switch (n.type) {
       case "function_definition": case "class_definition": {
@@ -712,7 +743,7 @@ function collectLocals(body: SyntaxNode, locals: Set<string>, declaredGlobals: S
       case "with_item": { const v = n.childForFieldName("value"); if (v && v.type === "as_pattern") { const t = v.childForFieldName("alias") ?? v.namedChildren[1]; if (t) for (const nm of targetNames(t.namedChildren[0] ?? t)) locals.add(nm); } break; }
       case "except_clause": { const alias = n.namedChildren.find((c) => c.type === "as_pattern"); if (alias) { const t = alias.namedChildren[1]; if (t) locals.add(t.text.replace(/^as\s+/, "")); } break; }
       case "import_statement": case "import_from_statement":
-        for (const c of n.namedChildren) { if (c.type === "dotted_name") locals.add(c.text.split(".")[0]!); if (c.type === "aliased_import") locals.add((c.childForFieldName("alias") ?? c.childForFieldName("name"))!.text); }
+        for (const c of n.namedChildren) { if (c.type === "dotted_name") imported.add(c.text.split(".")[0]!); if (c.type === "aliased_import") imported.add((c.childForFieldName("alias") ?? c.childForFieldName("name"))!.text); }
         return;
     }
     for (const c of n.namedChildren) visit(c);
