@@ -37,7 +37,7 @@ export interface DynamicIdentifier { kind: BridgeKind; role: "provider" | "consu
 
 export interface BridgeStats {
   edges: number; /** HTTP calls whose path matched several routes: stored as unknown bridges. */ ambiguous: number; providers: number; consumers: number;
-  unmatchedProviders: Side[]; unmatchedConsumers: Side[]; dynamic: DynamicIdentifier[];
+  unmatchedProviders: Side[]; matchedProviders: Side[]; unmatchedConsumers: Side[]; dynamic: DynamicIdentifier[];
 }
 
 const VERBS = new Set(["get", "post", "put", "delete", "patch", "head", "options"]);
@@ -253,7 +253,7 @@ function link(store: GraphStore, sides: Side[], dynamic: DynamicIdentifier[]): B
       }
     }
   });
-  return { edges, ambiguous, providers: providers.length, consumers: consumers.length, unmatchedProviders: providers.filter((p) => !matchedP.has(p)), unmatchedConsumers: consumers.filter((c) => !matchedC.has(c)), dynamic };
+  return { edges, ambiguous, providers: providers.length, consumers: consumers.length, unmatchedProviders: providers.filter((p) => !matchedP.has(p)), matchedProviders: providers.filter((p) => matchedP.has(p)), unmatchedConsumers: consumers.filter((c) => !matchedC.has(c)), dynamic };
 }
 
 /** ROS and MQTT/queue sides are both topic buses; `subscribe` and `publish` names are shared between them, so the topic family matches across the two labels. */

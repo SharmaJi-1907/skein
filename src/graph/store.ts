@@ -562,7 +562,7 @@ export class GraphStore {
     // Breadth-first, one visit per node. (A recursive CTE that enumerates paths grows exponentially on real graphs:
     // on Flask it exhausted the disk with temp storage.) Each node keeps its shortest depth; among shortest paths the
     // strongest path confidence wins, so a dependent reachable by an all-certain path is reported certain.
-    const next = this.db.prepare(`SELECT * FROM edges WHERE ${fromCol} = ? AND kind IN ${depKinds} AND confidence <> 'unknown' AND ${toCol} IS NOT NULL ORDER BY id`);
+    const next = this.db.prepare(`SELECT * FROM edges WHERE ${fromCol} = ? AND kind IN ${depKinds} AND confidence <> 'unknown' AND ${toCol} IS NOT NULL ORDER BY ${direction === "forward" ? "start_line, id" : "id"}`);
     const best = new Map<string, { depth: number; conf: Confidence; via: GraphEdge }>();
     let level: string[] = [originId];
     let depthLimitReached = false;
@@ -585,7 +585,9 @@ export class GraphStore {
       level = found;
     }
     const hops: ImpactHop[] = [];
-    for (const [id, b] of [...best.entries()].sort((a, z) => a[1].depth - z[1].depth || (a[0] < z[0] ? -1 : 1))) {
+    // Forward results stay in the order found: by depth, then in the order the calls appear in the source.
+    const ordered = direction === "forward" ? [...best.entries()] : [...best.entries()].sort((a, z) => a[1].depth - z[1].depth || (a[0] < z[0] ? -1 : 1));
+    for (const [id, b] of ordered) {
       const node = this.getNode(id);
       if (!node) continue;
       hops.push({ node, depth: b.depth, via: b.via, pathConfidence: b.conf });

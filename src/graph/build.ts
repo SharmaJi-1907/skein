@@ -65,7 +65,7 @@ export function insertUnits(store: GraphStore, relPath: string, language: string
   const fid = fileNodeId(relPath);
   // Update file anchor to the real line count (buildStructure resets it on every run).
   const file = store.getNode(fid);
-  if (file) { file.anchor = { path: relPath, startLine: 1, endLine: Math.max(1, result.lineCount) }; file.meta = { ...(file.meta ?? {}), lines: result.lineCount }; store.insertNode(file); }
+  if (file) { file.anchor = { path: relPath, startLine: 1, endLine: Math.max(1, result.lineCount) }; file.meta = { ...(file.meta ?? {}), lines: result.lineCount }; if (result.fileDoc) file.meta.doc = result.fileDoc; else delete file.meta.doc; store.insertNode(file); }
   if (opts.write === false) {
     for (const n of result.nodes) ids.set(n.qualifiedName, unitNodeId(relPath, n.kind, n.qualifiedName));
     return ids;

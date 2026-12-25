@@ -1,6 +1,8 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { indexWorkspace } from "../application/index.js";
+import { CODE_LANGUAGES } from "../application/index.js";
+import { projectOverview, overviewText, libraryCards, libraryText, codeCard, codeText } from "../application/explain.js";
 import { fmtInt, fmtCountsInText } from "../domain/format.js";
 import { openIndex, sourceRoot, impactReport, findSymbol, factsMarkdown, groupedFacts, nodeDetail, listBridges, bridgeSides } from "../application/query.js";
 import { runSetup, runDoctor, runUninstall } from "../application/setup.js";
@@ -10,6 +12,8 @@ const HELP = `skein — see how your code is connected. Local, offline, no AI.
 
 Usage:
   skein index <folder|zip> [--reset] [--json]      build or refresh the index (.skein/index.db)
+  skein explain [<folder>] [--json]                 the project in plain words: parts, libraries, how it starts, what to read first
+  skein explain <name> [<folder>] [--json]          one file, class, function or library in plain words
   skein facts [<folder>] [--markdown|--json]        project facts panel
   skein find <name> [<folder>] [--kind k] [--limit n] [--json]   find symbols (node ids for the other commands)
   skein impact <name|nodeId> [<folder>] [--depth n] [--limit n] [--min certain] [--json]   what breaks if this changes
@@ -28,6 +32,7 @@ Confidence on every edge: certain · probable · unknown. Skein finds most links
 /** One paragraph per command for `skein <command> --help`, under its usage line from HELP. */
 const DETAIL: Record<string, string> = {
   index: "Parses every file of the folder (or zip) and stores the graph in .skein/index.db inside it, or under $SKEIN_INDEX_DIR when that is set. Run it again after edits: unchanged files are reused. --reset rebuilds from scratch. Files that could not be parsed are listed, never skipped silently.",
+  explain: "For code you did not write. With a folder: what the project says it is, how it starts, its main parts and how they rely on each other, which libraries it uses and for what, and which files to read first. With a name: what that file, class, function or library is, what it uses and who uses it. The index is refreshed first. Built from the code and its comments, without AI; links Skein could not follow are said. Save it with `skein explain > overview.md`.",
   facts: "Languages, manifests, dependencies, environments, Docker, git, entry and exit points, config keys and tables with no definition, AI usage in the analysed code, library walls, resolution coverage and the files not fully analysed. Markdown by default; save it with `skein facts > facts.md`.",
   find: "Matches names, qualified names (Class.method), module paths (pkg.module.func) and file paths by substring, exact names first. Prints one node per line: id, kind, qualified name, path:line. Exits 1 when nothing matches.",
   impact: "Everything that depends on the symbol, transitively: one line per dependent, indented by hops, with [certain] or [probable] for the weakest link on the way. The unknown frontier lists calls Skein could not resolve near it; they may hide more dependents. A name that matches several symbols uses the first and lists the others with their ids; pass an id (n_...) to pick one. --min certain hides probable results; --limit caps the lines printed (default 200); --depth caps the hops walked (default 12).",
@@ -83,6 +88,25 @@ export async function runCli(argv: string[]): Promise<number> {
       case "facts": {
         const root = positional[0] ?? "."; const store = await openIndex(root);
         try { out(flags.json ? JSON.stringify({ facts: groupedFacts(store), failures: store.listFailures() }, null, 2) : factsMarkdown(store, store.getMeta("root") ?? path.resolve(root), { humanNumbers: true })); } finally { store.close(); }
+        return 0;
+      }
+      case "explain": {
+        // one argument is the folder when it is one, else a name in the current folder
+        const isRoot = async (p: string) => { const st = await fs.stat(path.resolve(p)).catch(() => null); return !!st && (st.isDirectory() || /\.zip$/i.test(p)); };
+        const name = positional.length > 1 ? positional[0] : positional[0] !== undefined && !(await isRoot(positional[0])) ? positional[0] : undefined;
+        const root = name === undefined ? positional[0] ?? "." : positional[1] ?? ".";
+        await indexWorkspace(root, { onProgress: (m) => { err(`  ${m}`); } });
+        const store = await openIndex(root);
+        try {
+          if (name === undefined) { const o = projectOverview(store, CODE_LANGUAGES); out(flags.json ? JSON.stringify(o, null, 2) : overviewText(o)); return 0; }
+          const libs = libraryCards(store).filter((l) => l.name.toLowerCase() === name.toLowerCase());
+          // the project's own code wins over a library of the same name
+          const own = store.getNode(name) || store.fileNode(name.replace(/^\.\//, "")) || store.findNodes({ qualifiedName: name, limit: 20 }).some((x) => x.kind !== "library_wall" && x.kind !== "folder") || store.findNodes({ name, limit: 20 }).some((x) => x.kind !== "library_wall" && x.kind !== "folder");
+          if (libs.length && !own) { out(flags.json ? JSON.stringify(libs, null, 2) : libraryText(libs)); return 0; }
+          const id = resolveId(store, name); const card = id ? codeCard(store, id) : null;
+          if (!card) { err(`nothing in this project is called '${name}'; skein find <part of the name> lists candidates, and skein explain lists the libraries`); return 1; }
+          out(flags.json ? JSON.stringify(card, null, 2) : codeText(card));
+        } finally { store.close(); }
         return 0;
       }
       case "find": {

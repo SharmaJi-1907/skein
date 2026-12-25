@@ -1,3 +1,5 @@
+import { isSecretFile } from "../domain/classify.js";
+export { isSecretFile };
 import { fmtInt } from "../domain/format.js";
 import { extractZip } from "../intake/zip.js";
 import { promises as fs } from "node:fs";
@@ -145,19 +147,6 @@ function classFields(store: GraphStore, cls: GraphNode, incoming: GraphEdge[]) {
 const SOURCE_MAX_BYTES = 200 * 1024;
 const SOURCE_MAX_LINES = 5000;
 
-/**
- * Files whose text is never returned, whatever their language: keys, tokens and passwords. A prompt-injected agent could
- * otherwise index a folder holding them and ask for the "source" of `id_rsa` or `.env`.
- */
-export function isSecretFile(relPath: string): boolean {
-  const base = (relPath.split(/[\\/]/).pop() ?? relPath).toLowerCase();
-  return /^\.env(\..*)?$/.test(base) || base.endsWith(".env")
-    || /^id_(rsa|dsa|ecdsa|ed25519)(_sk)?(\..*)?$/.test(base)
-    || /\.(pem|key|p12|pfx|jks|keystore|ppk|gpg|asc|kdbx)$/.test(base)
-    || [".npmrc", ".pypirc", ".netrc", "_netrc", ".pgpass", ".git-credentials", ".htpasswd", ".dockercfg", "known_hosts", "authorized_keys"].includes(base)
-    || /^\.?credentials(\..*)?$/.test(base);
-}
-
 /** Why a node's source text is not returned, or null when it may be. */
 function sourceWithheld(node: GraphNode): string | null {
   const p = node.anchor?.path ?? "";
@@ -286,9 +275,11 @@ export function resolveNodeRef(store: GraphStore, ref: string): { id: string } |
   return { candidates: [] };
 }
 
+/** Stored for `skein explain`; too detailed for the facts panel. */
+const INTERNAL_FACTS = new Set(["library_usage", "about"]);
 export function groupedFacts(store: GraphStore): Record<string, Fact[]> {
   const out: Record<string, Fact[]> = {};
-  for (const f of store.listFacts()) (out[f.category] ??= []).push(f);
+  for (const f of store.listFacts()) if (!INTERNAL_FACTS.has(f.category)) (out[f.category] ??= []).push(f);
   return out;
 }
 
@@ -338,9 +329,12 @@ export function listBridges(store: GraphStore, kind?: string, framework?: string
   return edges.map((e) => ({ edge: e, source: summary(store.getNode(e.sourceId)!), target: e.targetId ? summary(store.getNode(e.targetId)!) : null }));
 }
 
+/** Ends the value of a route fact whose caller is in the project: an entry point, but not an unmatched side. */
+export const CALLED_HERE = "  [also called in this project]";
+
 /** Bridge sides with no partner (entry/exit facts written by the bridge stage) and identifiers built at runtime. */
 export function bridgeSides(store: GraphStore, kind?: string, which: "unmatched" | "dynamic" = "unmatched") {
-  const isBridge = (f: Fact) => /^(http |ros |queue )/.test(f.key) || f.category === "config_undefined" || f.category === "database_tables";
+  const isBridge = (f: Fact) => (/^(http |ros |queue )/.test(f.key) && !f.value.endsWith(CALLED_HERE)) || f.category === "config_undefined" || f.category === "database_tables";
   const rows = which === "dynamic" ? store.listFacts("dynamic_identifiers") : [...store.listFacts("entry_points"), ...store.listFacts("exit_points"), ...store.listFacts("config_undefined"), ...store.listFacts("database_tables")].filter(isBridge);
   const kindOf = (f: Fact) => f.category === "config_undefined" ? "config" : f.category === "database_tables" ? "db" : f.key.split(" ")[0];
   return rows.filter((f) => !kind || kindOf(f) === kind).map((f) => ({ side: f.category === "entry_points" ? "provider" : f.category === "exit_points" || f.category === "config_undefined" || f.category === "database_tables" ? "consumer" : (f.key.split(" ")[1] ?? ""), key: f.key, value: f.value, path: f.path, line: f.line }));
