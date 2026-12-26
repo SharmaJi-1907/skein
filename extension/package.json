@@ -2,7 +2,7 @@
   "name": "skein-vscode",
   "displayName": "Skein: code graph and impact",
   "description": "See how your code is connected: one graph of the workspace, what breaks if a function changes, and a 3D viewer. Local and offline, no AI, every edge marked certain, probable or unknown.",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "publisher": "skein-code",
   "license": "MIT",
   "icon": "images/icon.png",

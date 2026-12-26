@@ -244,6 +244,8 @@ Not yet decided. Do not assume an answer.
 | O1 | Whether Level 3 moves to 3D later | Deferred until Level 3 exists. |
 | O2 | Maximum project size supported before readability breaks | Needs measurement, not guessing. |
 | ~~O3~~ | ~~Whether analysis results are cached between runs~~ | Resolved by D2 (2026-11-27): yes, by content hash in `.skein/index.db`. |
+| O4 | How "What changed" reads Git history (I1) | Git internals are discarded today (D7 noise rule, `requirements.md` §9). Must stay offline: no fetch. Text of secret files must not be shown from old commits either. |
+| O5 | Whether Skein may run the analysed code (I2, demo run) | Breaks R2 and IN-2 (source only, no execution). Needs at least: only on a click by the person, never through MCP, a warning first, a time limit, a separate process. That lowers the risk of side effects; it does not remove it. |
 
 ### D29 — Explanations are templates and quotes, never generated (added 2026-12-25)
 **Decision:** `skein explain` describes a project, a library or one piece of code in plain words for someone who did not write it. Every sentence is a fixed template filled from the graph and the facts, or a comment quoted from the code. Comments are the first paragraph of a docstring or of the comment block directly above a definition, stored as `meta.doc`; never taken from credential files, control characters removed. Library usage is recorded per file and library name from the names an import binds.

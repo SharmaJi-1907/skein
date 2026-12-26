@@ -131,6 +131,6 @@ Skein does not do these. Do not build them.
 - Find bugs automatically
 - Judge code quality, style or performance
 - Edit, refactor or generate code
-- Show version control history or change over time
+- Show version control history or change over time (planned as a future update, `features.md` I1)
 - Support multiple users or collaboration
 - Watch the filesystem for live changes — analysis is a snapshot from a zip

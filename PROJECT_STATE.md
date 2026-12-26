@@ -1,8 +1,8 @@
 # Skein — Project State
 
-**As of:** 2026-11-29, 14:45 — end of phase 2 (`v0.3.0`).
+**As of:** 2026-12-26 — version 0.4.0 (engine, extension and `server.json` share one number), being tested by the owner.
 **Repository:** https://github.com/SharmaJi-1907/skein
-**Read with:** `README.md` (what it is, install), `OPERATION_MANUAL.md` (run, test, extend), `decisions.md` (D1–D27), `docs/level3.md`, `docs/adding-a-language.md`.
+**Read with:** `README.md` (what it is, install), `OPERATION_MANUAL.md` (run, test, extend), `decisions.md` (D1–D30), `docs/level3.md`, `docs/adding-a-language.md`.
 
 ---
 
@@ -19,7 +19,7 @@ Skein builds one graph of a multi-language workspace and answers *what breaks if
 | Front doors | CLI, MCP server (12 tools, capped results, actionable errors), 3D viewer (Files / Symbols / file / Level 3, context menu, pin, hide, focus, expand in place, class fields), VS Code extension (also Cursor and Antigravity). |
 | Speed | Parse cache plus a no-change fast path: an unchanged Django (532k lines) re-index takes about 1 s; cold Django about 40 s. Results proven identical to the uncached build on 70 fixtures and 4 large corpora. |
 | Safety | Security audit with 9 fixes (symlinked index paths, planted indexes, cross-site requests to the viewer, zip bombs, setup/uninstall touching only Skein's files, credentials in git remotes, runtime path search), a second audit with 10 more (D28: planted index with no root row, recursive-view hang, overlapping stored zip entries, linear-time route/topic matching and single-pass text scans against hostile input, MCP source text withheld for secret files and refused for home/credential folders, extension engine and Node paths from user settings only, Codex TOML edits that keep comments and refuse forms they cannot rewrite), no-network tests across every fixture, the MCP server, the viewer server and the extension bundle. |
-| Tests | 438 engine tests in 51 files, 22 extension unit tests, extension integration suites run in real VS Code, Cursor and Antigravity. Golden graphs and a tripwire per language. |
+| Tests | 461 engine tests in 54 files, run on every push by GitHub Actions, 22 extension unit tests, extension integration suites run in real VS Code, Cursor and Antigravity. Golden graphs and a tripwire per language. |
 
 ## 2. How it was verified
 
@@ -39,12 +39,22 @@ Skein builds one graph of a multi-language workspace and answers *what breaks if
 
 ## 4. Next steps
 
-0. The guide (D30, branch `feat/guide`): the simple 3D map, cards, tour, "what could break" and "what changed" are the first screen of the viewer and the editor. Next: step-by-step stories.
-1. Dependency-scoped re-resolution so a one-file change takes about a second at any size.
-2. Vue, Svelte, Swift and Dart adapters (official grammar packages first; D23 supply-chain rule).
-3. HTTP calls through configured base URLs; OpenAPI routes; DRF routers.
-4. Memory bound for very large trees (stream file text to bridges and facts).
-5. Publishing: npm `skein-code`, VS Code Marketplace and Open VSX, MCP registry (`io.github.SharmaJi-1907/skein`).
+**Before a public release**
+1. The owner tests 0.4.0 completely.
+2. Publishing: npm `skein-code`, VS Code Marketplace and Open VSX, MCP registry (`io.github.SharmaJi-1907/skein`).
+3. Check on Windows and macOS, and 0.4.0 in VS Code itself.
+4. Development tools only, not shipped: `npm audit` still reports vitest 3 and packages under `@vscode/vsce`; vitest needs a major upgrade.
+
+**Next features and improvements**
+1. Step-by-step stories (H4).
+2. Dependency-scoped re-resolution so a one-file change takes about a second at any size.
+3. Vue, Svelte, Swift and Dart adapters (official grammar packages first; D23 supply-chain rule).
+4. HTTP calls through configured base URLs; OpenAPI routes; DRF routers.
+5. Memory bound for very large trees (stream file text to bridges and facts).
+
+**Future updates, only after the owner has tested the current version** (`docs/features.md` I1, I2)
+1. Changes from Git history.
+2. Demo run: step an example input through a function or a file.
 
 ## 5. Working rules
 

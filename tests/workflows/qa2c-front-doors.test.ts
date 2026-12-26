@@ -130,7 +130,7 @@ describe("CLI front door", () => {
   }
 
   it("--version and per-command --help", async () => {
-    expect(await capture(() => runCli(["--version"]))).toMatchObject({ code: 0, out: "skein 0.1.0\n" });
+    expect(await capture(() => runCli(["--version"]))).toMatchObject({ code: 0, out: "skein 0.4.0\n" });
     const h = await capture(() => runCli(["impact", "--help"]));
     expect(h.code).toBe(0);
     expect(h.out).toMatch(/^skein impact <name\|nodeId>/);

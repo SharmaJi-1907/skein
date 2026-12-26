@@ -161,8 +161,9 @@ test("webview: opens on the simple map; the expert graph opens on request", asyn
 
 test("webview: every api path answers through the host, with errors coded", async () => {
   const p = api.panels.get(root("py")); assert(p, "no panel");
+  let nextId = 900000; // counted, not random: a repeated number would match an earlier answer in the trace
   const ask = async (pathName: string, params: Record<string, string> = {}, body?: unknown) => {
-    const id = 900000 + Math.floor(Math.random() * 90000);
+    const id = nextId++;
     await p.receive(body === undefined ? { type: "api", id, path: pathName, params } : { type: "api", id, path: pathName, params, body });
     return (await waitFor(`result ${pathName}`, () => api.trace.find((t) => t.dir === "out" && (t.m as { id?: number }).id === id), 30_000)).m as { ok: boolean; data: any; error?: string; code?: string };
   };

@@ -28,7 +28,7 @@ It runs on your machine. Nothing is uploaded. It contains no AI. Every edge is m
 Requires Node.js 22.5+ (it uses the built-in SQLite module). Nothing else: no Python, no compiler, no database.
 
 ```bash
-npm pack && npm install -g ./skein-code-0.1.0.tgz   # from a checkout of this repository; not on npm yet
+npm pack && npm install -g ./skein-code-0.4.0.tgz   # from a checkout of this repository; not on npm yet
 skein index path/to/project     # writes path/to/project/.skein/index.db (set SKEIN_INDEX_DIR to keep it elsewhere)
 skein explain path/to/project   # the project in plain words: parts, libraries, how it starts, what to read first
 skein explain some_name path/to/project   # one file, class, function or library in plain words

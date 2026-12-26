@@ -59,7 +59,7 @@ export async function runCli(argv: string[]): Promise<number> {
   const { cmd, positional, flags } = parse(argv);
   const out = (s: string) => process.stdout.write(s + "\n");
   const err = (s: string) => process.stderr.write(s + "\n");
-  if ((cmd === undefined && flags.version) || cmd === "-v") { out("skein 0.1.0"); return 0; }
+  if ((cmd === undefined && flags.version) || cmd === "-v") { out("skein 0.4.0"); return 0; }
   if (cmd === "-h") { out(HELP); return 0; }
   if (cmd === "help" && positional[0] && commandHelp(positional[0])) { out(commandHelp(positional[0])!); return 0; }
   if (cmd !== undefined && cmd !== "help" && (flags.help || positional.includes("-h"))) {
@@ -69,7 +69,7 @@ export async function runCli(argv: string[]): Promise<number> {
   try {
     switch (cmd) {
       case undefined: case "help": out(HELP); return 0;
-      case "version": out("skein 0.1.0"); return 0;
+      case "version": out("skein 0.4.0"); return 0;
       case "index": {
         const target = positional[0] ?? ".";
         const rep = await indexWorkspace(target, flags.json ? { reset: !!flags.reset } : { reset: !!flags.reset, onProgress: (m) => { err(`  ${m}`); } });
