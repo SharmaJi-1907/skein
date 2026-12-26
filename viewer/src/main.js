@@ -789,6 +789,7 @@ function hideTooltip() { tooltip.hidden = true; }
 
 const typing = (e) => { const t = e.target; return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable); };
 addEventListener("keydown", (e) => {
+  if (document.body.classList.contains("in-guide")) return; // the simple view is on screen and has its own keys
   if (!$("#palette").hidden || !$("#sheet").hidden) { if (e.key === "Escape") { closePalette(); closeSheet(); e.preventDefault(); } return; }
   if ((e.key === "k" || e.key === "K") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); return openPalette(); }
   if (typing(e)) return;
@@ -1429,5 +1430,5 @@ scene.setMode3d(S.dims === 3);
 renderTabs();
 showHint();
 postReady();
-window.__skein = { S, scene, select, runImpact, reveal, load, showUnit, openContextMenu, toggleExpand, hideNode, focusOn, togglePin, resetView }; // for debugging and headless checks // for debugging from devtools only
+window.__skein = { S, scene, openUnit, select, runImpact, reveal, load, showUnit, openContextMenu, toggleExpand, hideNode, focusOn, togglePin, resetView }; // for debugging and headless checks // for debugging from devtools only
 load();

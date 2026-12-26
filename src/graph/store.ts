@@ -334,11 +334,12 @@ export class GraphStore {
     const row = this.stmt("SELECT * FROM edges WHERE id = ?").get(id) as EdgeRow | undefined;
     return row ? rowToEdge(row) : null;
   }
+  /** Level-3 rows (the steps inside a function, cached on demand) are never among the links of a node: level3Rows has them. */
   edgesFrom(nodeId: string): GraphEdge[] {
-    return (this.db.prepare("SELECT * FROM edges WHERE source_id = ? ORDER BY kind, start_line").all(nodeId) as unknown as EdgeRow[]).map(rowToEdge);
+    return (this.db.prepare(`SELECT * FROM edges WHERE source_id = ? AND kind NOT IN (${LEVEL3_EDGE_KINDS_SQL}) ORDER BY kind, start_line`).all(nodeId) as unknown as EdgeRow[]).map(rowToEdge);
   }
   edgesTo(nodeId: string): GraphEdge[] {
-    return (this.db.prepare("SELECT * FROM edges WHERE target_id = ? ORDER BY kind, path, start_line").all(nodeId) as unknown as EdgeRow[]).map(rowToEdge);
+    return (this.db.prepare(`SELECT * FROM edges WHERE target_id = ? AND kind NOT IN (${LEVEL3_EDGE_KINDS_SQL}) ORDER BY kind, path, start_line`).all(nodeId) as unknown as EdgeRow[]).map(rowToEdge);
   }
   unknownEdges(limit = 1000): GraphEdge[] {
     return (this.db.prepare("SELECT * FROM edges WHERE confidence = 'unknown' ORDER BY path, start_line LIMIT ?").all(limit) as unknown as EdgeRow[]).map(rowToEdge);
@@ -360,9 +361,10 @@ export class GraphStore {
   // ----- tier A: language-server edges (D22) -----
   /** Innermost unit (function/method/class/module_code) in `relPath` containing `line`, else the file node. */
   unitAt(relPath: string, line: number): GraphNode | null {
-    const row = this.db.prepare(`SELECT * FROM nodes WHERE path = ? AND kind IN ('function','method','class','module_code') AND start_line <= ? AND end_line >= ?
-      ORDER BY (end_line - start_line) ASC LIMIT 1`).get(relPath, line, line) as NodeRow | undefined;
-    if (row) return rowToNode(row);
+    const rows = this.db.prepare(`SELECT * FROM nodes WHERE path = ? AND kind IN ('function','method','class','module_code') AND start_line <= ? AND end_line >= ?
+      ORDER BY (end_line - start_line) ASC LIMIT 20`).all(relPath, line, line) as unknown as NodeRow[];
+    // a node that stands for several definitions (overloads) holds only the lines of each, not what is between them
+    for (const row of rows) { const n = rowToNode(row); const parts = n.meta?.parts as [number, number][] | undefined; if (!parts || parts.some(([a, b]) => a <= line && b >= line)) return n; }
     return this.fileNode(relPath);
   }
   /**
@@ -530,6 +532,8 @@ export class GraphStore {
     else this.db.exec("DELETE FROM facts");
   }
   addFact(f: Fact): void {
+    // a start command may carry a password (`TOKEN=... node app.js`): its value is never stored
+    f = { ...f, value: f.value.replace(/\b([A-Za-z0-9_]{0,60}(?:TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY))=(?!=)("[^"]*"|'[^']*'|[^\s"']+)/gi, "$1=***") };
     this.stmt("INSERT INTO facts(category,key,value,path,line) VALUES(?,?,?,?,?)").run(f.category, f.key, f.value, f.path, f.line);
   }
   listFacts(category?: string): Fact[] {

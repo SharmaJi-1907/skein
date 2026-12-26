@@ -1,3 +1,4 @@
+import { countLines } from "../../domain/classify.js";
 import { Parser, loadGrammar, type Language, type SyntaxNode } from "../grammar.js";
 import { emptyResult, type Adapter, type AdapterResult, type UnitBody, type LocalNode, type RawReference } from "../contract.js";
 import { buildUnitBody, findUnitNode } from "../generic/body.js";
@@ -44,7 +45,7 @@ export class CAdapter implements Adapter {
 
   parse(relPath: string, text: string): AdapterResult {
     if (!this.parser) throw new Error("CAdapter.init() not awaited");
-    const lineCount = text.length === 0 ? 0 : text.split("\n").length;
+    const lineCount = countLines(text);
     const result = emptyResult("c", lineCount);
     if (text.trim().length === 0) return result;
     const tree = this.parser.parse(text);

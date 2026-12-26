@@ -21,10 +21,10 @@ export const CoverageSchema = z.object({
 
 // ---- inputs ----
 export const IndexWorkspaceInput = z.object({
-  root: z.string().describe("Absolute path to the workspace folder or to a .zip of source code"),
+  root: z.string().min(1).describe("Absolute path to the workspace folder or to a .zip of source code"),
   reset: z.boolean().optional().describe("Discard the existing index and rebuild from scratch"),
 });
-export const IndexRefInput = z.object({ root: z.string().describe("Absolute path to the workspace folder (or .zip) that was indexed with index_workspace") });
+export const IndexRefInput = z.object({ root: z.string().min(1).describe("Absolute path to the workspace folder (or .zip) that was indexed with index_workspace") });
 export const FindSymbolInput = IndexRefInput.extend({
   query: z.string().min(1).describe("Name, qualified name or path fragment"),
   kind: z.enum(NODE_KINDS).optional().describe("Only nodes of this kind"),
@@ -64,6 +64,7 @@ export const GetViewInput = IndexRefInput.extend({
     show: z.string().max(4096).optional(), impactOf: z.string().max(4096).optional().describe("map: also mark what a change to this reference can reach"),
   }).optional().describe("Plain-words view for people who did not write the code. When set, everything else is ignored."),
   personReviewed: z.literal(true).optional().describe("Editor only: the person pressed 'I have looked at this'. Agents must not send it: it clears the list of changes the person has not seen."),
+  seen: z.string().max(64).optional().describe("Editor only, with personReviewed: the `version` of the list the person saw. If the code changed after that, nothing is cleared and `stale` is true"),
   saveLayout: z.object({ level: z.number().int().min(1).max(3), positions: z.array(z.tuple([z.string(), z.number(), z.number(), z.number()])).max(300000) }).optional()
     .describe("Viewer only: persist node positions in the layout cache and return { saved } instead of a slice"),
 });

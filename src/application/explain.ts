@@ -3,7 +3,7 @@ import type { GraphStore } from "../graph/store.js";
 import type { Fact, GraphNode } from "../domain/kinds.js";
 import { fmtInt } from "../domain/format.js";
 import { LIBRARY_USAGE, type LibraryUsage } from "../facts/libraries.js";
-import { CALLED_HERE } from "./query.js";
+import { CALLED_HERE, HAS_DEFAULT } from "./query.js";
 
 /**
  * `skein explain`: the project, a library or one piece of code in plain words, for someone who did not write it.
@@ -122,7 +122,7 @@ export function projectOverview(store: GraphStore, codeLanguages: ReadonlySet<st
   const outside = new Map<string, { count: number; example: string }>();
   for (const f of facts("exit_points")) { const o = outside.get(f.key); if (o) o.count++; else outside.set(f.key, { count: 1, example: `${f.value.replace(/\s{2,}/g, " ")}, ${f.path}${f.line ? ":" + f.line : ""}` }); }
   const about = store.listFacts("about")[0]; const langs = new Map<string, { files: number; lines: number }>();
-  for (const f of own.length ? own : files) { const l = langs.get(f.language) ?? { files: 0, lines: 0 }; l.files++; l.lines += f.lines; langs.set(f.language, l); }
+  for (const f of files) { const l = langs.get(f.language) ?? { files: 0, lines: 0 }; l.files++; l.lines += f.lines; langs.set(f.language, l); }
   const calls = store.db.prepare("SELECT count(*) total, sum(confidence = 'unknown') unknown FROM edges WHERE kind IN ('calls','imports','inherits','uses_library')").get() as { total: number; unknown: number | null };
   const parsed = new Set((store.db.prepare("SELECT DISTINCT language FROM nodes WHERE kind IN ('class','function','method','module_code')").all() as { language: string }[]).map((r) => r.language));
   const name = store.listFacts("manifests").filter((f) => f.key === "project_name" && f.path && !f.path.includes("/"))[0]?.value;
@@ -131,10 +131,13 @@ export function projectOverview(store: GraphStore, codeLanguages: ReadonlySet<st
     size: { files: files.length, lines: files.reduce((a, f) => a + f.lines, 0), tests: files.length - own.length },
     languages: [...langs].map(([language, l]) => ({ language, ...l })).sort((a, b) => b.lines - a.lines),
     starts, routes, parts: cards.slice(0, MAX_PARTS), morePart: Math.max(0, cards.length - MAX_PARTS), libraries: libs.filter((l) => !l.standard), standard: libs.filter((l) => l.standard && !l.testsOnly).map((l) => l.name),
-    outside: [...outside].map(([kind, o]) => ({ kind, ...o })).sort((a, b) => b.count - a.count), missingConfig: [...new Set(facts("config_undefined").map((f) => f.key))], readFirst,
+    outside: [...outside].map(([kind, o]) => ({ kind, ...o })).sort((a, b) => b.count - a.count), missingConfig: [...new Set(facts("config_undefined").filter((f) => !f.value.endsWith(HAS_DEFAULT) && !SYSTEM_SETTING.test(f.key)).map((f) => f.key))], readFirst,
     unclear: { calls: calls.unknown ?? 0, total: calls.total, failures: store.listFailures().length, unsupported: [...langs.keys()].filter((l) => !parsed.has(l)) },
   };
 }
+
+/** Set by the operating system, the shell or the tool that starts the program, not by its user. */
+const SYSTEM_SETTING = /^(PATH|HOME|USER|USERNAME|LOGNAME|SHELL|PWD|OLDPWD|TMP|TEMP|TMPDIR|LANG|LC_\w+|TERM|COLORTERM|COLUMNS|LINES|NO_COLOR|FORCE_COLOR|EDITOR|VISUAL|PAGER|DISPLAY|HOSTNAME|OS|APPDATA|LOCALAPPDATA|USERPROFILE|PROGRAMFILES|SYSTEMROOT|WINDIR|COMSPEC|PATHEXT|XDG_\w+|CI|GITHUB_ACTIONS|NODE_ENV|NODE_OPTIONS|npm_\w+|INIT_CWD|PYTHONPATH|VIRTUAL_ENV|GOPATH|GOROOT|JAVA_HOME)$/;
 
 /** How the program starts, most direct first; routes apart. Tests, CI and linters are not how a program starts. */
 export function startPoints(store: GraphStore): { starts: StartPoint[]; routes: StartPoint[] } {
@@ -296,7 +299,7 @@ export function overviewText(o: Overview): string {
   if (o.outside.length || o.missingConfig.length) {
     L.push("## What it touches outside itself", "");
     for (const x of o.outside.slice(0, 8)) L.push(`- ${x.kind}, ${s(x.count, "place")}. For example ${x.example}`);
-    if (o.missingConfig.length) L.push(`- settings you must provide (read by the code, defined nowhere in the project): ${list(o.missingConfig.map(code), 12)}`);
+    if (o.missingConfig.length) L.push(`- settings you probably have to provide (read by the code, no default seen, defined nowhere in the project): ${list(o.missingConfig.map(code), 12)}`);
     L.push("");
   }
   L.push("## Read these first", "");

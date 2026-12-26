@@ -1,7 +1,7 @@
 import type { GraphStore } from "../graph/store.js";
 import type { GraphNode } from "../domain/kinds.js";
 import { fmtInt } from "../domain/format.js";
-import { changesSinceReview, setReviewed, type FileChange, type UnitChange } from "./changes.js";
+import { changesSinceReview, reviewVersion, setReviewed, type FileChange, type UnitChange } from "./changes.js";
 import { codeCard, fileLinks, isTestFile, libraryCards, projectOverview, SIDE_FOLDER, splitParts, startPoints, type LibraryCard, type Ref as CodeRef } from "./explain.js";
 import { documentSays, librarySays, nameSays, roleOf } from "./words.js";
 
@@ -33,7 +33,7 @@ export interface GuideCard {
   risk: { level: "none" | "few" | "some" | "many"; text: string; tests: string | null; items: GuideItem[]; more: number } | null;
   changed: string | null; unsure: string[]; source: { id: string; path: string; line: number; endLine: number; changedLines: number[] } | null; canOpen: boolean; steps: string | null; ai: string;
 }
-export interface GuideChanges { since: string | null; summary: string; files: { path: string; ref: string | null; change: FileChange["change"]; linesAdded: number; linesRemoved: number; approximate: boolean; size: string; units: GuideChangeUnit[] }[]; moreFiles: number; reaches: GuideItem[]; moreReaches: number; ai: string }
+export interface GuideChanges { since: string | null; /** Send it back with "I have looked at this", so that later edits are not approved unseen. */ version: string; summary: string; files: { path: string; ref: string | null; change: FileChange["change"]; linesAdded: number; linesRemoved: number; approximate: boolean; size: string; units: GuideChangeUnit[] }[]; moreFiles: number; reaches: GuideItem[]; moreReaches: number; ai: string }
 export interface GuideChangeUnit { ref: string | null; name: string; kind: string; change: UnitChange["change"]; line: number | null; text: string; warning: string | null; reach: number }
 export interface GuideTourStep { at: string; select: string | null; title: string; text: string }
 
@@ -54,10 +54,15 @@ function brief(s: string, max = 160): string {
 }
 const and = (xs: string[], max = 3) => (xs.length <= max ? xs.join(", ").replace(/, ([^,]*)$/, " and $1") : `${xs.slice(0, max).join(", ")} and ${fmtInt(xs.length - max)} more`);
 
+/** A sentence for a list, where nothing else says that it is only a guess. */
+const told = (s: Say): string => (s.from === "name" && s.text ? `Probably: ${/^[A-Z][A-Z]/.test(s.text) ? s.text : s.text[0]!.toLowerCase() + s.text.slice(1)}` : s.text);
+/** The last name in a call as written: `a.b.load(x)` is load. */
+const tail = (raw: string) => raw.replace(/\(.*$/s, "").split(/\.|::|->|#/).pop()!.trim();
+
 class Guide {
   readonly files: File[]; readonly byPath = new Map<string, File>();
   readonly links: { from: string; to: string; count: number }[];
-  private kids = new Map<string, Child[]>(); private libs: LibraryCard[] | null = null; private starts: Set<string> | null = null; private diff: ReturnType<typeof changesSinceReview> | null = null;
+  private kids = new Map<string, Child[]>(); private libs: LibraryCard[] | null = null; private starts: Set<string> | null = null; private diff: ReturnType<typeof changesSinceReview> | null = null; private failed: Map<string, { severity: string; reason: string; line: number | null }[]> | null = null; private loose: Map<string, { id: string; path: string; line: number }[]> | null = null;
   constructor(readonly store: GraphStore, codeLanguages: ReadonlySet<string>) {
     const rows = store.db.prepare("SELECT f.path, f.language, f.line_count lines, json_extract(n.meta,'$.doc') doc FROM files f JOIN nodes n ON n.path = f.path AND n.kind = 'file' ORDER BY f.path").all() as unknown as Omit<File, "set">[];
     const set = (r: Omit<File, "set">): SetName => (!codeLanguages.has(r.language) ? "other" : isTestFile(r.path) ? "test" : SIDE_FOLDER.test(r.path) ? "side" : "main");
@@ -69,10 +74,13 @@ class Guide {
   }
   get libraries(): LibraryCard[] { return (this.libs ??= libraryCards(this.store)); }
   get changes() { return (this.diff ??= changesSinceReview(this.store)); }
+  /** Why a file could not be read, or not completely. */
+  failures(p: string) { if (!this.failed) { this.failed = new Map(); for (const f of this.store.listFailures()) { const l = this.failed.get(f.path); if (l) l.push(f); else this.failed.set(f.path, [f]); } } return this.failed.get(p) ?? []; }
+  private unread(f: File): string | null { const x = this.failures(f.path).find((y) => y.severity === "skipped" || /^adapter crashed/.test(y.reason)); return x ? x.reason : null; }
   /** Code files that start the program. A file that is only named like one counts when nothing better was found. */
   get startPaths(): Set<string> {
     if (this.starts) return this.starts;
-    const all = startPoints(this.store).starts.filter((s) => s.whole && !s.side && s.path && this.byPath.get(s.path)?.set !== "other" && this.byPath.has(s.path)); const real = all.filter((s) => !s.how.startsWith("conventional"));
+    const all = startPoints(this.store).starts.filter((s) => s.whole && s.path && (!s.side || this.byPath.get(s.path)?.set === "main") && this.byPath.get(s.path)?.set !== "other" && this.byPath.has(s.path)); const real = all.filter((s) => !s.how.startsWith("conventional"));
     return (this.starts = new Set((real.length ? real : all).map((s) => s.path!)));
   }
 
@@ -140,15 +148,16 @@ class Guide {
   saysFile(f: File): Say {
     if (f.doc) return { text: brief(f.doc), from: "comment" };
     if (f.set === "other") return { text: documentSays(f.path), from: "name" };
+    if (this.unread(f) !== null) return { text: "Skein could not read this file", from: "facts" };
     if (f.lines === 0) return { text: "An empty file", from: "facts" };
     const role = roleOf(base(f.path)); if (role) return { text: role, from: "name" };
     const units = this.topUnits(f.path); if (units.length) return { text: `Holds ${and(units.map((u) => u.name))}`, from: "facts" };
     return { text: "Program code with no functions or classes of its own", from: "facts" };
   }
   saysGroup(ref: string, files: File[]): Say {
-    if (ref === "g:test:d:") return { text: "Code that checks the rest of the code works", from: "name" };
-    if (ref === "g:side:d:") return { text: "Not part of the running program: examples, explanations and helper scripts", from: "name" };
-    if (ref === "g:other:d:") return { text: "Files that are not program code: settings, lists of libraries, texts", from: "name" };
+    if (ref === "g:test:d:") return { text: "Code that checks the rest of the code works", from: "facts" };
+    if (ref === "g:side:d:") return { text: "Not part of the running program: examples, explanations and helper scripts", from: "facts" };
+    if (ref === "g:other:d:") return { text: "Files that are not program code: settings, lists of libraries, texts", from: "facts" };
     const prefix = /^g:\w+:[dl]:(.*)$/s.exec(ref)?.[1] ?? "";
     const front = ref.includes(":d:") ? files.find((f) => f.doc && new RegExp(`^(__init__\\.py|index\\.\\w+|mod\\.rs|lib\\.rs|doc\\.go|package-info\\.java)$`).test(f.path.slice(prefix.length))) : undefined;
     if (front) return { text: brief(front.doc!), from: "comment" };
@@ -168,17 +177,27 @@ class Guide {
   within(id: string): string[] { const out = [id]; for (let i = 0; i < out.length; i++) for (const c of this.store.children(out[i]!)) out.push(c.id); return out; }
 
   // ---- what a change can reach
+  private gather(all: string[], files: Set<string>, direct: Set<string>, ids: Set<string>, units: { node: GraphNode; direct: boolean; sure: boolean }[]): boolean {
+    let limited = all.length > 400; const own = new Set(all.slice(0, 400)); const at = new Map<string, (typeof units)[number]>();
+    for (const id of own) {
+      const r = this.store.impact(id, "backward"); if (!r) continue; limited ||= r.depthLimitReached;
+      for (const h of r.hops) {
+        if (own.has(h.node.id) || h.node.isWall) continue; if (h.node.anchor) { files.add(h.node.anchor.path); if (h.depth === 1) direct.add(h.node.anchor.path); }
+        const u = at.get(h.node.id); if (u) { u.direct ||= h.depth === 1; u.sure ||= h.pathConfidence === "certain"; continue; }
+        const x = { node: h.node, direct: h.depth === 1, sure: h.pathConfidence === "certain" }; at.set(h.node.id, x); ids.add(h.node.id); units.push(x);
+      }
+    }
+    return limited;
+  }
+  /** The classes and functions that rely on anything in these files. */
+  private idsRelyingOn(ref: string): Set<string> {
+    const ids = new Set<string>(); const fs = ref.startsWith("f:") ? [ref.slice(2)] : this.groupFiles(ref).map((f) => f.path);
+    this.gather(fs.flatMap((p) => { const f = this.store.fileNode(p); return f ? this.within(f.id) : []; }), new Set(), new Set(), ids, []); return ids;
+  }
   reach(ref: string): { files: Set<string>; direct: Set<string>; ids: Set<string>; units: { node: GraphNode; direct: boolean; sure: boolean }[]; limited: boolean } {
     const files = new Set<string>(), direct = new Set<string>(), ids = new Set<string>(); const units: { node: GraphNode; direct: boolean; sure: boolean }[] = []; let limited = false;
     if (ref.startsWith("n:")) {
-      const own = new Set(this.within(ref.slice(2)).slice(0, 400));
-      for (const id of own) {
-        const r = this.store.impact(id, "backward"); if (!r) continue; limited ||= r.depthLimitReached;
-        for (const h of r.hops) {
-          if (own.has(h.node.id) || h.node.isWall) continue; const known = ids.has(h.node.id); if (h.node.anchor) { files.add(h.node.anchor.path); if (h.depth === 1) direct.add(h.node.anchor.path); }
-          if (!known) { ids.add(h.node.id); units.push({ node: h.node, direct: h.depth === 1, sure: h.pathConfidence === "certain" }); } else { const u = units.find((x) => x.node.id === h.node.id)!; u.direct ||= h.depth === 1; u.sure ||= h.pathConfidence === "certain"; }
-        }
-      }
+      limited = this.gather(this.within(ref.slice(2)), files, direct, ids, units);
       units.sort((a, b) => Number(b.direct) - Number(a.direct));
     } else if (ref.startsWith("f:") || ref.startsWith("g:")) {
       const own = new Set(ref.startsWith("f:") ? [ref.slice(2)] : this.groupFiles(ref).map((f) => f.path));
@@ -230,7 +249,7 @@ class Guide {
     if (at === "" || at.startsWith("g:")) {
       const kids = this.children(at); const owner = new Map<string, string>(); for (const c of kids) for (const f of c.files) owner.set(f.path, c.ref);
       if (at !== "") { const fs = this.groupFiles(at); title = kids === undefined ? at : this.children(spot.at).find((c) => c.ref === at)?.name ?? base(at); kind = "folder"; say = this.saysGroup(at, fs); crumbs = [...crumbs, { ref: at, name: title }]; }
-      else { const o = this.store.listFacts("about")[0]; say = o ? { text: brief(o.value, 260), from: "comment" } : { text: `${plural(this.files.filter((f) => f.set !== "other").length, "code file")} in ${plural(kids.filter((c) => !/^g:(test|side|other):d:$/.test(c.ref)).length, "part")}`, from: "facts" }; }
+      else { const o = this.store.listFacts("about")[0]; const code = this.files.filter((f) => f.set !== "other" && f.lines > 0).length; /* as `skein explain` counts */ say = !o && !code ? { text: "No program code was found in this folder", from: "facts" } : o ? { text: brief(o.value, 260), from: "comment" } : { text: `${plural(code, "code file")} in ${plural(kids.filter((c) => !/^g:(test|side|other):d:$/.test(c.ref)).length, "part")}`, from: "facts" }; }
       const outside = new Map<string, Child>(); const side = new Map<string, "before" | "after">();
       const far = (p: string): Child | null => { // the block that holds an outside file, seen from here
         let here = ""; const mine = new Set(crumbs.map((c) => c.ref));
@@ -258,7 +277,7 @@ class Guide {
       const target = at.startsWith("f:") ? this.store.fileNode(at.slice(2)) : this.store.getNode(at.slice(2)); if (!target?.anchor) return null;
       const isFunction = target.kind !== "file" && target.kind !== "class"; kind = target.kind === "method" ? "function" : target.kind; title = target.kind === "module_code" ? "Loose code" : target.kind === "file" ? base(target.anchor.path) : target.name;
       const file = this.byPath.get(target.anchor.path); say = target.kind === "file" && file ? this.saysFile(file) : this.saysNode(target); crumbs = [...crumbs, { ref: at, name: title }];
-      const inner = isFunction ? [target] : this.store.children(target.id).filter((c) => ["class", "function", "method"].includes(c.kind) || (c.kind === "module_code" && this.store.edgesFrom(c.id).some((e) => e.kind !== "contains")));
+      const inner = isFunction ? [target, ...this.store.children(target.id).filter((c) => ["class", "function", "method"].includes(c.kind))] : this.store.children(target.id).filter((c) => ["class", "function", "method"].includes(c.kind) || (c.kind === "module_code" && this.store.edgesFrom(c.id).some((e) => e.kind !== "contains")));
       const home = new Map<string, string>(); for (const n of inner) for (const id of this.within(n.id)) home.set(id, `n:${n.id}`);
       const outer = new Map<string, { node: GraphNode; side: "before" | "after" }>(); let tests = 0;
       const outsideOf = (n: GraphNode, s: "before" | "after"): string | null => {
@@ -284,11 +303,11 @@ class Guide {
     }
     const have = new Set(nodes.map((n) => n.ref)); const links = [...acc.values()].filter((l) => have.has(l.from) && have.has(l.to));
     if (impactOf) {
-      const r = this.reach(impactOf);
+      const r = this.reach(impactOf); const ids = !impactOf.startsWith("n:") && nodes.some((n) => n.ref.startsWith("n:") || n.items?.some((i) => i.ref.startsWith("n:"))) ? this.idsRelyingOn(impactOf) : r.ids;
       for (const n of nodes) {
         if (n.ref === impactOf || n.kind === "library") continue;
         const refs = n.kind === "more" ? n.items!.map((i) => i.ref) : [n.ref];
-        n.affected = refs.reduce((a, ref) => a + (ref.startsWith("f:") ? Number(r.files.has(ref.slice(2))) : ref.startsWith("g:") ? this.groupFiles(ref).filter((f) => r.files.has(f.path)).length : ref.startsWith("n:") ? this.within(ref.slice(2)).filter((id) => r.ids.has(id)).length : 0), 0);
+        n.affected = refs.reduce((a, ref) => a + (ref.startsWith("f:") ? Number(r.files.has(ref.slice(2))) : ref.startsWith("g:") ? this.groupFiles(ref).filter((f) => r.files.has(f.path)).length : ref.startsWith("n:") ? this.within(ref.slice(2)).filter((id) => ids.has(id)).length : 0), 0);
       }
     }
     layers(nodes, links);
@@ -300,8 +319,8 @@ class Guide {
     const isFile = n.kind === "file"; const own = n.anchor && this.byPath.has(n.anchor.path);
     return { ref: !own ? null : isFile ? `f:${n.anchor!.path}` : n.kind === "module_code" ? `f:${n.anchor!.path}` : `n:${n.id}`, name: isFile || n.kind === "module_code" ? base(n.anchor?.path ?? n.name) : n.parentId && this.store.getNode(n.parentId)?.kind === "class" ? n.qualifiedName : n.name, note: note ?? this.saysNodeOrFile(n), sure, path: n.anchor?.path ?? null, line: isFile ? null : n.anchor?.startLine ?? null };
   }
-  private saysNodeOrFile(n: GraphNode): string | null { const f = n.anchor && (n.kind === "file" || n.kind === "module_code") ? this.byPath.get(n.anchor.path) : null; return f ? this.saysFile(f).text : this.saysNode(n).text; }
-  fileItem(p: string): GuideItem { const f = this.byPath.get(p); return { ref: f ? `f:${p}` : null, name: base(p), note: f ? this.saysFile(f).text : null, sure: true, path: p, line: null }; }
+  private saysNodeOrFile(n: GraphNode): string | null { const f = n.anchor && (n.kind === "file" || n.kind === "module_code") ? this.byPath.get(n.anchor.path) : null; return told(f ? this.saysFile(f) : this.saysNode(n)); }
+  fileItem(p: string): GuideItem { const f = this.byPath.get(p); return { ref: f ? `f:${p}` : null, name: base(p), note: f ? told(this.saysFile(f)) : null, sure: true, path: p, line: null }; }
 
   private risk(ref: string): GuideCard["risk"] {
     const r = this.reach(ref); const app = [...r.files].filter((p) => !isTestFile(p)); const tests = [...r.files].filter(isTestFile);
@@ -320,13 +339,14 @@ class Guide {
     if (ref === "") {
       const o = projectOverview(this.store, new Set(this.files.filter((f) => f.set !== "other").map((f) => f.language))); const m = this.map("", null, null)!;
       const starts = [...this.startPaths];
+      if (!o.size.files) return finish({ ref, kind: "project", title: o.name, label: "The whole project", say: { text: "No program code was found in this folder", from: "facts" }, points: [this.files.length ? `It has ${plural(this.files.length, "other file")}, such as settings or texts` : "The folder is empty, or everything in it is left out", "Open the folder that holds your code, or come back when there is some"], sections: [], risk: null, changed: this.changes.files.length ? `${plural(this.changes.files.length, "file")} changed since you last looked` : null, unsure: [], source: null, canOpen: false, steps: null });
       const points = [`${plural(o.size.files, "code file")} with ${plural(o.size.lines, "line")}, mostly ${o.languages.filter((l, i) => i === 0 || (i === 1 && l.lines > o.languages[0]!.lines * 0.2)).map((l) => langName(l.language)).join(" and ") || "text"}`];
       const routes = o.routes.filter((r) => !r.side); if (starts.length) points.push(`It starts in ${and(starts)}`); else if (routes.length) points.push("It answers web requests"); else points.push("No starting point was found. It may be a library that other programs use");
       if (routes.length) points.push(`It answers ${plural(routes.length, "web address", "web addresses")}`);
       if (o.libraries.length) points.push(`It uses ${plural(o.libraries.filter((l) => !l.testsOnly).length, "library", "libraries")} from outside`);
-      const unsure = o.unclear.calls ? [`${fmtInt(o.unclear.calls)} of ${plural(o.unclear.total, "link")} between pieces of code could not be followed, so some arrows are missing.`] : []; if (o.missingConfig.length) unsure.push(`Settings you must provide yourself: ${and(o.missingConfig, 8)}.`);
+      const unsure = o.unclear.calls ? [`${fmtInt(o.unclear.calls)} of ${plural(o.unclear.total, "link")} between pieces of code could not be followed, so some arrows are missing.`] : []; if (o.missingConfig.length) unsure.push(`Settings you probably have to provide yourself, because the project does not define them: ${and(o.missingConfig, 8)}.`);
       return finish({ ref, kind: "project", title: o.name, label: "The whole project", say: m.say, points, sections: [
-        ...section("Read these first", o.readFirst.map((r) => ({ ...this.fileItem(r.path), note: r.why }))), ...section("The parts", m.nodes.filter((n) => n.place === "inner" && n.kind !== "more").map((n) => ({ ref: n.ref, name: n.name, note: n.say.text, sure: true, path: null, line: null })), 16),
+        ...section("Read these first", o.readFirst.map((r) => ({ ...this.fileItem(r.path), note: r.why }))), ...section("The parts", m.nodes.filter((n) => n.place === "inner" && n.kind !== "more").map((n) => ({ ref: n.ref, name: n.name, note: told(n.say), sure: true, path: null, line: null })), 16),
         ...section("Web addresses", o.routes.filter((r) => !r.side).map((r) => ({ ref: r.path ? `f:${r.path}` : null, name: `${r.how === "any" ? "" : r.how + " "}${r.what}`, note: r.doc ? brief(r.doc) : null, sure: true, path: r.path, line: r.line })), 8)],
         risk: null, changed: this.changes.files.length ? `${plural(this.changes.files.length, "file")} changed since you last looked` : null, unsure, source: null, canOpen: false, steps: null });
     }
@@ -339,10 +359,10 @@ class Guide {
     }
     if (ref.startsWith("g:")) {
       const files = this.groupFiles(ref); if (!files.length) return null; const m = this.map(ref, null, null)!;
-      const side = (p: "before" | "after") => m.nodes.filter((n) => n.place === p && n.kind !== "more").map((n) => ({ ref: n.ref, name: n.name, note: n.say.text, sure: true, path: null, line: null }));
+      const side = (p: "before" | "after") => m.nodes.filter((n) => n.place === p && n.kind !== "more").map((n) => ({ ref: n.ref, name: n.name, note: told(n.say), sure: true, path: null, line: null }));
       const cg = this.changedFor(ref, files); const start = files.filter((f) => this.startPaths.has(f.path));
       return finish({ ref, kind: "folder", title: m.title, label: "Folder", say: m.say, points: [`${plural(files.length, "file")}, ${plural(files.reduce((a, f) => a + f.lines, 0), "line")}`, ...(start.length ? [`The program starts here, in ${and(start.map((f) => base(f.path)))}`] : [])], sections: [
-        ...section("What is inside", this.children(ref).map((c) => { const n = this.groupNode(c, "inner"); return { ref: n.ref, name: n.name, note: n.say.text, sure: true, path: null, line: null }; }), 20), ...section("What it uses", side("after")), ...section("Libraries it uses", m.nodes.filter((n) => n.kind === "library").map((n) => ({ ref: n.ref, name: n.name, note: n.say.text, sure: true, path: null, line: null })))],
+        ...section("What is inside", this.children(ref).map((c) => { const n = this.groupNode(c, "inner"); return { ref: n.ref, name: n.name, note: told(n.say), sure: true, path: null, line: null }; }), 20), ...section("What it uses", side("after")), ...section("Libraries it uses", m.nodes.filter((n) => n.kind === "library").map((n) => ({ ref: n.ref, name: n.name, note: n.say.text, sure: true, path: null, line: null })))],
         risk: /^g:(test|other)/.test(ref) ? null : this.risk(ref), changed: cg ? `${plural(cg, "file")} in here changed since you last looked` : null, unsure: [], source: null, canOpen: true, steps: null });
     }
     const n = ref.startsWith("f:") ? this.store.fileNode(ref.slice(2)) : ref.startsWith("n:") ? this.store.getNode(ref.slice(2)) : null; if (!n?.anchor) return null;
@@ -360,44 +380,77 @@ class Guide {
     const inside = this.store.children(n.id).filter((x) => ["class", "function", "method"].includes(x.kind)).sort((a, b) => (a.anchor?.startLine ?? 0) - (b.anchor?.startLine ?? 0));
     const libs = c.libraries.map((l) => { const s = librarySays(l.name, l.standard); return { ref: `${l.standard ? "std" : "lib"}:${l.name}`, name: l.name, note: s ? s[0]!.toUpperCase() + s.slice(1) : l.uses.length ? `Uses ${and(l.uses, 4)}` : null, sure: true, path: null, line: null }; });
     const unsure = c.unclearTotal ? [`${plural(c.unclearTotal, "call")} could not be followed${c.unclear.length ? `, for example ${and(c.unclear.slice(0, 3).map((u) => `${u.what}${u.line ? ` (line ${u.line})` : ""}`))}` : ""}.`] : [];
+    if (isFile) { const why = this.unread(file), part = this.failures(file.path)[0]; if (why !== null) unsure.unshift(`Skein could not read this file: ${why}.`); else if (part) unsure.unshift(`Parts of this file could not be read${part.line ? `, first near line ${part.line}` : ""}: ${part.reason}. Something may be missing here.`); }
     return finish({ ref, kind: isFile ? "file" : n.kind === "class" ? "class" : "function", title: isFile ? base(file.path) : n.kind === "module_code" ? "Loose code" : n.name, label: isFile ? "File" : (CODE_KIND[n.kind] ?? "Code") + (n.kind === "method" ? ` of ${this.store.getNode(n.parentId ?? "")?.name ?? "a class"}` : ""), say, points,
       sections: [...section("What is inside", inside.map((x) => this.item(x)), 20), ...section("What it uses", c.uses.filter((r) => !r.path || file.set === "test" || !isTestFile(r.path)).map(via)), ...section("Libraries it uses", libs, 10), ...section("Who uses it", c.usedBy.map(via))],
       risk: this.risk(ref), changed, unsure, source, canOpen: isFile ? inside.length > 0 : n.kind !== "module_code", steps: ["function", "method", "module_code"].includes(n.kind) ? n.id : null });
   }
 
   // ---- what changed
+  /** Names in the code that lead nowhere in this project now, by their last part. */
+  private dangling(name: string) {
+    if (!this.loose) {
+      this.loose = new Map();
+      for (const e of this.store.db.prepare(`SELECT e.source_id id, e.raw_target raw, e.path, e.start_line line FROM edges e LEFT JOIN nodes t ON t.id = e.target_id
+        WHERE e.path IS NOT NULL AND e.raw_target IS NOT NULL AND (e.confidence = 'unknown' OR (t.is_wall = 1 AND e.confidence = 'probable')) ORDER BY e.path, e.start_line`).iterate() as unknown as Iterable<{ id: string; raw: string; path: string; line: number }>)
+        for (const k of new Set(/^(from|import|use|require)\b/.test(e.raw) ? e.raw.match(/[\w$]+/g) ?? [] : [tail(e.raw)])) { const l = this.loose.get(k), x = { id: e.id, path: e.path, line: e.line }; if (l) l.push(x); else this.loose.set(k, [x]); }
+    }
+    return this.loose.get(name) ?? [];
+  }
+  /** Who is left without the removed code. sure: it used that code when the person last looked, and nothing took its place. */
+  private leftWithout(u: UnitChange): { sure: { id: string; path: string; line: number }[]; maybe: { id: string; path: string; line: number }[] } {
+    const last = u.name.split(".").pop()!; const open = this.dangling(last);
+    // a stand-in with the same name in a test does not replace what was removed
+    const again = this.store.findNodes({ name: last, limit: 20 }).some((x) => ["class", "function", "method", "global"].includes(x.kind) && x.anchor && !isTestFile(x.anchor.path));
+    if (u.by === null) return { sure: again ? [] : open, maybe: [] };
+    const find = this.store.db.prepare("SELECT id, start_line line FROM nodes WHERE path = ? AND qualified_name = ? AND kind = ?"); const sure = new Map<string, { id: string; path: string; line: number }>(); const users = new Set<string>();
+    for (const [path, name, kind] of u.by) {
+      const n = find.get(path, name, kind) as { id: string; line: number } | undefined; if (!n) continue; users.add(n.id);
+      const hits = open.filter((x) => x.id === n.id); for (const x of hits) sure.set(`${x.id}:${x.line}`, x); if (hits.length) continue;
+      const edited = this.changes.files.find((c) => c.path === path); if (edited && (kind === "file" || kind === "module_code" || edited.units.some((x) => x.id === n.id))) continue; // edited: it may have stopped using it
+      if (!this.store.edgesFrom(n.id).some((e) => { const t = e.targetId ? this.store.getNode(e.targetId) : null; return !!t && !t.isWall && t.name === last; })) sure.set(n.id, { id: n.id, path, line: n.line });
+    }
+    const named = new Set([...sure.values()].map((x) => `${x.path}:${x.line}`));
+    return { sure: [...sure.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line)), maybe: again ? [] : open.filter((x) => !users.has(x.id) && !named.has(`${x.path}:${x.line}`)) };
+  }
+  private goneText(last: string, all: { path: string; line: number }[]): string {
+    const app = all.filter((x) => !isTestFile(x.path)), tests = all.length - app.length;
+    return `It is gone, but ${app.length ? `${and(app.map((x) => `${base(x.path)} line ${x.line}`))} still ${app.length === 1 ? "uses" : "use"} ${last}` : `${last} is still used`}${tests ? `${app.length ? ", and so do" : " in"} ${plural(tests, "place")} in the tests` : ""}. That will probably fail.`;
+  }
   changed(): GuideChanges {
-    const { since, files } = this.changes; const own = new Set<string>(); const reaches = new Map<string, GuideItem>(); let budget = 80; let skipped = 0;
+    const { since, first, files } = this.changes; let maybes = 0; const own = new Set<string>(); const reaches = new Map<string, GuideItem>(); let budget = 80; let skipped = 0;
     for (const f of files) own.add(f.path);
     const out = files.map((f) => {
       const units = f.units.map((u): GuideChangeUnit => {
-        let warning: string | null = null, reach = 0; const node = u.id ? this.store.getNode(u.id) : null;
+        let warning: string | null = null, also = "", reach = 0; const node = u.id ? this.store.getNode(u.id) : null;
         if (node && u.change === "changed") {
           if (budget-- > 0) { const r = this.reach(`n:${node.id}`); const app = r.units.filter((x) => x.node.anchor && !isTestFile(x.node.anchor.path)); reach = app.length;
             for (const x of app) if (x.direct && !reaches.has(x.node.id) && !(own.has(x.node.anchor!.path) && files.some((c) => c.units.some((y) => y.id === x.node.id)))) reaches.set(x.node.id, this.item(x.node, x.sure, `Uses ${u.name}, which changed`));
             const direct = app.filter((x) => x.direct).length; if (u.inputs && direct) warning = `What you give it is different now. Check the ${direct === 1 ? "place that uses" : `${fmtInt(direct)} places that use`} it.`; } else skipped++;
         }
         if (u.change === "removed") {
-          const last = u.name.split(".").pop()!;
-          const left = (this.store.db.prepare("SELECT source_id id, path, start_line line FROM edges WHERE confidence = 'unknown' AND path IS NOT NULL AND (raw_target = ? OR raw_target LIKE ? ESCAPE '\\') ORDER BY path, start_line").all(last, `%.${last.replace(/[\\%_]/g, "\\$&")}`) as { id: string; path: string; line: number }[]);
-          // a stand-in with the same name in a test does not replace what was removed
-          const again = this.store.findNodes({ name: last, limit: 20 }).some((x) => ["class", "function", "method"].includes(x.kind) && x.anchor && !isTestFile(x.anchor.path));
-          const app = left.filter((x) => !isTestFile(x.path)), tests = left.length - app.length;
-          if (left.length && !again) warning = `It is gone, but ${app.length ? `${and(app.map((x) => `${base(x.path)} line ${x.line}`))} still ${app.length === 1 ? "uses" : "use"} the name ${last}` : `the name ${last} is still used`}${tests ? `${app.length ? ", and so do" : " in"} ${plural(tests, "place")} in the tests` : ""}. That will probably fail.`;
-          if (!again) for (const x of app) { const n = this.store.getNode(x.id); if (n && !reaches.has(n.id)) reaches.set(n.id, { ...this.item(n, false, `Uses the name ${last}, which was removed`), line: x.line }); }
+          const last = u.name.split(".").pop()!; const { sure, maybe } = this.leftWithout(u); maybes += maybe.length; if (sure.length) warning = this.goneText(last, sure);
+          if (maybe.length) also = `${and(maybe.map((x) => `${base(x.path)} line ${x.line}`))} ${maybe.length === 1 ? "uses" : "use"} the same name; Skein could not tell if this one was meant`;
+          for (const x of sure) { if (isTestFile(x.path)) continue; const n = this.store.getNode(x.id); if (n && !reaches.has(n.id)) reaches.set(n.id, { ...this.item(n, false, `Uses ${last}, which was removed`), line: x.line }); }
         }
-        const size = changeSize(u); const text = u.change === "new" ? "New" : u.change === "removed" ? "Removed" : u.inputs ? `Inputs were (${u.inputs.before.join(", ")}), now (${u.inputs.now.join(", ")})${size ? `. ${size}` : ""}` : size;
-        return { ref: u.id ? `n:${u.id}` : null, name: u.name, kind: u.kind === "class" ? "class" : "function", change: u.change, line: u.line, text, warning, reach };
+        const size = changeSize(u); const text = u.change === "new" ? "New" : u.change === "removed" ? `Removed${also ? `. ${also}` : ""}` : u.inputs ? `Inputs were (${u.inputs.before.join(", ")}), now (${u.inputs.now.join(", ")})${size ? `. ${size}` : ""}` : size;
+        return { ref: !u.id ? null : u.kind === "global" ? `f:${f.path}` : `n:${u.id}`, name: u.name, kind: u.kind === "class" ? "class" : u.kind === "global" ? "value" : "function", change: u.change, line: u.line, text, warning, reach };
       });
+      // a removed file that other files still ask for by its own name
+      const stem = base(f.path).replace(/\.\w+$/, ""); const askers = f.change === "removed" && !units.some((u) => u.warning) ? f.by.filter(([p]) => this.byPath.has(p) && (!own.has(p) || this.dangling(stem).some((x) => x.path === p))) : [];
+      if (askers.length) {
+        units.unshift({ ref: null, name: base(f.path), kind: "file", change: "removed", line: null, text: "Removed", warning: `It is gone, but ${and(askers.map(([p]) => p))} still ${askers.length === 1 ? "uses" : "use"} this file. That will probably fail.`, reach: askers.length });
+        for (const [p] of askers) if (!isTestFile(p) && !reaches.has(p)) reaches.set(p, { ...this.fileItem(p), sure: false, note: `Uses ${base(f.path)}, which was removed` });
+      }
       return { path: f.path, ref: f.change === "removed" || !this.byPath.has(f.path) ? null : `f:${f.path}`, change: f.change, linesAdded: f.linesAdded, linesRemoved: f.linesRemoved, approximate: f.approximate, size: changeSize(f), units };
     });
     const k = (c: string) => out.filter((f) => f.change === c).length; const parts = [k("new") && plural(k("new"), "new file"), k("changed") && plural(k("changed"), "changed file"), k("removed") && plural(k("removed"), "removed file")].filter((x): x is string => !!x);
-    const reach = [...reaches.values()]; const summary = !out.length ? "Nothing changed since you last looked." : `${and(parts)} since you last looked.${reach.length ? ` ${plural(reach.length, "other place")} ${reach.length === 1 ? "uses" : "use"} code that changed.` : " Skein found no other code that uses what changed."}${skipped ? ` The reach of ${plural(skipped, "function")} was not worked out, because so much changed.` : ""}`;
+    const reach = [...reaches.values()]; const summary = !out.length ? (first ? "Nothing changed since Skein first read this project. There is no earlier point to compare with." : "Nothing changed since you last looked.") : `${and(parts)} since ${first ? "Skein first read this project" : "you last looked"}.${reach.length ? ` ${plural(reach.length, "other place")} ${reach.length === 1 ? "uses" : "use"} code that changed.` : ` Skein found no other code that uses what changed.${files.some((f) => f.loose && this.byPath.get(f.path)?.set !== "other") ? " Some changed lines are outside every function, so their effect was not worked out." : ""}`}${maybes ? ` ${plural(maybes, "place")} ${maybes === 1 ? "uses" : "use"} the name of something removed, and Skein could not tell if it was meant.` : ""}${skipped ? ` The reach of ${plural(skipped, "function")} was not worked out, because so much changed.` : ""}`;
     const L = ["Here is what changed in this project, found by reading the code (Skein). Please check it.", "", summary, ""];
     for (const f of out.slice(0, 40)) { L.push(`- ${f.path} (${f.change}, +${f.linesAdded} -${f.linesRemoved} lines)`); for (const u of f.units.slice(0, 15)) L.push(`  - ${u.name}: ${u.text}${u.warning ? ` WARNING: ${u.warning}` : ""}`); } if (out.length > 40) L.push(`- and ${out.length - 40} more files`);
     if (reach.length) { L.push("", "Code that uses what changed and was not changed itself:"); for (const r of reach.slice(0, 30)) L.push(`- ${r.name} in ${r.path}${r.line ? ":" + r.line : ""} (${r.note}${r.sure ? "" : "; probably"})`); }
     L.push("", "For each of these, tell me in simple words: is it still correct, what could break, and how do I test it?");
-    return { since, summary, files: out.slice(0, 200), moreFiles: Math.max(0, out.length - 200), reaches: reach.slice(0, 40), moreReaches: Math.max(0, reach.length - 40), ai: L.join("\n") };
+    return { since, version: reviewVersion(this.store), summary, files: out.slice(0, 200), moreFiles: Math.max(0, out.length - 200), reaches: reach.slice(0, 40), moreReaches: Math.max(0, reach.length - 40), ai: L.join("\n") };
   }
 
   tour(): GuideTourStep[] {
@@ -405,6 +458,7 @@ class Guide {
     const main = this.map("", null, null)!; const parts = main.nodes.filter((n) => n.place === "inner" && !n.quiet);
     const here = (ref: string) => this.locate(ref)?.at ?? "";
     steps.push({ at: "", select: null, title: "This is the whole project", text: `${o.about ? brief(o.about.text, 220) + " " : ""}Each block is one part of the code. Taller blocks hold more code. An arrow means "uses".` });
+    if (!o.size.files) return [];
     const start = o.starts.find((s) => s.whole && s.path && this.startPaths.has(s.path)); const seen = new Set<string>();
     if (start) { seen.add(start.path!); steps.push({ at: here(`f:${start.path}`), select: `f:${start.path}`, title: `It starts here: ${base(start.path!)}`, text: `When the program is started, this file runs first. ${this.sentence(this.saysFile(this.byPath.get(start.path!)!))}` }); }
     for (const r of o.readFirst) { if (seen.has(r.path) || steps.length >= 7) continue; seen.add(r.path); steps.push({ at: here(`f:${r.path}`), select: `f:${r.path}`, title: base(r.path), text: `${this.sentence(this.saysFile(this.byPath.get(r.path)!))} Worth reading early: ${r.why}.` }); }
@@ -464,7 +518,7 @@ export { setReviewed };
 /** `skein changes`: the same answer as text. */
 export function changesText(c: GuideChanges): string {
   const L = ["# What changed", "", c.summary, ""];
-  for (const f of c.files) { L.push(`${f.path}: ${f.change}${f.change === "changed" ? `, ${changeSize(f)}` : f.change === "new" ? `, ${plural(f.linesAdded, "line")}` : ""}`); for (const u of f.units.slice(0, 20)) L.push(`  - ${u.name}${u.line ? ` (line ${u.line})` : ""}: ${u.text}${u.reach ? `. ${plural(u.reach, "place")} can be affected` : ""}${u.warning ? `\n    CHECK: ${u.warning}` : ""}`); if (f.units.length > 20) L.push(`  - and ${f.units.length - 20} more`); }
+  for (const f of c.files) { L.push(`${f.path}: ${f.change}${f.change === "changed" ? `, ${changeSize(f) || "only blank lines or settings that are not shown"}` : f.change === "new" ? `, ${plural(f.linesAdded, "line")}` : ""}`); for (const u of f.units.slice(0, 20)) L.push(`  - ${u.name}${u.line ? ` (line ${u.line})` : ""}: ${u.text}${u.reach ? `. ${plural(u.reach, "place")} can be affected` : ""}${u.warning ? `\n    CHECK: ${u.warning}` : ""}`); if (f.units.length > 20) L.push(`  - and ${f.units.length - 20} more`); }
   if (c.moreFiles) L.push(`and ${plural(c.moreFiles, "more file")}`);
   if (c.reaches.length) { L.push("", "## Not changed, but uses code that changed", ""); for (const r of c.reaches) L.push(`- ${r.name} in ${r.path}${r.line ? ":" + r.line : ""}. ${r.note}${r.sure ? "" : " (probably)"}`); if (c.moreReaches) L.push(`- and ${fmtInt(c.moreReaches)} more`); }
   L.push("", c.files.length ? "When you have looked at it: `skein changes --reviewed` starts again from here." : "Skein compares with the last time you said you had looked.", "");

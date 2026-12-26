@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
-import { finishReview, noteFile } from "./changes.js";
+import { finishReview, noteFile, saveReview } from "./changes.js";
 import { walkWorkspace, readText, type WalkResult } from "../intake/walk.js";
 import { extractZip } from "../intake/zip.js";
 import { GraphStore } from "../graph/store.js";
@@ -14,8 +14,8 @@ import { resolveAll, type FileRecord, type ResolveStats } from "../resolve/index
 import { collectFacts, libraryWallCounts } from "../facts/index.js";
 import { collectLibraryUsage, projectAbout } from "../facts/libraries.js";
 import { attachDocs } from "../adapters/docs.js";
-import { isSecretFile } from "../domain/classify.js";
-import { CALLED_HERE } from "./query.js";
+import { countLines, isSecretFile } from "../domain/classify.js";
+import { CALLED_HERE, HAS_DEFAULT } from "./query.js";
 import { detectBridges, type BridgeStats } from "../bridges/index.js";
 import { collectEntryExit } from "../facts/entries.js";
 import { contentHash } from "../domain/ids.js";
@@ -65,6 +65,12 @@ export async function indexWorkspace(input: string, opts: IndexOptions = {}): Pr
   try { return await indexWorkspaceRun(input, opts, extracted); } finally { await extracted.cleanup?.().catch(() => {}); }
 }
 
+/** Does this line go on without the setting: `get("X", 1)`, `env.X || 1`, `env.X ?? 1`, `ENV["X"] or 1`? */
+function hasFallback(text: string | undefined, line: number, key: string): boolean {
+  let at = 0; for (let i = 1; i < line && at >= 0; i++) at = (text ?? "").indexOf("\n", at) + 1 || -1; if (!text || at < 0) return false;
+  const l = text.slice(at, at + 2000).split("\n")[0]!; const k = l.indexOf(key); return k >= 0 && /^["'`]?\s{0,8}(?:,(?!\s*\))|[)\]]?\s{0,8}(?:\|\||\?\?|\?:|or\b))/.test(l.slice(k + key.length));
+}
+
 async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: { cleanup?: () => Promise<void> }): Promise<IndexReport> {
   const started = performance.now();
   const progress = opts.onProgress ?? (() => {});
@@ -90,6 +96,8 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
   for (const s of walk.skipped) limitations.push(`skipped ${s.relPath}: ${s.reason}`);
   if (walk.files.length === 0) limitations.push("no readable files were found in this folder");
 
+  let keepReview: ReturnType<typeof saveReview> | null = null;
+  if (opts.reset && await fs.stat(indexFile).catch(() => null)) { const old = await GraphStore.open(indexFile).catch(() => null); if (old) { try { if (old.getMeta("root") === root) keepReview = saveReview(old); } finally { old.close(); } } }
   let store = await GraphStore.open(indexFile, { reset: opts.reset ?? false });
   // An index built for another folder (moved, or shipped inside a cloned repository) is not reused: unchanged-file rows
   // would otherwise be trusted as they are. One that records no folder at all is treated the same way (a planted index
@@ -138,7 +146,7 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
   }
   try {
     store.invalidateInputFingerprint();
-    store.setMeta("root", root);
+    store.setMeta("root", root); keepReview?.(store);
     store.setMeta("indexed_at", new Date().toISOString());
     pruneRemoved(store, walk);
     progress("building structure");
@@ -162,6 +170,7 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
         store.clearFileContents(f.relPath);
         store.dropParseCache(f.relPath);
         store.upsertFile(f.relPath, "skipped", f.language, f.size, 0);
+        noteFile(store, f.relPath, "unreadable", null);
         binarySkipped.push(f.relPath);
         continue;
       }
@@ -170,6 +179,7 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
         store.dropParseCache(f.relPath);
         store.addFailure({ path: f.relPath, severity: "skipped", reason: read.skip, line: null });
         store.upsertFile(f.relPath, "skipped", f.language, f.size, 0);
+        noteFile(store, f.relPath, "unreadable", null);
         continue;
       }
       const text = read.text;
@@ -185,7 +195,7 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
       const cachedResult = typeof cache === "object" ? cache.value as AdapterResult | { crashed: string } : undefined;
       const changed = opts.reset || previous !== hash || cache === "stale";
       const make = adapters[f.language];
-      const lineCount = text.length === 0 ? 0 : text.split("\n").length;
+      const lineCount = countLines(text);
       if (!make) {
         if (changed) store.upsertFile(f.relPath, hash, f.language, f.size, lineCount);
         const fn = store.getNode(fileNodeId(f.relPath));
@@ -203,11 +213,12 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
           await adapter.init();
           try {
             result = adapter.parse(f.relPath, text);
-            if (!isSecretFile(f.relPath)) attachDocs(result, text);
+            if (isSecretFile(f.relPath)) { for (const n of result.nodes) if (n.meta) delete n.meta.literal; } else attachDocs(result, text);
           } catch (e) {
             crashed = (e as Error).message;
           }
-          store.putParseCache(f.relPath, hash, code, crashed === null ? result! : { crashed });
+          // what a file of keys was parsed into quotes its strings: it is never kept
+          if (isSecretFile(f.relPath)) store.dropParseCache(f.relPath); else store.putParseCache(f.relPath, hash, code, crashed === null ? result! : { crashed });
         }
         if (crashed !== null) {
           store.clearFileContents(f.relPath);
@@ -261,7 +272,7 @@ async function indexWorkspaceRun(input: string, opts: IndexOptions, extracted: {
       // identifiers built at runtime: never matched, listed so the user knows which links could not be checked (D7)
       for (const d of bridges.dynamic) store.addFact({ category: "dynamic_identifiers", key: `${d.kind} ${d.role} (${d.framework})`, value: `${d.text}  (${d.unit})`, path: d.file, line: d.line });
       // keys read but defined in no .env / compose / Kubernetes / CI / Dockerfile of the project: required from outside
-      for (const c of bridges.unmatchedConsumers) if (c.kind === "config") store.addFact({ category: "config_undefined", key: `${c.identifier}`, value: `read by ${c.unit} (${c.framework}); defined nowhere in the project`, path: c.file, line: c.line });
+      for (const c of bridges.unmatchedConsumers) if (c.kind === "config") store.addFact({ category: "config_undefined", key: `${c.identifier}`, value: `read by ${c.unit} (${c.framework}); defined nowhere in the project${hasFallback(texts.get(c.file), c.line, c.identifier) ? HAS_DEFAULT : ""}`, path: c.file, line: c.line });
       for (const c of bridges.unmatchedConsumers) if (c.kind === "db") store.addFact({ category: "database_tables", key: `${c.identifier}`, value: `used by ${c.unit} (${c.framework}); no definition found in the project`, path: c.file, line: c.line });
       for (const c of bridges.unmatchedConsumers) if (c.kind !== "config" && c.kind !== "db") store.addFact(c.outbound
         ? { category: "exit_points", key: `outbound HTTP to ${c.outbound}`, value: `${c.method ? c.method + " " : ""}${c.url ?? c.identifier}  (${c.unit})`, path: c.file, line: c.line }

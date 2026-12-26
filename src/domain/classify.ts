@@ -176,6 +176,9 @@ export function shebangLanguage(firstLine: string): Language | null {
   return null;
 }
 
+/** Lines of text as people count them: the newline that ends the last line does not start another. */
+export const countLines = (text: string): number => (text.length === 0 ? 0 : text.split("\n").length - (text.endsWith("\n") ? 1 : 0));
+
 /**
  * Files whose text is never returned, whatever their language: keys, tokens and passwords. A prompt-injected agent could
  * otherwise index a folder holding them and ask for the "source" of `id_rsa` or `.env`.
@@ -186,5 +189,6 @@ export function isSecretFile(relPath: string): boolean {
     || /^id_(rsa|dsa|ecdsa|ed25519)(_sk)?(\..*)?$/.test(base)
     || /\.(pem|key|p12|pfx|jks|keystore|ppk|gpg|asc|kdbx)$/.test(base)
     || [".npmrc", ".pypirc", ".netrc", "_netrc", ".pgpass", ".git-credentials", ".htpasswd", ".dockercfg", "known_hosts", "authorized_keys"].includes(base)
-    || /^\.?credentials(\..*)?$/.test(base);
+    || /^\.?credentials(\..*)?$/.test(base)
+    || /^\.?secrets?\.(ya?ml|json|toml|ini|cfg|conf|properties|txt)$/.test(base) || /^service[-_]?account[^/]*\.json$/.test(base);
 }

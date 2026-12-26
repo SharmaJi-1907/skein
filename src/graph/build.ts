@@ -72,12 +72,16 @@ export function insertUnits(store: GraphStore, relPath: string, language: string
   }
   // Parents first: sort by qualified-name depth.
   const nodes = [...result.nodes].sort((a, b) => a.qualifiedName.split(".").length - b.qualifiedName.split(".").length);
+  // one node, several definitions (a Python property and its setter): the last one gives the node its place, all give their lines
+  const parts = new Map<string, [number, number][]>();
+  for (const n of nodes) { const id = unitNodeId(relPath, n.kind, n.qualifiedName); const l = parts.get(id); if (l) l.push([n.startLine, n.endLine]); else parts.set(id, [[n.startLine, n.endLine]]); }
   for (const n of nodes) {
     const id = unitNodeId(relPath, n.kind, n.qualifiedName);
     ids.set(n.qualifiedName, id);
     const parentId = n.parentQualifiedName ? (ids.get(n.parentQualifiedName) ?? fid) : fid;
     const g: GraphNode = { id, kind: n.kind, name: n.name, qualifiedName: n.qualifiedName, language: language as GraphNode["language"],
       anchor: { path: relPath, startLine: n.startLine, endLine: n.endLine }, parentId, isWall: false, isOwnCode: true };
+    const all = parts.get(id)!; if (all.length > 1) n.meta = { ...(n.meta ?? {}), parts: all };
     if (n.meta && Object.keys(n.meta).length) g.meta = n.meta;
     store.insertNode(g);
     store.insertEdge(contains(parentId, id, relPath, n.startLine));

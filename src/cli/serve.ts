@@ -53,13 +53,13 @@ export async function viewerApi(abs: string, p: string, q: (k: string) => string
         if (!r) throw new ApiError("not_found", "that part of the project is not in the index any more", 404);
         return r;
       }
-      case "guide.reviewed": return setReviewed(store);
+      case "guide.reviewed": { const seen = (body as { seen?: unknown } | null)?.seen; return setReviewed(store, typeof seen === "string" ? seen : undefined); }
       case "layout.save": {
         const b = body as { level?: unknown; positions?: unknown } | null;
         if (!b || typeof b.level !== "number" || !Array.isArray(b.positions)) throw new ApiError("bad_request", "expected { level, positions }");
         return saveViewLayout(store, b.level, b.positions as [string, number, number, number][]);
       }
-      case "impact": return impactReport(store, q("node") ?? "", (q("direction") as "backward" | "forward") ?? "backward", Number(q("depth") ?? 12));
+      case "impact": if (!["backward", "forward", undefined].includes(q("direction") || undefined)) throw new ApiError("bad_request", "direction must be backward or forward"); return impactReport(store, q("node") ?? "", (q("direction") as "backward" | "forward") ?? "backward", Number(q("depth") ?? 12));
       case "node": return await nodeDetail(store, await sourceRoot(store, abs), q("id") ?? "", q("source") === "1");
       case "find": return findSymbol(store, q("q") ?? "", (q("kind") || undefined) as never, Math.min(200, num("limit") ?? 50));
       case "facts": return { facts: groupedFacts(store), failures: store.listFailures() };
@@ -92,6 +92,7 @@ export async function serveViewer(root: string, opts: { port: number; open: bool
     const send = (status: number, headers: Record<string, string>, body: string | Buffer) => { res.writeHead(status, { ...common, ...headers }); res.end(body); };
     try {
       if (!allowedHosts.has(req.headers.host ?? "")) { send(421, { "content-type": "text/plain" }, "wrong host"); return; }
+      if (!URL.canParse(req.url ?? "/", "http://127.0.0.1")) throw new ApiError("bad_request", "not a valid address");
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
       if (url.pathname.startsWith("/api/")) {
         if (req.method !== "GET" && req.method !== "POST") { send(405, {}, ""); return; }

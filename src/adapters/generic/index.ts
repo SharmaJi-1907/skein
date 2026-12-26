@@ -1,3 +1,4 @@
+import { countLines } from "../../domain/classify.js";
 import { Parser, loadGrammar, type SyntaxNode } from "../grammar.js";
 import { emptyResult, type Adapter, type AdapterResult, type LocalNode, type RawArg, type RawReference, type UnitBody } from "../contract.js";
 import { buildUnitBody, findUnitNode, type BodySpec } from "./body.js";
@@ -36,7 +37,7 @@ export class GenericAdapter implements Adapter {
   }
 
   parse(relPath: string, text: string): AdapterResult {
-    const lineCount = text.length === 0 ? 0 : text.split("\n").length;
+    const lineCount = countLines(text);
     const result = emptyResult(this.spec.language, lineCount);
     if (text.trim().length === 0) return result;
     const dot = relPath.lastIndexOf(".");
@@ -1026,7 +1027,7 @@ class FileWalker {
 
   private pushNode(n: LocalNode): void {
     const prev = this.nodesByQn.get(n.qualifiedName);
-    if (prev) { prev.endLine = Math.max(prev.endLine, n.endLine); return; } // getter/setter pairs, overloads, declaration merging
+    if (prev) { if (n.startLine > prev.endLine + 1) { const m = (prev.meta ??= {}); m.parts = [...((m.parts as [number, number][] | undefined) ?? [[prev.startLine, prev.endLine]]), [n.startLine, n.endLine]]; } prev.endLine = Math.max(prev.endLine, n.endLine); return; } // getter/setter pairs, overloads, declaration merging
     this.nodesByQn.set(n.qualifiedName, n);
     this.out.nodes.push(n);
   }
