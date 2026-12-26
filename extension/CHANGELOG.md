@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- A second look for the simple map: **Town map**. Your code is one district, code made by others is another one, and links are streets on the ground. Switch between **Blocks** and **Town map** at the top left; Skein remembers your choice for every panel.
+- In a small panel the search box shares a row with the buttons.
+
 ## 0.4.1
 
 - "What changed" tells for sure who used code that was removed, also when a whole Python file is gone, when another function has the same name, and for shared values. It no longer mixes up names that only look alike.

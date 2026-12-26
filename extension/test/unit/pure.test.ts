@@ -54,6 +54,9 @@ describe("webview protocol", () => {
     expect((parseViewerMessage({ type: "ready", error: "x".repeat(500), message: "m".repeat(5000) }) as { error: string; message: string }).message.length).toBe(500);
     expect(parseViewerMessage({ type: "open", path: "a/b.py", line: 3.7 })).toEqual({ type: "open", path: "a/b.py", line: 3 });
     expect(parseViewerMessage({ type: "open", path: "a\0b", line: 1 })).toBeNull();
+    expect(parseViewerMessage({ type: "look", look: "town", x: 1 })).toEqual({ type: "look", look: "town" });
+    expect(parseViewerMessage({ type: "look", look: "\"><script>" })).toBeNull();
+    expect(buildWebviewHtml("<html>\n<body>\n</body>", { csp: "", styleUri: "", scriptUri: "", look: "town" })).toContain('<body data-look="town">');
     expect(parseViewerMessage({ type: "api", id: 1, path: "view", params: { scope: "overview" } })).toMatchObject({ type: "api", id: 1, path: "view" });
     expect(parseViewerMessage({ type: "api", id: "1", path: "view" })).toBeNull();
     expect(parseViewerMessage({ type: "api", id: 1, path: "exec" })).toBeNull();

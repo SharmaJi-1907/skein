@@ -1,6 +1,6 @@
 {
   "name": "skein-code",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "See how your code is connected. Local, offline, no AI. One graph of a multi-language project, with an impact query, served to agents over MCP and to humans in a 3D viewer.",
   "license": "MIT",
   "repository": {

@@ -188,6 +188,16 @@ test("webview: every api path answers through the host, with errors coded", asyn
   metrics.apiPaths = "meta find node impact(backward, forward) facts facts.md view(file, symbols) layout.save + errors";
 }, true);
 
+test("webview: the chosen look is kept for the next panel, and the town map starts in this editor", async () => {
+  const r = root("py"); await openAt("robot/util.py", 1);
+  const reopen = async (look: string) => {
+    await api.panels.get(r)!.receive({ type: "look", look }); api.panels.get(r)!.panel.dispose(); await waitFor("the panel closed", () => !api.panels.get(r), 10_000); const from = api.trace.length;
+    await vscode.commands.executeCommand("skein.openGraph"); const p = await waitFor("a new panel", () => api.panels.get(r), 10_000); assert(p.panel.webview.html.includes(`<body data-look="${look}">`), `the new panel does not start as ${look}`);
+    await waitFor(`the map in the ${look} look`, () => api.trace.slice(from).find((t) => t.dir === "in" && t.root === r && (t.m as { type: string; path?: string }).path === "guide"), 60_000); assert(p.failed === null, `the viewer failed: ${p.failed}`);
+  };
+  await reopen("town"); await reopen("blocks");
+}, true);
+
 test("webview: open goes to the file and line; paths outside the folder are refused", async () => {
   const p = api.panels.get(root("py"))!;
   await p.receive({ type: "open", path: "robot/main.py", line: 15 });

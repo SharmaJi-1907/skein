@@ -86,7 +86,7 @@ export async function serveViewer(root: string, opts: { port: number; open: bool
 
   let allowedHosts = new Set<string>();
   let allowedOrigins = new Set<string>();
-  const types: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".wasm": "application/wasm" };
+  const types: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".wasm": "application/wasm", ".woff2": "font/woff2" };
   const common = { "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" };
   const server = http.createServer(async (req, res) => {
     const send = (status: number, headers: Record<string, string>, body: string | Buffer) => { res.writeHead(status, { ...common, ...headers }); res.end(body); };

@@ -1,8 +1,8 @@
 # Skein — Project State
 
-**As of:** 2026-12-26 — version 0.4.1 (engine, extension and `server.json` share one number), being tested by the owner.
+**As of:** 2026-12-26 — version 0.5.0 (engine, extension and `server.json` share one number), being tested by the owner.
 **Repository:** https://github.com/SharmaJi-1907/skein
-**Read with:** `README.md` (what it is, install), `OPERATION_MANUAL.md` (run, test, extend), `decisions.md` (D1–D30), `docs/level3.md`, `docs/adding-a-language.md`.
+**Read with:** `README.md` (what it is, install), `OPERATION_MANUAL.md` (run, test, extend), `decisions.md` (D1–D31), `docs/level3.md`, `docs/adding-a-language.md`.
 
 ---
 
@@ -16,10 +16,10 @@ Skein builds one graph of a multi-language workspace and answers *what breaks if
 | Levels | Level 1 (project) and Level 2 (one file) as 3D views; **Level 3** (inside one function: parameters, locals, steps, branches, loops, exits, data reads and writes, calls per step, recursion) computed on demand and cached in the same store (D26). |
 | Cross-service links | HTTP routes for about 30 server frameworks with prefix composition, ~25 HTTP clients, ROS 1/2 topics, services and actions with launch remappings, MQTT, Kafka, AMQP, Redis, NATS, Socket.IO, config and environment keys, database tables. Always `probable`; third-party hosts never match own routes (D27). |
 | Dispatch | Base and interface methods link to their overrides (D25), so impact of an implementation reaches callers through the interface. |
-| Front doors | CLI, MCP server (12 tools, capped results, actionable errors), 3D viewer (Files / Symbols / file / Level 3, context menu, pin, hide, focus, expand in place, class fields), VS Code extension (also Cursor and Antigravity). |
+| Front doors | CLI, MCP server (12 tools, capped results, actionable errors), simple map in two looks, Blocks and Town map (D31), 3D viewer (Files / Symbols / file / Level 3, context menu, pin, hide, focus, expand in place, class fields), VS Code extension (also Cursor and Antigravity). |
 | Speed | Parse cache plus a no-change fast path: an unchanged Django (532k lines) re-index takes about 1 s; cold Django about 40 s. Results proven identical to the uncached build on 70 fixtures and 4 large corpora. |
 | Safety | Security audit with 9 fixes (symlinked index paths, planted indexes, cross-site requests to the viewer, zip bombs, setup/uninstall touching only Skein's files, credentials in git remotes, runtime path search), a second audit with 10 more (D28: planted index with no root row, recursive-view hang, overlapping stored zip entries, linear-time route/topic matching and single-pass text scans against hostile input, MCP source text withheld for secret files and refused for home/credential folders, extension engine and Node paths from user settings only, Codex TOML edits that keep comments and refuse forms they cannot rewrite), no-network tests across every fixture, the MCP server, the viewer server and the extension bundle. |
-| Tests | 484 engine tests in 56 files, run on every push by GitHub Actions, 22 extension unit tests, extension integration suites run in real VS Code, Cursor and Antigravity. Golden graphs and a tripwire per language. |
+| Tests | 487 engine tests in 57 files, run on every push by GitHub Actions, 22 extension unit tests, extension integration suites run in real VS Code, Cursor and Antigravity. Golden graphs and a tripwire per language. |
 
 ## 2. How it was verified
 
@@ -40,9 +40,9 @@ Skein builds one graph of a multi-language workspace and answers *what breaks if
 ## 4. Next steps
 
 **Before a public release**
-1. The owner tests 0.4.1 completely.
+1. The owner tests 0.5.0 completely.
 2. Publishing: npm `skein-code`, VS Code Marketplace and Open VSX, MCP registry (`io.github.SharmaJi-1907/skein`).
-3. Check on Windows and macOS, and 0.4.1 in VS Code itself.
+3. Check on Windows and macOS, and 0.5.0 in VS Code itself.
 4. Development tools only, not shipped: `npm audit` still reports vitest 3 and packages under `@vscode/vsce`; vitest needs a major upgrade.
 
 **Next features and improvements**

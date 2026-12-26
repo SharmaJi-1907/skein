@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import type { Engine } from "./engine.js";
 import { EngineError } from "./engine.js";
 import type { FolderState } from "./folders.js";
-import { buildWebviewHtml, parseViewerMessage, planApi, resolveInside, webviewCsp, type ViewerMessage } from "./protocol.js";
+import { asLook, buildWebviewHtml, parseViewerMessage, planApi, resolveInside, webviewCsp, type ViewerMessage } from "./protocol.js";
 
 /**
  * Hosts the viewer bundle (media/) in a webview: one panel per workspace folder. Every message from the webview is
@@ -44,7 +44,7 @@ export class GraphPanel {
       host.log("the graph view did not start within 20 s (no ready message from the viewer)");
       void vscode.window.showWarningMessage("Skein: the graph view did not start in this window. This usually means WebGL is unavailable (for example with GPU acceleration turned off). CodeLens, the Impact view and all commands still work.", "Show Log").then((p) => { if (p) void vscode.commands.executeCommand("skein.showOutput"); });
     }, 20_000);
-    wv.html = buildWebviewHtml(template, { csp: webviewCsp(wv.cspSource), styleUri: wv.asWebviewUri(vscode.Uri.joinPath(media, "style.css")).toString(), scriptUri: wv.asWebviewUri(vscode.Uri.joinPath(media, "app.js")).toString() });
+    wv.html = buildWebviewHtml(template, { csp: webviewCsp(wv.cspSource), styleUri: wv.asWebviewUri(vscode.Uri.joinPath(media, "style.css")).toString(), scriptUri: wv.asWebviewUri(vscode.Uri.joinPath(media, "app.js")).toString(), look: asLook(ctx.globalState.get("look")) });
   }
 
   get visible(): boolean { return !this.disposed && this.panel.visible; }
@@ -77,6 +77,7 @@ export class GraphPanel {
         return;
       }
       case "open": return this.open(m);
+      case "look": await this.ctx.globalState.update("look", m.look); return;
       case "api": return this.api(m);
     }
   }
