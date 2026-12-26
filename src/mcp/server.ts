@@ -21,7 +21,7 @@ function isParsedLanguage(language: string): boolean {
  * No network, no telemetry, nothing leaves the machine. stdout is the protocol channel; logs go to stderr.
  */
 
-const VERSION = "0.4.0";
+const VERSION = "0.4.1";
 
 /** Folders under the home folder that hold credentials, not code. */
 const SECRET_FOLDERS = [".ssh", ".aws", ".gnupg", path.join(".config", "gcloud"), ".kube", ".docker", ".azure", path.join(".config", "gh")];
@@ -232,7 +232,7 @@ export function createServer(): McpServer {
     title: "View slice", description: "The exact nodes and edges the Skein viewer draws at Level 1 (project), Level 2 (one file) or Level 3 (the inside of one function: parameters, locals, steps, branches, loops, exits, control flow, reads/writes of locals, calls per step). Useful to describe what the user is looking at. Optional `scope` returns the viewer's compact slices (overview, symbols, file); those are meant for the viewer and run to megabytes on a large project. `guide` answers in simple words: use guide.ask \"changes\" after editing code to see what changed and what it can break, and guide.ask \"card\" to explain a file, class or function to someone who did not write it.",
     inputSchema: GetViewInput.shape,
   }, async (args) => withIndex(args.root, async (store) => {
-    if (args.personReviewed) return { ...setReviewed(store), coverage: { status: "complete", limitations: [] } };
+    if (args.personReviewed) return { ...setReviewed(store, args.seen), coverage: { status: "complete", limitations: [] } };
     if (args.guide) {
       const r = guide(store, CODE_LANGUAGES, args.guide); if (!r) throw new ToolFailure("not_found", `${args.guide.ref ?? args.guide.show ?? "that"} is not in the index`, "use f:<path>, or n:<node id> from find_symbol");
       return { ...r, coverage: { status: "complete", limitations: ["calls that could not be followed are not in this view; get_project_facts category coverage has the totals"] } };

@@ -331,6 +331,8 @@ export function listBridges(store: GraphStore, kind?: string, framework?: string
 
 /** Ends the value of a route fact whose caller is in the project: an entry point, but not an unmatched side. */
 export const CALLED_HERE = "  [also called in this project]";
+/** Ends the fact of a setting that the code can do without. */
+export const HAS_DEFAULT = "; the code has its own default for it";
 
 /** Bridge sides with no partner (entry/exit facts written by the bridge stage) and identifiers built at runtime. */
 export function bridgeSides(store: GraphStore, kind?: string, which: "unmatched" | "dynamic" = "unmatched") {
@@ -378,7 +380,8 @@ export async function level3Slice(store: GraphStore, root: string, unitId: strin
   const { adapterFor } = await import("./index.js");
   const adapter = adapterFor(unit.language);
   let text: string | null = null;
-  if (adapter?.parseUnit) { await adapter.init(); text = await readWorkspaceFile(root, unit.anchor.path); if (text !== null) text = text.replace(/^\uFEFF/, ""); }
+  if (isSecretFile(unit.anchor.path)) limitations.push(`steps not returned: ${unit.anchor.path} looks like a file of keys or credentials`);
+  else if (adapter?.parseUnit) { await adapter.init(); text = await readWorkspaceFile(root, unit.anchor.path); if (text !== null) text = text.replace(/^\uFEFF/, ""); }
   // the unit's lines come from the index: parsing an edited file with them would chart (and cache) the wrong code
   const indexed = store.getFileHash(unit.anchor.path);
   const stale = text !== null && indexed !== null && contentHash(text) !== indexed;

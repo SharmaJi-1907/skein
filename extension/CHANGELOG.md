@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+
+- "What changed" tells for sure who used code that was removed, also when a whole Python file is gone, when another function has the same name, and for shared values. It no longer mixes up names that only look alike.
+- "I have looked at this" clears only what the list showed; a rebuilt index keeps the point of comparison.
+- "What could break?" on a file marks the functions inside other files. "See it step by step" opens the steps. Functions inside functions can be opened.
+- Guesses from names say so everywhere. Files that could not be read say so.
+- Values in credential files are never stored.
+
 ## 0.4.0
 
 - The panel opens on a simple 3D map for people who did not write the code: a few labelled blocks at a time, each explained in plain words, with a tour, "What could break?" and "What changed". The full graph is under **… → Expert view**.

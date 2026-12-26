@@ -101,7 +101,7 @@ export function planApi(root: string, p: ApiPath, q: Record<string, string>, bod
       const guide: Record<string, string> = { ask }; for (const k of ["ref", "show", "impactOf"] as const) if (q[k]) guide[k] = q[k].slice(0, 4096);
       return { kind: "tool", tool: "get_view", args: { root, guide } };
     }
-    case "guide.reviewed": return { kind: "tool", tool: "get_view", args: { root, personReviewed: true } };
+    case "guide.reviewed": { const seen = (body as { seen?: unknown } | null | undefined)?.seen; return { kind: "tool", tool: "get_view", args: { root, personReviewed: true, ...(typeof seen === "string" ? { seen: seen.slice(0, 64) } : {}) } }; }
     case "layout.save": {
       const b = body as { level?: unknown; positions?: unknown } | null | undefined;
       if (!b || typeof b !== "object" || typeof b.level !== "number" || !Number.isInteger(b.level) || b.level < 1 || b.level > 3 || !Array.isArray(b.positions) || b.positions.length > MAX_POSITIONS)

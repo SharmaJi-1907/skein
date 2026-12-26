@@ -59,17 +59,18 @@ export async function runCli(argv: string[]): Promise<number> {
   const { cmd, positional, flags } = parse(argv);
   const out = (s: string) => process.stdout.write(s + "\n");
   const err = (s: string) => process.stderr.write(s + "\n");
-  if ((cmd === undefined && flags.version) || cmd === "-v") { out("skein 0.4.0"); return 0; }
+  if ((cmd === undefined && flags.version) || cmd === "-v") { out("skein 0.4.1"); return 0; }
   if (cmd === "-h") { out(HELP); return 0; }
   if (cmd === "help" && positional[0] && commandHelp(positional[0])) { out(commandHelp(positional[0])!); return 0; }
   if (cmd !== undefined && cmd !== "help" && (flags.help || positional.includes("-h"))) {
     const h = commandHelp(cmd); if (h) { out(h); return 0; }
   }
+  const wrong = cmd === undefined ? null : badFlags(cmd, flags); if (wrong) { err(wrong); return 2; }
   const usage = (c: string) => { err(commandHelp(c) ?? `usage: skein ${c}`); return 2; };
   try {
     switch (cmd) {
       case undefined: case "help": out(HELP); return 0;
-      case "version": out("skein 0.4.0"); return 0;
+      case "version": out("skein 0.4.1"); return 0;
       case "index": {
         const target = positional[0] ?? ".";
         const rep = await indexWorkspace(target, flags.json ? { reset: !!flags.reset } : { reset: !!flags.reset, onProgress: (m) => { err(`  ${m}`); } });
@@ -98,6 +99,8 @@ export async function runCli(argv: string[]): Promise<number> {
         const isRoot = async (p: string) => { const st = await fs.stat(path.resolve(p)).catch(() => null); return !!st && (st.isDirectory() || /\.zip$/i.test(p)); };
         const name = positional.length > 1 ? positional[0] : positional[0] !== undefined && !(await isRoot(positional[0])) ? positional[0] : undefined;
         const root = name === undefined ? positional[0] ?? "." : positional[1] ?? ".";
+        // written like a path but nothing is there: say so before reading some other folder
+        if (name !== undefined && positional.length === 1 && /^(\.{0,2}\/|~)/.test(name) && !(await fs.stat(path.resolve(name)).catch(() => null))) { err(`path not found: ${path.resolve(name)}`); return 1; }
         await indexWorkspace(root, { onProgress: (m) => { err(`  ${m}`); } });
         const store = await openIndex(root);
         try {
@@ -233,14 +236,28 @@ function resolveId(store: Awaited<ReturnType<typeof openIndex>>, q: string): str
   return matches[0]!.id;
 }
 
+const WITH_VALUE = ["client", "port", "depth", "kind", "limit", "min", "framework"];
+/** What is wrong with the options, in words; null when nothing is. A mistyped option must not look as if it worked. */
+function badFlags(cmd: string, flags: Record<string, string | boolean>): string | null {
+  const usage = HELP.split("\n").filter((l) => l.startsWith(`  skein ${cmd} `)).join(" "); if (!usage) return null;
+  const known = new Set([...[...usage.matchAll(/--([a-z-]+)/g)].map((m) => m[1]!), "help", ...(["setup", "uninstall"].includes(cmd) ? ["json"] : [])]);
+  for (const [k, v] of Object.entries(flags)) {
+    if (!known.has(k)) return `unknown option --${k}; skein ${cmd} --help lists them`;
+    if (WITH_VALUE.includes(k) && (v === true || v === "")) return `--${k} needs a value`;
+    if (!WITH_VALUE.includes(k) && v !== true) return `--${k} takes no value`;
+  }
+  return null;
+}
+
 function parse(argv: string[]): { cmd: string | undefined; positional: string[]; flags: Record<string, string | boolean> } {
   const flags: Record<string, string | boolean> = {}; const positional: string[] = [];
   let cmd: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a.startsWith("--")) {
-      const key = a.slice(2); const next = argv[i + 1];
-      if (next !== undefined && !next.startsWith("--") && ["client", "port", "depth", "kind", "limit", "min", "framework"].includes(key)) { flags[key] = next; i++; }
+      const eq = a.indexOf("="); const key = a.slice(2, eq < 0 ? undefined : eq); const next = argv[i + 1];
+      if (eq > 0) flags[key] = a.slice(eq + 1);
+      else if (next !== undefined && !next.startsWith("--") && WITH_VALUE.includes(key)) { flags[key] = next; i++; }
       else if (a === "--") { positional.push(...argv.slice(i + 1)); break; }
       else flags[key] = true;
     } else if (cmd === undefined) cmd = a;

@@ -7,6 +7,9 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { h, clear } from "./dom.js";
 
+/** A sentence where there is little room: a guess from a name says that it is one. */
+export const told = (s) => (s.from === "name" && s.text ? `Probably: ${/^[A-Z][A-Z]/.test(s.text) ? s.text : s.text[0].toLowerCase() + s.text.slice(1)}` : s.text);
+
 const W = 11, D = 8, STEP_X = 18, STEP_Z = 21, PER_COLUMN = 5;
 const calm = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)") ?? { matches: true };
 const ease = (t) => 1 - Math.pow(1 - t, 3);
@@ -88,7 +91,7 @@ export class GuideScene {
     } else { top = tall(n.size); add(new RoundedBoxGeometry(W * 0.82, top, D * 0.86, 3, Math.min(0.5, top / 3)), mat(col), top / 2); }
     if (n.start) { const flag = mat(new THREE.Color(this.theme.entry)); add(new THREE.CylinderGeometry(0.12, 0.12, 5, 8), flag, top + 2.5, -W / 2 + 1.4, -D / 2 + 1.4); const f = add(new THREE.ConeGeometry(1.1, 2.6, 4), flag, top + 4.3, -W / 2 + 2.7, -D / 2 + 1.4); f.rotation.z = -Math.PI / 2; }
     if (out) g.scale.setScalar(0.82);
-    const say = n.say.text; const badge = (cls, text) => h("span.g-badge." + cls, null, text);
+    const say = told(n.say); const badge = (cls, text) => h("span.g-badge." + cls, null, text);
     const label = h("button.g-label.k-" + n.kind + (out ? ".out" : ""), { type: "button", title: say, "aria-label": `${n.name}. ${say}`, onclick: (e) => { this.cb.select(n.ref); if (e.detail === 2) this.cb.open(n.ref); }, onkeydown: (e) => { if (e.key === "Enter" && this.selected === n.ref) { e.preventDefault(); this.cb.open(n.ref); } }, onpointerenter: () => this.setHover(n.ref), onpointerleave: () => this.setHover(null) },
       h("span.g-name", null, ...breakable(n.name)), h("span.g-badges", null, n.start ? badge("start", "starts here") : null, n.changed ? badge("changed", n.kind === "folder" || n.kind === "more" ? `${n.changed} changed` : "changed") : null, n.affected ? badge("affected", n.kind === "folder" || n.kind === "more" ? `${n.affected} could break` : "could break") : null), h("span.g-sub", null, say));
     this.labels.append(label); this.world.add(g); this.blocks.set(n.ref, { n, g, mats, x: p.x, z: p.z, top: top * g.scale.x + (n.start ? 3 : 0), label, out, half: { x: (n.kind === "library" ? D * 0.5 : W * 0.5) * g.scale.x, z: D * 0.5 * g.scale.x } });

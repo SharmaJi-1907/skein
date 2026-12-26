@@ -5,7 +5,7 @@ import { api, hostScope, inWebview, onHost, postOpen, prefs } from "./api.js";
 import { h, $, clear, fmtInt } from "./dom.js";
 import { icon } from "./icons.js";
 import { applyThemeClass, readTheme } from "./theme.js";
-import { GuideScene } from "./guide-scene.js";
+import { told, GuideScene } from "./guide-scene.js";
 
 const G = { map: null, card: null, view: "card", history: [], tour: null, step: 0, impact: null, changes: null, seq: 0, active: true };
 let scene = null; let root, el = {}; let toExpert = () => {};
@@ -81,7 +81,7 @@ async function load(at, { show = null, push = true, how = null, impactOf = null,
   const n = ++G.seq; const m = await ask(viaFind ? { ask: "find", show, impactOf } : { ask: "map", ref: at, show, impactOf }); if (!m || n !== G.seq) return false;
   const before = G.map; if (push && before && before.at !== m.at) G.history.push({ at: before.at, show: scene?.selected ?? null }); G.map = m; el.over.hidden = true; const same = before?.at === m.at;
   if (scene) { scene.origin = impactOf; scene.show(m, { keep: same, from: how }); scene.setMode(impactOf ? "impact" : G.view === "changes" ? "changes" : null); } else flat(m);
-  crumbs(); legend(m); count(m.changedTotal); if (m.select) await select(m.select, { keepImpact: true }); else if (G.view !== "changes") await card(m.at);
+  crumbs(); legend(m); count(m.changedTotal); if (m.select) await select(m.select, { keepImpact: true }); else if (G.view !== "changes") await card(viaFind && show ? show : m.at);
   for (const t of m.notes) if (!impactOf) note(t, null, 5000); return true;
 }
 /** Go to wherever a reference is shown, and select it. */
@@ -93,7 +93,7 @@ export async function select(ref, { keepImpact = false } = {}) {
 async function open(ref) {
   const n = G.map?.nodes.find((x) => x.ref === ref); if (!n) { await find(ref); return; }
   if (!n.canOpen || ref === G.map.at) { if (n.kind === "document" || n.kind === "code") return; note(n.kind === "library" ? "Libraries are made by others, so Skein does not go inside them." : "There is nothing smaller inside this one.", null, 3000); return; }
-  G.impact = null; note(null); await scene?.dive(ref); await load(ref, { how: "in" });
+  const keyboard = el.stage.contains(document.activeElement); G.impact = null; note(null); await scene?.dive(ref); await load(ref, { how: "in" }); if (keyboard) el.panel.focus({ preventScroll: true });
 }
 function back() { G.impact = null; note(null); const p = G.history.pop(); if (p) load(p.at, { show: p.show, push: false, how: "out" }); else if (G.map?.at) load("", { push: false, how: "out" }); }
 async function refresh() { if (!G.map) { await openGuide({ quiet: true }); return; } const sel = scene?.selected; if (!(await load(G.map.at, { show: sel, push: false, impactOf: G.impact }))) await load("", { push: false }); if (G.view === "changes") showChanges(true); }
@@ -111,13 +111,13 @@ async function search() {
   if (!list.length) el.results.append(h("p", null, "Nothing has that name. Try a shorter part of it.")); el.results.hidden = false;
 }
 /** Without 3D: the same blocks as a plain list. */
-function flat(m) { clear(el.labels).append(...m.nodes.map((n) => h("button.g-card", { type: "button", onclick: () => select(n.ref), ondblclick: () => open(n.ref) }, h("small", null, KIND_WORD[n.kind]), h("b", null, n.name), h("span", null, n.say.text)))); }
+function flat(m) { clear(el.labels).append(...m.nodes.map((n) => h("button.g-card", { type: "button", onclick: () => select(n.ref), ondblclick: () => open(n.ref) }, h("small", null, KIND_WORD[n.kind]), h("b", null, n.name), n.start ? h("span.g-badge.start", null, "starts here") : null, n.changed ? h("span.g-badge.changed", null, "changed") : null, n.affected ? h("span.g-badge.affected", null, "could break") : null, h("span", null, told(n.say))))); }
 
 // ---------- the explanation
 async function card(ref) { G.view = "card"; if (scene && !G.impact) scene.setMode(null); const n = ++G.cardSeq || (G.cardSeq = 1); const c = await ask({ ask: "card", ref }); if (!c || n !== G.cardSeq || G.view !== "card") return; G.card = c; renderCard(c); }
 const item = (i) => h("li", null, i.ref ? h("button.link", { type: "button", onclick: () => find(i.ref) }, i.name) : h("b", null, i.name), i.sure ? null : h("small.maybe", { title: "Skein is not completely sure about this link" }, "probably"), i.note ? h("span", null, i.note) : null);
 function section(title, items, more, open) { return h("details.g-sec", open ? { open: true } : null, h("summary", null, title, h("small", null, fmtInt(items.length + more))), h("ul", null, ...items.map(item), more > 0 ? h("li.muted", null, `and ${fmtInt(more)} more`) : null)); }
-function copy(text, btn) { const ok = () => { const t = btn.lastChild.textContent; btn.lastChild.textContent = "Copied. Paste it into your AI chat"; setTimeout(() => { btn.lastChild.textContent = t; }, 2600); }; const old = () => { const a = h("textarea", { style: { position: "fixed", opacity: "0" } }); a.value = text; document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); ok(); }; if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, old); else old(); }
+function copy(text, btn) { const ok = () => { const t = (btn.dataset.label ??= btn.lastChild.textContent); btn.lastChild.textContent = "Copied. Paste it into your AI chat"; clearTimeout(btn.copied); btn.copied = setTimeout(() => { btn.lastChild.textContent = t; }, 2600); }; const old = () => { const a = h("textarea", { style: { position: "fixed", opacity: "0" } }); a.value = text; document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); ok(); }; if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(ok, old); else old(); }
 const act = (cls, ic, t, fn, title) => h("button" + cls, { type: "button", title: title ?? t, onclick: fn }, icon(ic), h("span", null, t));
 function renderCard(c) {
   const here = G.map?.at === c.ref; const code = h("div.g-code", { hidden: true }); const P = clear(el.panel); P.scrollTop = 0;
@@ -131,7 +131,7 @@ function renderCard(c) {
     c.risk ? h("section.g-risk." + c.risk.level, null, h("h2", null, "If you change this"), h("p", null, c.risk.text), c.risk.tests ? h("p", null, c.risk.tests) : null, c.risk.items.length ? h("details", null, h("summary", null, "Show the list"), h("ul", null, ...c.risk.items.map(item), c.risk.more > 0 ? h("li.muted", null, `and ${fmtInt(c.risk.more)} more`) : null)) : null) : null,
     ...c.sections.map((s, i) => section(s.title, s.items, s.more, i < 2 || s.items.length <= 5)),
     c.unsure.length ? h("section.g-unsure", null, h("h2", null, "What Skein could not tell"), ...c.unsure.map((u) => h("p", null, u))) : null,
-    c.steps ? h("p.muted", null, h("button.link", { type: "button", onclick: () => toExpert({ unit: c.steps }) }, "See it step by step"), " (for experts)") : null);
+    c.steps ? h("p.muted", null, h("button.link", { type: "button", onclick: () => toExpert({ unit: { id: c.steps, name: c.title, path: c.source?.path } }) }, "See it step by step"), " (for experts)") : null);
 }
 async function source(c, box, btn) {
   if (!box.hidden) { box.hidden = true; btn.lastChild.textContent = "Show the code"; return; } let d; try { d = await api("node", { id: c.source.id, source: 1 }); } catch (e) { fail(e); return; }
@@ -163,10 +163,13 @@ async function showChanges(fresh = false) {
   for (const f of c.files) P.append(h("details.g-sec.g-file", c.files.length <= 6 ? { open: true } : null, h("summary", null, h("span", null, f.path), h("small." + f.change, null, WORD[f.change])), h("ul", null, f.ref ? h("li", null, link(f.ref, "Show this file"), h("span", null, (f.size || "Only blank lines or settings that are not shown") + (f.approximate ? " (about)" : ""))) : null, ...f.units.slice(0, 30).map((u) => h("li", null, link(u.ref, u.name), h("span", null, u.text + (u.reach ? `. ${fmtInt(u.reach)} other ${u.reach === 1 ? "place" : "places"} could be affected` : "")))), f.units.length > 30 ? h("li.muted", null, `and ${fmtInt(f.units.length - 30)} more`) : null)));
   if (c.moreFiles) P.append(h("p.muted", null, `and ${fmtInt(c.moreFiles)} more files`));
 }
-async function reviewed() { try { await api("guide.reviewed", {}, {}); } catch (e) { fail(e); return; } G.view = "card"; await load(G.map.at, { push: false }); note("Noted. The next list starts from now.", null, 3500); }
+async function reviewed() {
+  let r; try { r = await api("guide.reviewed", {}, { seen: G.changes?.version }); } catch (e) { fail(e); return; }
+  if (r.stale) { await load(G.map?.at ?? "", { push: false }); await showChanges(true); note("More code changed after this list was made. Please look at the new list.", null, 6000); return; }
+  G.view = "card"; await load(G.map.at, { push: false }); note("Noted. The next list starts from now.", null, 3500); }
 
 // ---------- the tour
-async function startTour() { const t = await ask({ ask: "tour" }); if (!t) return; if (G.impact) endImpact(false); G.tour = t.steps; G.step = 0; el.stage.classList.add("touring"); showStep(); }
+async function startTour() { const t = await ask({ ask: "tour" }); if (!t?.steps.length) return; if (G.impact) endImpact(false); G.tour = t.steps; G.step = 0; el.stage.classList.add("touring"); showStep(); }
 function step(d) { if (!G.tour) return; const n = G.step + d; if (n < 0) return; if (n >= G.tour.length) { endTour(); return; } G.step = n; showStep(); }
 async function showStep() {
   const s = G.tour[G.step]; const last = G.step === G.tour.length - 1; clear(el.tour).append(h("small", null, `${G.step + 1} of ${G.tour.length}`), h("h2", null, s.title), h("p", null, s.text), h("div", null, h("button.quiet", { type: "button", onclick: endTour }, "Close"), h("span.fill"), h("button", { type: "button", disabled: G.step === 0, onclick: () => step(-1) }, "Back"), h("button.primary", { type: "button", onclick: () => step(1) }, last ? "Done" : "Next"))); el.tour.hidden = false;

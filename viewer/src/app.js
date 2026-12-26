@@ -10,7 +10,7 @@ const show = (name) => { document.body.classList.toggle("in-guide", name === "gu
 
 async function openExpert(o = {}) {
   leaveGuide(); show("expert"); expert ??= import("./main.js"); await expert;
-  const b = document.getElementById("guide-btn"); b.hidden = false; b.onclick = toGuide; if (o.unit) window.__skein.showUnit(o.unit);
+  const b = document.getElementById("guide-btn"); b.hidden = false; b.onclick = toGuide; if (o.unit) window.__skein.openUnit(o.unit);
 }
 async function toGuide(first) { show("guide"); if (!window.__guide) startGuide({ expert: openExpert }); await openGuide(first instanceof Event ? { quiet: true } : first); }
 window.__skeinExpert = openExpert; // for headless checks

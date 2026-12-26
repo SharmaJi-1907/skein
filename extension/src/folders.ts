@@ -58,6 +58,7 @@ export class FolderState {
   private async indexOnce(engine: Engine, ui: IndexUi, opts: { reason: string; visible: boolean }): Promise<IndexReport | null> {
     const cts = new vscode.CancellationTokenSource(); this.cancel = cts;
     const t0 = Date.now();
+    const read = [...this.changedFiles]; // a file saved while this run reads the others waits for the next one
     ui.busy(this, "indexing");
     try {
       const rep = await vscode.window.withProgress({ location: opts.visible ? vscode.ProgressLocation.Notification : vscode.ProgressLocation.Window, title: `Skein: indexing ${this.name}`, cancellable: opts.visible }, async (_p, token) => {
@@ -68,7 +69,7 @@ export class FolderState {
       });
       this.report = rep; this.indexedAt = new Date().toISOString();
       this.counts = { nodes: rep.counts.nodes, edges: rep.counts.edges };
-      this.generation++; this.changedFiles.clear();
+      this.generation++; for (const f of read) this.changedFiles.delete(f);
       ui.log(`indexed ${this.root} (${opts.reason}): ${rep.counts.files} files, ${rep.counts.nodes} nodes, ${rep.counts.edges} edges in ${rep.durationMs} ms (${rep.counts.parsed} parsed, ${rep.counts.reused} unchanged; ${Date.now() - t0} ms end to end)`);
       ui.indexed(this, rep);
       return rep;

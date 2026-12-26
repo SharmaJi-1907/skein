@@ -1,6 +1,6 @@
 # Skein — Project State
 
-**As of:** 2026-12-26 — version 0.4.0 (engine, extension and `server.json` share one number), being tested by the owner.
+**As of:** 2026-12-26 — version 0.4.1 (engine, extension and `server.json` share one number), being tested by the owner.
 **Repository:** https://github.com/SharmaJi-1907/skein
 **Read with:** `README.md` (what it is, install), `OPERATION_MANUAL.md` (run, test, extend), `decisions.md` (D1–D30), `docs/level3.md`, `docs/adding-a-language.md`.
 
@@ -19,7 +19,7 @@ Skein builds one graph of a multi-language workspace and answers *what breaks if
 | Front doors | CLI, MCP server (12 tools, capped results, actionable errors), 3D viewer (Files / Symbols / file / Level 3, context menu, pin, hide, focus, expand in place, class fields), VS Code extension (also Cursor and Antigravity). |
 | Speed | Parse cache plus a no-change fast path: an unchanged Django (532k lines) re-index takes about 1 s; cold Django about 40 s. Results proven identical to the uncached build on 70 fixtures and 4 large corpora. |
 | Safety | Security audit with 9 fixes (symlinked index paths, planted indexes, cross-site requests to the viewer, zip bombs, setup/uninstall touching only Skein's files, credentials in git remotes, runtime path search), a second audit with 10 more (D28: planted index with no root row, recursive-view hang, overlapping stored zip entries, linear-time route/topic matching and single-pass text scans against hostile input, MCP source text withheld for secret files and refused for home/credential folders, extension engine and Node paths from user settings only, Codex TOML edits that keep comments and refuse forms they cannot rewrite), no-network tests across every fixture, the MCP server, the viewer server and the extension bundle. |
-| Tests | 461 engine tests in 54 files, run on every push by GitHub Actions, 22 extension unit tests, extension integration suites run in real VS Code, Cursor and Antigravity. Golden graphs and a tripwire per language. |
+| Tests | 484 engine tests in 56 files, run on every push by GitHub Actions, 22 extension unit tests, extension integration suites run in real VS Code, Cursor and Antigravity. Golden graphs and a tripwire per language. |
 
 ## 2. How it was verified
 
@@ -34,15 +34,15 @@ Skein builds one graph of a multi-language workspace and answers *what breaks if
 - Changing one file still re-resolves every link (about 18 s on Django, 40 s on 1.7M lines of C); very large trees (10M+ lines) need about 3 GB of memory.
 - HTTP calls built from a configured base URL, routes defined only in OpenAPI, DRF routers and gin `Match` routes are not linked.
 - Level 3: shell variables, Rust `match`/`if let` bindings, Python `match` captures and Kotlin `when (val …)` are not listed as locals; a C macro has parameters only.
-- Viewer: a drag in flat mode is not saved; the `end` pill has no edge; some arm labels are generic ("catch").
+- Viewer: the `end` pill has no edge.
 - Not verified: real GPU frame rate, Windows and macOS, whether Antigravity's agent lists Skein through the extension.
 
 ## 4. Next steps
 
 **Before a public release**
-1. The owner tests 0.4.0 completely.
+1. The owner tests 0.4.1 completely.
 2. Publishing: npm `skein-code`, VS Code Marketplace and Open VSX, MCP registry (`io.github.SharmaJi-1907/skein`).
-3. Check on Windows and macOS, and 0.4.0 in VS Code itself.
+3. Check on Windows and macOS, and 0.4.1 in VS Code itself.
 4. Development tools only, not shipped: `npm audit` still reports vitest 3 and packages under `@vscode/vsce`; vitest needs a major upgrade.
 
 **Next features and improvements**

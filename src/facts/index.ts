@@ -1,3 +1,4 @@
+import { countLines } from "../domain/classify.js";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import type { GraphStore } from "../graph/store.js";
@@ -57,7 +58,7 @@ export async function collectFacts(store: GraphStore, walk: WalkResult, files: M
   add("size", "files", String(walk.stats.files));
   add("size", "folders", String(walk.stats.folders));
   add("size", "bytes", String(walk.stats.bytes));
-  const lineCountOf = (relPath: string): number => { const r = files.get(relPath); if (r) return r.result.lineCount; const t = texts.get(relPath); return t === undefined || t.length === 0 ? 0 : t.split("\n").length; };
+  const lineCountOf = (relPath: string): number => { const r = files.get(relPath); if (r) return r.result.lineCount; const t = texts.get(relPath); return t === undefined ? 0 : countLines(t); };
   let lines = 0; for (const f of walk.files) lines += lineCountOf(f.relPath);
   add("size", "lines_of_code", String(lines));
   // Library walls: every library_wall node of the graph, the same set the viewer draws and counts — wall folders found
