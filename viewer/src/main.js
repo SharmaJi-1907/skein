@@ -149,9 +149,9 @@ function renderStepPanel(node, row, flow) {
 function viewKey() { return `view:${S.scope}:${S.folder ?? ""}:${S.scope === "file" ? (S.file?.path ?? S.file?.id ?? "") : ""}`; }
 function loadViewEdits() {
   const v = prefs.get(viewKey(), null) ?? {};
-  return { hidden: new Set(v.hidden ?? []), pinned: new Set(v.pinned ?? []), collapsed: new Set(v.collapsed ?? []), expanded: new Set(v.expanded ?? []) };
+  return { hidden: new Set(v.hidden ?? []), pinned: new Set(v.pinned ?? []), collapsed: new Set(v.collapsed ?? []), expanded: new Set(v.expanded ?? []), flat: new Map(v.flat ?? []) };
 }
-function saveViewEdits() { const v = S.view; prefs.set(viewKey(), { hidden: [...v.hidden], pinned: [...v.pinned], collapsed: [...v.collapsed], expanded: [...v.expanded] }); }
+function saveViewEdits() { const v = S.view; prefs.set(viewKey(), { hidden: [...v.hidden], pinned: [...v.pinned], collapsed: [...v.collapsed], expanded: [...v.expanded], flat: [...v.flat] }); }
 function viewEdited() { const v = S.view; return !!v && (v.hidden.size + v.pinned.size + v.collapsed.size + v.expanded.size) > 0; }
 
 // ---------- loading a scope ----------
@@ -224,6 +224,8 @@ function startLayout(fit, t0) {
   const G = S.G;
   if (S.freshLayout) { G.saved = null; S.freshLayout = false; } // Reset view: lay out again from scratch
   const LI = buildLayoutInput(G, S.dims);
+  // flat mode: the places of dragged nodes are kept with the view's edits (the shared layout table holds the 3D ones)
+  if (S.dims === 2 && S.view) for (const [id, p] of S.view.flat) { const k = LI.simIdx[G.index.get(id) ?? -1] ?? -1; if (k >= 0) { LI.L.pos[k * 3] = p[0]; LI.L.pos[k * 3 + 1] = p[1]; LI.L.hasPos[k] = 1; } }
   // pinned nodes keep their saved place; the rest of the layout settles around them
   if (S.view?.pinned.size) { LI.L.fixed = new Uint8Array(LI.L.n); for (const id of S.view.pinned) { const i = G.index.get(id); if (i !== undefined && LI.simIdx[i] >= 0 && LI.L.hasPos[LI.simIdx[i]]) LI.L.fixed[LI.simIdx[i]] = 1; } }
   S.LI = LI; S.pos = new Float32Array(G.n * 3); S.room = null;
@@ -614,7 +616,7 @@ function simNodeOf(i) { const LI = S.LI; if (!LI) return -1; const k = LI.simIdx
 function togglePin(i, on) {
   const j = simNodeOf(i); if (j < 0) return;
   const id = S.G.id[j], pinned = on ?? !S.view.pinned.has(id);
-  if (pinned) S.view.pinned.add(id); else S.view.pinned.delete(id);
+  if (pinned) S.view.pinned.add(id); else { S.view.pinned.delete(id); S.view.flat.delete(id); }
   saveViewEdits(); renderStatus();
   if (on === undefined) toast(pinned ? `Pinned ${S.G.name[j]}: it stays where it is. Drag it to move it.` : `Unpinned ${S.G.name[j]}: the layout may move it next time.`);
   if (S.selected === i && S.tab === "node") renderNodeTab();
@@ -703,7 +705,7 @@ addEventListener("pointermove", (e) => {
 addEventListener("pointerup", () => {
   if (!drag) return;
   const d = drag; drag = null; scene.controls.enabled = true; canvas.style.cursor = "";
-  if (d.moved) { computeSpacing(); applyStyle(); togglePin(d.i, true); saveLayout(true); toast(`Moved and pinned ${S.G.name[simNodeOf(d.i)] ?? ""}. P unpins; Reset view undoes it.`); }
+  if (d.moved) { computeSpacing(); applyStyle(); if (S.dims === 2) { const j = simNodeOf(d.i); if (j >= 0) S.view.flat.set(S.G.id[j], [round(S.pos[j * 3]), round(S.pos[j * 3 + 1])]); } togglePin(d.i, true); saveLayout(true); toast(`Moved and pinned ${S.G.name[simNodeOf(d.i)] ?? ""}. P unpins; Reset view undoes it.`); }
 });
 function moveNodeTo(i, e) {
   const G = S.G, LI = S.LI; if (!S.simPos) return;

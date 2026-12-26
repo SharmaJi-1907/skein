@@ -333,6 +333,13 @@ class BodyBuilder {
     return firstLine(len > 0 ? n.text.slice(0, len) : n.text);
   }
 
+  /** With several handlers "catch" does not tell them apart: the clause's own header (`except ValueError`, `catch (IOException e)`). */
+  private handlerLabel(h: Arm): string {
+    const body = Array.isArray(h.body) ? h.body[0] : h.body, clause = body?.parent;
+    const text = clause && body ? firstLine(clause.text.slice(0, body.startIndex - clause.startIndex)).replace(/\s*(\{|:|=>|then)\s*$/, "").trim() : "";
+    return text || h.label || "catch";
+  }
+
   /** `outer:` / `'outer` / `outer@` → "outer". Jumps: the label they name; statements and loops: the label they carry. */
   private labelOf(n: SyntaxNode, jump: boolean): string | null {
     if (this.s.labelOf) return this.s.labelOf(n, jump);
@@ -475,10 +482,11 @@ class BodyBuilder {
         const elseNode = rule.else ? fieldOf(n, rule.else) : null;
         if (elseNode) bodyOuts = this.armBody(elseNode, bodyOuts.map((p) => ({ ...p, label: p.from === i ? "body" : "else" })));
         const o: Out[] = [...bodyOuts];
-        for (const h of rule.handlers(n)) {
+        const handlers = rule.handlers(n);
+        for (const h of handlers) {
           if (this.s.blockScoped) this.push();
           if (h.binds) for (const nm of this.s.patternNames(h.binds)) { const v = this.bindLocal(nm, "catch"); this.access(i, v, "w"); }
-          o.push(...this.armBody(h.body, [{ from: i, label: h.label || "catch" }]));
+          o.push(...this.armBody(h.body, [{ from: i, label: handlers.length > 1 ? this.handlerLabel(h) : h.label || "catch" }]));
           if (this.s.blockScoped) this.pop();
         }
         const fin = rule.finally ? fieldOf(n, rule.finally) : null;

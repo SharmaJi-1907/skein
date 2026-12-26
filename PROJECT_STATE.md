@@ -34,7 +34,7 @@ Skein builds one graph of a multi-language workspace and answers *what breaks if
 - Changing one file still re-resolves every link (about 18 s on Django, 40 s on 1.7M lines of C); very large trees (10M+ lines) need about 3 GB of memory.
 - HTTP calls built from a configured base URL, routes defined only in OpenAPI, DRF routers and gin `Match` routes are not linked.
 - Level 3: shell variables, Rust `match`/`if let` bindings, Python `match` captures and Kotlin `when (val …)` are not listed as locals; a C macro has parameters only.
-- Viewer: a drag in flat mode is not saved; the `end` pill has no edge; some arm labels are generic ("catch").
+- Viewer: the `end` pill has no edge.
 - Not verified: real GPU frame rate, Windows and macOS, whether Antigravity's agent lists Skein through the extension.
 
 ## 4. Next steps
