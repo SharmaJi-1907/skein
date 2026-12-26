@@ -17,6 +17,8 @@ It runs on your machine. Nothing is uploaded. It contains no AI. Every edge is m
 
 ![The simple view: a project as labelled blocks, with an explanation beside them](images/screenshots/guide-map.png)
 
+![The same view as a town map: one part chosen, with streets to what it uses and from what uses it](images/screenshots/guide-town.png)
+
 ## Install in your editor (easiest)
 
 1. Get `skein-vscode.vsix`. It is not in the editor marketplaces yet: build it with `npm install && npm run build && cd extension && npm install && npm run package`.
@@ -28,7 +30,7 @@ It runs on your machine. Nothing is uploaded. It contains no AI. Every edge is m
 Requires Node.js 22.5+ (it uses the built-in SQLite module). Nothing else: no Python, no compiler, no database.
 
 ```bash
-npm pack && npm install -g ./skein-code-0.4.1.tgz   # from a checkout of this repository; not on npm yet
+npm pack && npm install -g ./skein-code-0.5.0.tgz   # from a checkout of this repository; not on npm yet
 skein index path/to/project     # writes path/to/project/.skein/index.db (set SKEIN_INDEX_DIR to keep it elsewhere)
 skein explain path/to/project   # the project in plain words: parts, libraries, how it starts, what to read first
 skein explain some_name path/to/project   # one file, class, function or library in plain words
@@ -61,6 +63,7 @@ node scripts/skein.mjs setup --yes          # registers the MCP server in your a
 The first screen of the viewer (and of the editor extension) is made for people who did not write the code:
 
 - **A 3D map, a few blocks at a time.** The project's parts, then the files in a part, the functions in a file, and what surrounds one function. Taller means more code, an arrow means "uses", a flag marks where the program starts. Double-click goes inside, **Back** comes out.
+- **Two looks of the same map.** The buttons at the top left switch between **Blocks**, a 3D model you can turn, and **Town map**, a flat map where your code is one district, code made by others is another, and links are streets. Skein remembers your choice.
 - **Every block explained** in the side panel: what it is, what goes in and comes out, what it uses, who uses it. A sentence is a comment from the code, a fact from the graph, or a guess from the name that says "judging by its name".
 - **What could break?** colours everything that relies on the chosen block, on any level of the map.
 - **What changed** lists what is different since you last pressed *I have looked at this*: new, changed and removed functions, changed inputs, code that still uses something removed, and untouched code that uses what changed. It works whoever made the edit, you or an AI.

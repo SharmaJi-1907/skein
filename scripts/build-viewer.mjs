@@ -2,7 +2,7 @@
 // The layout worker is bundled first and inlined as a string; the app starts it from a Blob URL, so the webview only
 // needs `worker-src blob:` and no extra file or localResourceRoots entry.
 import { build } from "esbuild";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
@@ -23,5 +23,6 @@ await build({
   logLevel: "warning",
 });
 copyFileSync(join(src, "index.html"), join(dist, "index.html"));
-copyFileSync(join(src, "style.css"), join(dist, "style.css"));
+writeFileSync(join(dist, "style.css"), readFileSync(join(src, "style.css"), "utf8") + readFileSync(join(src, "town.css"), "utf8"));
+cpSync(join(src, "fonts"), join(dist, "fonts"), { recursive: true }); // with their licences
 console.log("viewer built → viewer/dist");

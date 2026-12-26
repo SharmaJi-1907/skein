@@ -21,7 +21,7 @@ function isParsedLanguage(language: string): boolean {
  * No network, no telemetry, nothing leaves the machine. stdout is the protocol channel; logs go to stderr.
  */
 
-const VERSION = "0.4.1";
+const VERSION = "0.5.0";
 
 /** Folders under the home folder that hold credentials, not code. */
 const SECRET_FOLDERS = [".ssh", ".aws", ".gnupg", path.join(".config", "gcloud"), ".kube", ".docker", ".azure", path.join(".config", "gh")];

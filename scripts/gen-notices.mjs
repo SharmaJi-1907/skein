@@ -64,6 +64,8 @@ packages; do not edit by hand.
 - **Engine and extension:** the production dependencies of \`package.json\` and everything they depend on. The VS Code
   extension bundles the same code into one file.
 - **Viewer:** \`three\` is bundled into \`viewer/dist/app.js\`.
+- **Fonts:** Overpass and Atkinson Hyperlegible Next (Latin, variable; from the @fontsource-variable packages 6.0.0) are in
+  \`viewer/dist/fonts\`, unchanged, each with its licence.
 - **Grammars:** prebuilt tree-sitter grammars (WebAssembly) are vendored in \`grammars/\`. \`grammars/manifest.json\` records
   the package, version, licence and sha256 of each file, and Skein checks the hash before loading. Nothing is downloaded
   at runtime.
@@ -85,5 +87,6 @@ for (const r of rows) {
   md += `\n### ${r.name}@${r.version} (${r.license})\n\n`;
   md += t ? "```\n" + t + "\n```\n" : `No licence file is included in the package; its package.json declares ${r.license}.\n`;
 }
+for (const [name, file] of [["Overpass", "overpass"], ["Atkinson Hyperlegible Next", "atkinson-hyperlegible-next"]]) md += `\n### ${name}, font (OFL-1.1)\n\n\`\`\`\n${readFileSync(join(root, "viewer", "src", "fonts", `${file}-OFL.txt`), "utf8").trim()}\n\`\`\`\n`;
 writeFileSync(join(root, "THIRD_PARTY_NOTICES.md"), md);
 console.log(`wrote THIRD_PARTY_NOTICES.md (${rows.length} packages${missing.length ? `; no licence file in: ${missing.join(", ")}` : ""}${unknown.length ? `; UNKNOWN licence: ${unknown.join(", ")}` : ""})`);

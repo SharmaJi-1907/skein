@@ -48,6 +48,9 @@ export async function api(path, params = {}, body = undefined) {
 
 /** Tell the host to open a file at a line (webview only). */
 export function postOpen(path, line) { vscode?.postMessage({ type: "open", path, line: line || 1 }); }
+/** How the guide looks, "blocks" or "town". The browser keeps it itself; the editor keeps it for all its panels. */
+export const savedLook = () => { const q = new URLSearchParams(location.search).get("look"); const v = q ?? (vscode ? document.body.dataset.look : prefs.get("look", null)); return v === "town" ? "town" : "blocks"; };
+export function saveLook(look) { if (vscode) { document.body.dataset.look = look; vscode.postMessage({ type: "look", look }); } else prefs.set("look", look); }
 /** `extra` is `{ error, message }` when the viewer cannot start (for example no WebGL), so the host can explain it. */
 export function postReady(extra) { vscode?.postMessage(extra ? { type: "ready", ...extra } : { type: "ready" }); }
 

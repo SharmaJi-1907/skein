@@ -36,8 +36,8 @@ export function arrange(nodes, links) {
   return pos;
 }
 
-/** Long names wrap at their own joints: after / . _ - and before a capital. */
-const breakable = (s) => s.split(/(?<=[/._-])|(?<=[a-z])(?=[A-Z])/).flatMap((x, i) => (i ? [document.createElement("wbr"), x] : [x]));
+/** Long names wrap at their own joints: after / - and a single _, before the ending and before a capital. */
+export const breakable = (s) => s.split(/(?<=[/-])|(?=\.\w)|(?<=[A-Za-z0-9]_)(?=[A-Za-z0-9])|(?<=[a-z])(?=[A-Z])/).flatMap((x, i) => (i ? [document.createElement("wbr"), x] : [x]));
 
 export class GuideScene {
   /** cb: { select(ref), open(ref), hover(ref | null) } */
@@ -56,6 +56,7 @@ export class GuideScene {
     this.size = new ResizeObserver(() => this.resize()); this.size.observe(canvas.parentElement); this.resize();
     const loop = (t) => { if (!this.alive) return; requestAnimationFrame(loop); if (this.canvas.offsetParent) this.tick(t); }; requestAnimationFrame(loop);
   }
+  dispose() { this.alive = false; this.size.disconnect(); this.controls.dispose(); this.clearWorld(); this.renderer.dispose(); this.renderer.forceContextLoss(); }
   resize() { const r = this.canvas.parentElement.getBoundingClientRect(); if (!r.width || !r.height) return; this.renderer.setPixelRatio(Math.min(2, devicePixelRatio)); this.renderer.setSize(r.width, r.height, false); this.camera.aspect = r.width / r.height; this.camera.updateProjectionMatrix(); this.w = r.width; this.h = r.height; this.dirty = true; if (this.auto) this.fit(false); }
   setTheme(t) { this.theme = t; this.sky.intensity = t.dark ? 1.5 : 2.3; this.sun.intensity = t.dark ? 1.9 : 2.0; if (this.map) this.show(this.map, { keep: true }); }
   color(n) { const k = this.theme.kinds; const g = this.theme.guide; return { folder: g.folder, file: k.file, document: this.theme.muted, class: k.class, function: g.function, code: k.module_code ?? g.function, library: k.library_wall, more: this.theme.muted }[n.kind] ?? k.file; }
