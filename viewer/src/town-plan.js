@@ -60,3 +60,9 @@ export function rounded(pts, r = 2) {
   }
   out.push(pts[pts.length - 1]); return out;
 }
+
+/** The same guide map without code made by others. What was selected there is no longer selected. */
+export function withoutLibraries(map) {
+  const gone = new Set(map.nodes.filter((n) => n.place === "library").map((n) => n.ref)); if (!gone.size) return map;
+  return { ...map, nodes: map.nodes.filter((n) => !gone.has(n.ref)), links: map.links.filter((l) => !gone.has(l.from) && !gone.has(l.to)), select: gone.has(map.select) ? null : map.select };
+}

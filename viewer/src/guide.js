@@ -1,14 +1,15 @@
 // The guide: the screen for people who did not write the code. A few big blocks at a time, one simple explanation beside
 // them, and three questions answered: what is this, what could break, what changed. The engine writes every sentence
 // (src/application/guide.ts); this file only shows them. Project text reaches the page through dom.js only.
-import { api, hostScope, inWebview, onHost, postOpen, prefs, saveLook, savedLook } from "./api.js";
+import { api, hostScope, inWebview, onHost, postOpen, prefs, saveLibraries, saveLook, savedLibraries, savedLook } from "./api.js";
 import { h, $, clear, fmtInt } from "./dom.js";
 import { icon } from "./icons.js";
 import { applyThemeClass, readTheme } from "./theme.js";
 import { told, GuideScene } from "./guide-scene.js";
 import { TownScene } from "./town-scene.js";
+import { withoutLibraries } from "./town-plan.js";
 
-const G = { map: null, card: null, view: "card", history: [], tour: null, step: 0, impact: null, changes: null, seq: 0, active: true, look: "blocks" };
+const G = { map: null, full: null, libraries: true, card: null, view: "card", history: [], tour: null, step: 0, impact: null, changes: null, seq: 0, active: true, look: "blocks" };
 /** The two looks of the same map. The person chooses; everything they say is the same. */
 const LOOKS = [["blocks", "cube", "Blocks", "Blocks: a 3D model you can turn"], ["town", "map", "Town map", "Town map: a flat map with streets"]];
 const town = () => G.look === "town";
@@ -18,14 +19,14 @@ const say = (s) => (s.from === "name" ? `Judging by its name: ${s.text[0].toLowe
 const stop = (t) => (/[.!?…]$/.test(t) ? t : t + ".");
 
 export function startGuide(o) {
-  toExpert = o.expert; root = $("#guide"); G.look = savedLook(); build(); dress(); theme(); hostScope("guide"); draw();
+  toExpert = o.expert; root = $("#guide"); G.look = savedLook(); G.libraries = savedLibraries(); build(); dress(); theme(); hostScope("guide"); draw();
   new MutationObserver(theme).observe(document.body, { attributes: true, attributeFilter: ["class"] }); matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", theme);
   addEventListener("keydown", keys);
   onHost("focus", (m) => { if (typeof m.nodeId === "string") find(`n:${m.nodeId}`); });
   onHost("impact", async (m) => { if (typeof m.nodeId === "string" && await find(`n:${m.nodeId}`)) showImpact(); });
   onHost("reload", () => refresh());
   onHost("reveal", (m) => { if (typeof m.path === "string") follow(m.path, Number(m.line) || 1); });
-  window.__guide = { G, get scene() { return scene; }, setLook, find, open, select, showImpact, showChanges, startTour };
+  window.__guide = { G, get scene() { return scene; }, setLook, setLibraries, find, open, select, showImpact, showChanges, startTour };
 }
 export async function openGuide(first) {
   G.active = true; if (G.map) { scene?.resize(); return; }
@@ -40,7 +41,14 @@ function draw() {
   try { if (!document.createElement("canvas").getContext("webgl2")) throw new Error("no WebGL 2"); scene = new (town() ? TownScene : GuideScene)(el.canvas, el.labels, { select, open }); scene.setTheme(readTheme()); }
   catch { scene = null; el.stage.classList.add("flat"); }
 }
-function dress() { root.classList.toggle("town", town()); for (const b of el.look.children) b.setAttribute("aria-pressed", String(b.dataset.look === G.look)); }
+function dress() { root.classList.toggle("town", town()); for (const b of el.look.children) b.setAttribute("aria-pressed", String(b.dataset.look === G.look)); el.libs.setAttribute("aria-pressed", String(G.libraries)); el.libs.title = G.libraries ? "Hide the libraries: show only this project's own code" : "Show the libraries this project uses"; el.libs.setAttribute("aria-label", "Libraries"); }
+/** Libraries are code made by others: with them hidden, the picture holds this project's own code only. */
+function setLibraries(on) {
+  if (on === G.libraries) return; G.libraries = on; saveLibraries(on); dress(); if (!G.full) return; const chosen = scene?.selected ?? null; const before = G.map; G.map = on ? G.full : withoutLibraries(G.full); const kept = chosen && G.map.nodes.some((n) => n.ref === chosen) ? chosen : null;
+  if (scene) { scene.show(G.map); scene.setMode(G.impact ? "impact" : G.view === "changes" && G.changes?.files.length ? "changes" : null); if (kept) scene.select(kept); scene.fit?.(false); } else flat(G.map);
+  legend(G.map); if (chosen && !kept && G.view === "card") card(G.map.at);
+  if (!on && before.nodes.length === G.map.nodes.length) note("This place uses no libraries.", null, 3000);
+}
 /** The other look, at the same place with the same part selected and the same question open. */
 function setLook(look) {
   if (look === G.look || !LOOKS.some(([k]) => k === look)) return; G.look = look; saveLook(look); const chosen = scene?.selected ?? null; dress();
@@ -62,7 +70,8 @@ function build() {
   el.stage = h("div.g-stage", null, h("div.g-view", null, el.canvas, el.labels), el.note, el.legend, h("div.g-zoom", null, b("", null, "+", () => scene?.zoom(0.75), "Closer"), b("", null, "−", () => scene?.zoom(1.33), "Further away"), b(".fit", "fit", "", () => scene?.fit(), "Show everything (Z)")), el.follow, el.tour, el.over);
   el.panel = h("aside.g-panel", { "aria-label": "Explanation", tabindex: "-1" });
   el.look = h("div.g-look", { role: "group", "aria-label": "How the map looks" }, ...LOOKS.map(([k, ic, t, title]) => { const x = b("", ic, t, () => setLook(k), title); x.dataset.look = k; return x; }));
-  clear(root).append(h("header.g-bar", null, el.look, el.back, el.crumbs, h("div.g-find", null, icon("search"), el.input, el.results), h("div.g-acts", null, b("", "inside", "Tour", () => startTour(), "A short walk through this project"), el.changed, b(".quiet", "more", "", (e) => { e.stopPropagation(); menu(el.menu.hidden); }, "More"), el.menu)), h("div.g-main", null, el.stage, el.panel));
+  el.libs = b(".g-libs", "library", "Libraries", () => setLibraries(!G.libraries));
+  clear(root).append(h("header.g-bar", null, el.look, el.libs, el.back, el.crumbs, h("div.g-find", null, icon("search"), el.input, el.results), h("div.g-acts", null, b("", "inside", "Tour", () => startTour(), "A short walk through this project"), el.changed, b(".quiet", "more", "", (e) => { e.stopPropagation(); menu(el.menu.hidden); }, "More"), el.menu)), h("div.g-main", null, el.stage, el.panel));
   let timer = 0; el.input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 140); }); el.input.addEventListener("keydown", (e) => { if (e.key === "Escape") { el.input.value = ""; el.results.hidden = true; el.input.blur(); } if (e.key === "Enter") el.results.querySelector("button")?.click(); if (e.key === "ArrowDown") { e.preventDefault(); el.results.querySelector("button")?.focus(); } e.stopPropagation(); });
   el.results.addEventListener("keydown", (e) => { const s = document.activeElement; if (e.key === "ArrowDown") { e.preventDefault(); s.nextElementSibling?.focus(); } if (e.key === "ArrowUp") { e.preventDefault(); (s.previousElementSibling ?? el.input).focus(); } if (e.key === "Escape") { el.results.hidden = true; el.input.focus(); } e.stopPropagation(); });
   document.addEventListener("mousedown", (e) => { if (!el.results.hidden && !e.target.closest?.(".g-find")) el.results.hidden = true; if (!el.menu.hidden && !e.target.closest?.(".g-acts")) menu(false); });
@@ -95,8 +104,8 @@ async function reread() {
 }
 /** Open a map. show: the block to select there. */
 async function load(at, { show = null, push = true, how = null, impactOf = null, viaFind = false } = {}) {
-  const n = ++G.seq; const m = await ask(viaFind ? { ask: "find", show, impactOf } : { ask: "map", ref: at, show, impactOf }); if (!m || n !== G.seq) return false;
-  const before = G.map; if (push && before && before.at !== m.at) G.history.push({ at: before.at, show: scene?.selected ?? null }); G.map = m; el.over.hidden = true; const same = before?.at === m.at;
+  const n = ++G.seq; let m = await ask(viaFind ? { ask: "find", show, impactOf } : { ask: "map", ref: at, show, impactOf }); if (!m || n !== G.seq) return false;
+  const before = G.map; if (push && before && before.at !== m.at) G.history.push({ at: before.at, show: scene?.selected ?? null }); G.full = m; if (!G.libraries) m = withoutLibraries(m); G.map = m; el.over.hidden = true; const same = before?.at === m.at;
   if (scene) { scene.origin = impactOf; scene.show(m, { keep: same, from: how }); scene.setMode(impactOf ? "impact" : G.view === "changes" ? "changes" : null); } else flat(m);
   crumbs(); legend(m); count(m.changedTotal); if (m.select) await select(m.select, { keepImpact: true }); else if (G.view !== "changes") await card(viaFind && show ? show : m.at);
   for (const t of m.notes) if (!impactOf) note(t, null, 5000); return true;
