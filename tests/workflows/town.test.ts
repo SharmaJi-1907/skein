@@ -44,6 +44,6 @@ describe("the town map", () => {
   it("its styles never touch the other look or the expert view", async () => {
     const css = (await fs.readFile(path.resolve(import.meta.dirname, "../../viewer/src/town.css"), "utf8")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/@font-face\s*{[^}]*}/g, "").replace(/@media[^{]*{/g, "");
     const shared = [...css.matchAll(/([^{}]+){/g)].flatMap((m) => m[1]!.split(",")).map((s) => s.trim()).filter((s) => s && !s.includes("#guide.town")); expect(shared.length).toBeGreaterThan(0);
-    for (const s of shared) expect(/g-look|g-zone|^\.g-short$|^\.g-bar > \.g-(crumbs|find|acts)$/.test(s), s).toBe(true);
+    for (const s of shared) expect(/g-look|g-libs|g-zone|^\.g-short$|^\.g-bar > \.g-(crumbs|find|acts)$/.test(s), s).toBe(true);
   });
 });

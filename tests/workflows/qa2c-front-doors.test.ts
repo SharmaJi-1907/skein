@@ -60,11 +60,11 @@ describe("MCP front door", () => {
   it("caps impact results with totals and a truncation note", async () => {
     const r = (await call("impact_of", { nodeId: "clamp", limit: 2 })).structuredContent;
     expect(r.hops).toHaveLength(2);
-    expect(r.totals.hops).toBe(7);
+    expect(r.totals.hops).toBe(8); // seven in the code, and the Dockerfile that starts it
     expect(r.truncated).toBe(true);
-    expect(r.coverage.limitations.join("\n")).toMatch(/showing 2 of 7 dependents/);
+    expect(r.coverage.limitations.join("\n")).toMatch(/showing 2 of 8 dependents/);
     const full = (await call("impact_of", { nodeId: "clamp" })).structuredContent;
-    expect(full.hops).toHaveLength(7);
+    expect(full.hops).toHaveLength(8);
     expect(full.truncated).toBe(false);
     // the stale note that callbacks are not tracked is gone: passing a function as an argument is an edge
     expect(full.coverage.limitations.join("\n")).not.toMatch(/passes this as a value .* is not tracked/);
@@ -130,7 +130,7 @@ describe("CLI front door", () => {
   }
 
   it("--version and per-command --help", async () => {
-    expect(await capture(() => runCli(["--version"]))).toMatchObject({ code: 0, out: "skein 0.5.0\n" });
+    expect(await capture(() => runCli(["--version"]))).toMatchObject({ code: 0, out: "skein 0.6.0\n" });
     const h = await capture(() => runCli(["impact", "--help"]));
     expect(h.code).toBe(0);
     expect(h.out).toMatch(/^skein impact <name\|nodeId>/);
@@ -152,7 +152,9 @@ describe("CLI front door", () => {
 
   it("singular counts read as singular", async () => {
     const r = await capture(() => runCli(["impact", "run", root]));
-    expect(r.out).toMatch(/— 2 dependents \(2 certain, 0 probable\) in 1 file$/m);
+    expect(r.out).toMatch(/— 3 dependents \(2 certain, 1 probable\) in 2 files$/m); // the Dockerfile starts it
+    const bare = await fs.mkdtemp(path.join(os.tmpdir(), "skein-qa2c-one-")); await fs.writeFile(path.join(bare, "a.py"), "def one():\n    pass\n\ndef two():\n    one()\n"); await capture(() => runCli(["index", bare]));
+    expect((await capture(() => runCli(["impact", "one", bare]))).out).toMatch(/— 1 dependent \(1 certain, 0 probable\) in 1 file$/m);
   });
 
   it("errors tell the user what to run", async () => {

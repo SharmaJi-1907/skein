@@ -43,6 +43,7 @@ describe("F2 multi-file Python package", () => {
         // run → robot.util.unused_helper() → clamp is an all-certain path (main.py:11, util.py:12), so run, main and <module>
         // are certain dependents. (Before the QA pass the recursive CTE picked an arbitrary shortest path and reported them probable.)
         "<module>:certain", "MotorDriver.set_speed:certain", "SafeDriver.set_speed:certain", "detect:certain", "main:certain", "run:certain", "unused_helper:certain",
+        "Dockerfile:probable", // CMD ["python", "-m", "robot.main"] starts main (0.6.0)
       ].sort());
       // EC-61: unresolved edges are reported as a frontier, never silently dropped
       expect(r.frontier.map((f) => f.rawTarget)).toContain("handler");
@@ -56,7 +57,7 @@ describe("F2 multi-file Python package", () => {
       const main = store.findNodes({ qualifiedName: "main", kind: "function" })[0]!;
       const r = impactReport(store, main.id, "backward", 12)!;
       if ("refused" in r) throw new Error("refused");
-      expect(r.hops.map((h) => h.node.qualifiedName)).toEqual(["<module>"]);
+      expect(r.hops.map((h) => `${h.node.qualifiedName}:${h.pathConfidence}`).sort()).toEqual(["<module>:certain", "Dockerfile:probable"]); // its own file, and the container that starts it
     } finally { store.close(); }
   });
 
