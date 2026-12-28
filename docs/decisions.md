@@ -182,6 +182,59 @@ Each entry records the reasoning, not just the outcome — so that a future read
 
 ---
 
+### D23 — Every language gets a tier; a generic syntax tier covers the long tail (added 2026-11-28)
+**Decision:** Language support is no longer one hand-written adapter and resolver per language in a fixed order. There are four tiers, and every file in a workspace falls into one:
+
+| Tier | What it is | Languages |
+|---|---|---|
+| Deep | Hand-written adapter and resolver | Python, C |
+| Generic | One shared adapter and one shared resolver, driven by a small declarative spec per language (tree-sitter node types, import style, scoping) | JavaScript, TypeScript, C++, Java, Kotlin, Go, Rust, C# and the others listed in `docs/stack.md` |
+| Language server | Inside an editor, symbols and call edges reported by the language server already installed for that language (`authority: lsp`) | Any language the editor supports |
+| Structure | File node, size, facts | Everything else |
+
+The generic resolver follows the same honesty rules as the deep ones. A same-file or explicitly imported definition may be `certain`. A link that rests on a declared type or on a name being unique in the project is `probable` with its reason. Anything else is `unknown`. Each generic language ships a tripwire fixture, like F3, that must stay all-unknown.
+
+**Why:** The author's projects are several languages at once (firmware, vision, backend, Android, web), and Skein now lives in editors where the user may open any language. One adapter per language in sequence could never catch up. Tree-sitter grammars exist for all of these, and most of what differs between languages at the level Skein needs (definitions, calls, imports, inheritance) can be described as data.
+
+**Supersedes:** D14 (fixed order Python, C, C++). D13 still holds and is now tested harder: adding a generic language must change nothing outside its spec file, its fixture and one registry line. D17 still holds: the generic adapter reads one file.
+
+---
+
+### D24 — The viewer opens on the whole project in 3D (added 2026-11-28)
+**Decision:** The viewer's default is a 3D overview of every own-code file, clustered by folder, with a project-wide symbols scope and Level 2 for one file. Layout runs off the main thread. The collapsed-folder view remains only as the fallback above a measured node budget.
+
+**Why:** A view that shows ten folder dots does not answer "what shape is this project". D18's reason for flat-first (check correctness before 3D hides mistakes) is met by the golden graphs, which now do that job.
+
+**Supersedes:** the "flat until phase 3" half of D18. Flat stays as a toggle.
+
+---
+
+### D25 — Dynamic dispatch is an edge from the declared method to each override (added 2026-11-29)
+**Decision:** When a class or struct provably implements an interface, trait or base class from syntax (an `extends`/`implements`/`impl Trait for`/base-list clause that resolves to a project node), and it defines a method with the same name as a method declared on that base, the resolver emits a `calls` edge from the base method to the overriding method, with `meta.dispatch = "override"`, confidence `probable`, authority `static-inference`, and a reason that names the base and says a call through it may run this implementation. Go interfaces, which are satisfied implicitly, get the edge only when every method of the interface is defined on the type (method-set match, also `probable`). No edge is emitted on a name match alone, and none for bases outside the project.
+
+**Why:** Callers usually reach an implementation through its interface or base type (`IOrderService.Find`, `Repository.save`, a trait object). Without this edge, "what breaks if I change `OrderService.Find`" answers "nothing", which is the most dangerous wrong answer Skein can give. The edge models what dynamic dispatch can do; `probable` says it is not proof that this implementation runs. Reusing `calls` keeps impact, the viewer and the twelve MCP tools unchanged; `meta.dispatch` lets anyone tell these edges apart.
+
+---
+
+### D26 — Level 3 is computed on demand and cached in the same store (added 2026-11-29)
+**Decision:** The inside of a unit (parameters, locals, statements, branches, loops, exits, `flows_to`, `reads_local`, `writes_local`) is not produced during indexing. It is produced the first time a client opens that unit, by re-parsing that one file with the same adapter (`parseUnit`), and stored in the same SQLite store as children of the unit, keyed by the file's content hash. Changing the file clears it. Level-3 kinds never appear in Levels 1 and 2, impact, find or counts. Contract: `docs/level3.md`.
+
+**Why:** Statement-level nodes for a whole project would multiply index size and time for data that is read one function at a time. Storing the result in the same store keeps D1 (one graph, levels are filters); computing it lazily keeps indexing as fast as before.
+
+---
+
+### D27 — An HTTP call to a third-party host never matches the project's own routes (added 2026-11-29)
+**Decision:** Absolute URLs keep their host. A call may be matched to a project route only when its URL is relative, its host is local or a single label (`localhost`, loopback, `*.local`, `*.internal`, a compose service name), or the host appears as a literal in the project's configuration (env, compose, Kubernetes, settings modules, config defaults). Any other host becomes the exit point "outbound HTTP to <host>". A templated host keeps path-only matching.
+
+**Why:** Real projects call public APIs whose paths look like their own (`https://slack.com/api/...` matched a project's `/api/<slug>`). A false cross-service link is worse than a missing one (D8, D9).
+
+### D28 — Hostile repositories and prompt-injected agents are in the threat model (added 2026-11-29)
+**Decision:** (1) An index that does not name the folder it was built for is foreign and rebuilt or refused. (2) A database with triggers, views, virtual tables, or Skein table names used for anything but a plain table is discarded before anything is read from it. (3) Every pattern matcher and text scan that runs over repository text is linear or bounded; no backtracking regex is built from repository strings. (4) Source text is never returned for secret-looking files (`.env`, keys, credentials) or unrecognised files, and is capped at 5,000 lines / 200 KB. MCP `index_workspace` refuses the home folder, the filesystem root and credential folders (`~/.ssh`, `~/.aws`, `~/.gnupg`, ...); the CLI is not restricted. (5) Settings that choose an executable or script are read from user settings only. (6) Setup refuses a config form it cannot rewrite exactly rather than append a duplicate.
+
+**Why:** A second security audit (2026-11-29) showed that a cloned repository could falsify impact results, hang or exhaust memory with a few hundred bytes, or run code through the editor extension, and that an agent could read private keys through `get_node`. The user trusts Skein's answer before editing; it must hold on code the user did not write.
+
+---
+
 ## Open
 
 Not yet decided. Do not assume an answer.
@@ -191,3 +244,33 @@ Not yet decided. Do not assume an answer.
 | O1 | Whether Level 3 moves to 3D later | Deferred until Level 3 exists. |
 | O2 | Maximum project size supported before readability breaks | Needs measurement, not guessing. |
 | ~~O3~~ | ~~Whether analysis results are cached between runs~~ | Resolved by D2 (2026-11-27): yes, by content hash in `.skein/index.db`. |
+| O4 | How "What changed" reads Git history (I1) | Git internals are discarded today (D7 noise rule, `requirements.md` §9). Must stay offline: no fetch. Text of secret files must not be shown from old commits either. |
+| O5 | Whether Skein may run the analysed code (I2, demo run) | Breaks R2 and IN-2 (source only, no execution). Needs at least: only on a click by the person, never through MCP, a warning first, a time limit, a separate process. That lowers the risk of side effects; it does not remove it. |
+
+### D29 — Explanations are templates and quotes, never generated (added 2026-12-25)
+**Decision:** `skein explain` describes a project, a library or one piece of code in plain words for someone who did not write it. Every sentence is a fixed template filled from the graph and the facts, or a comment quoted from the code. Comments are the first paragraph of a docstring or of the comment block directly above a definition, stored as `meta.doc`; never taken from credential files, control characters removed. Library usage is recorded per file and library name from the names an import binds.
+**Why:** People now own code that an AI wrote and nobody read. The graph already holds the answer to "how does this fit together", but as nodes and edges. D4 (no AI) stands: an agent that wants richer prose can write it from Skein's data.
+**Limits stated to the user:** what the code does, not why; comments may be out of date; links that could not be followed are counted.
+**Also changed:** every HTTP route is an entry point (before, only routes nothing in the project called), and forward results are listed in the order of the calls.
+
+### D30 — The first screen is for people who did not write the code (added 2026-12-25)
+**Decision:** the viewer and the editor panel open on the guide: a map of at most about 16 blocks per level (project, part, file, class, function), each with a plain-words card, a tour, "What could break?" and "What changed". The full graph (D24) becomes the Expert view, started only on request. Meanings of names, folders and libraries come from fixed tables in `src/application/words.ts`; a sentence made from a name is always introduced as a guess (D4, D9, D29).
+**Changes since you last looked:** the index keeps one 32-bit number per line of each file as the point of comparison, never text; files that hold secrets are compared as a whole. Only the person moves that point (a button, or `skein changes --reviewed`). The MCP field for it is marked as not for agents.
+**Changed in 0.4.1:** the point of comparison also keeps who used each function, class and shared value (names and places, at most 40 each), so that users of removed code are known and not guessed. It survives a rebuilt index. "I have looked at this" sends the version of the list on screen; when more code changed since, the point does not move and the new list is shown. Literals from files that hold secrets are never stored and those files are not cached.
+**Interface:** `get_view` gains `guide` and `personReviewed`; the catalogue stays at twelve tools (D19).
+**Limits stated to the user:** links that could not be followed are missing from the map; "nothing relies on this" is never called safe.
+
+### D31 — The simple map has two looks and the person chooses (added 2026-12-26)
+**Decision:** besides the 3D blocks the guide can be drawn as a town map: fixed angle without perspective, flat colours, districts for the place itself, for who uses it, for what it uses and for code made by others, and links as streets on the ground. Both looks show the same map, words, selection and questions from the engine; only the drawing and the order in the panel differ. Blocks stays the default. The switch is at the top left. The browser keeps the choice itself; the extension keeps it for all panels and accepts only the two known names from the webview.
+**Why:** the owner found the first look generic but likes it too. Without perspective equal parts look equal and height can mean "more code"; streets that keep to the lanes do not cover names.
+**Rules of the town map:** green is the project's code, blue-grey is code made by others; strong colours appear only as an answer (blue: it uses, plum: uses it, red: could break, striped amber: changed). What steps back goes pale, never see-through, so names stay readable. A broken street means "probably" (D9). Streets never cross a plot (`viewer/src/town-plan.js`, tested).
+**Fonts:** Overpass and Atkinson Hyperlegible Next, both OFL 1.1, are shipped in `viewer/dist/fonts` (about 72 KB) and never downloaded.
+**Limit stated to the user:** streets share lanes, so with nothing chosen you see that parts are connected; choose a part to see exactly which.
+
+### D32 — Built folders are recognised by what is in them, and files that start other files are links (added 2026-12-28)
+**Decision:** a folder that a build tool wrote is left out by the marker the tool leaves inside it (`.colcon_install_layout`, `CMakeCache.txt` without a `CMakeLists.txt`, `CACHEDIR.TAG`, and so on), not only by its name; the list of known output folders covers more stacks. `COLCON_IGNORE` alone is not proof, because people put it in packages of their own. A file under a folder that becomes left out is not reported as removed code.
+**Links without an import:** launch files, manifests, container files, web pages, Makefiles, shell and CI files lead to the project files they name (`bridges_to`, bridge `launch`). Only an exact file, or a ROS package with an executable name, counts; when several files fit, the link is `unknown` and names them. They are matched by name, so they are never `certain` (D20).
+**ROS names:** a relative and an absolute topic name are matched, with the note that this holds unless a program is started in a namespace. A name taken from a parameter uses the default declared in the same file, only when there is exactly one.
+**Libraries on the map:** one button for both looks hides them; shown by default. A hidden library can still be found and explained.
+**Why:** the owner opened a ROS workspace and found their code buried under a second copy of it, with no links between the programs. Skein stays general: robotics is the owner's main use, not its limit.
+**Limit stated to the user:** a library whose source was copied into the project's own folders under an ordinary name looks like own code.

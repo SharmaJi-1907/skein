@@ -1,7 +1,7 @@
 # Skein — Solution Design
 
 **Status:** Research phase. Design only. No implementation.
-**Companion document:** `skein-problem-statement.md`
+**Companion document:** `problem-statement.md`
 
 ---
 

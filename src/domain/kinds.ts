@@ -1,6 +1,6 @@
 /**
  * Skein domain vocabulary. Pure types and constants. Imports nothing.
- * See docs/graph-schema.md and skein-v2-plan.md §4.2.
+ * See docs/graph-schema.md and docs/history/plan-v2.md §4.2.
  */
 
 export const NODE_KINDS = [

@@ -12,6 +12,6 @@ Do not proceed without it. It contains hard rules that override your defaults �
 - **One graph, three views.** Never build a level as a separate data structure.
 - **Never reverse a locked decision** in `decisions.md`. Raise it instead.
 - **Never edit a golden graph to make a test pass.**
-- **Build only what the current task asks for.** Check `skein-v2-plan.md` §9 for the phase.
+- **Build only what the current task asks for.** Check `history/plan-v2.md` §9 for the phase.
 
-Supporting documents: `skein-v2-plan.md`, `OPERATION_MANUAL.md`, `PROJECT_STATE.md`, `problem-statement.md`, `solution-design.md`, `requirements.md`, `features.md`, `roadmap.md`, `decisions.md`, `stack.md`.
+Supporting documents: `history/plan-v2.md`, `manual.md`, `project-state.md`, `problem-statement.md`, `solution-design.md`, `requirements.md`, `features.md`, `roadmap.md`, `decisions.md`, `stack.md`.

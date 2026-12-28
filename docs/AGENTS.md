@@ -14,7 +14,7 @@ Skein reads a workspace of source code (a folder, or a zip) and shows how that c
 
 It is **not** a bug finder, a linter, a code quality tool, a refactoring tool, or an AI assistant.
 
-Read `skein-v2-plan.md`, `skein-problem-statement.md` and `skein-solution-design.md` before your first change. `OPERATION_MANUAL.md` explains how to build and test.
+Read `history/plan-v2.md`, `problem-statement.md` and `solution-design.md` before your first change. `manual.md` explains how to build and test.
 
 ---
 
@@ -64,7 +64,7 @@ The MCP server has at most twelve tools. A new capability extends or replaces an
 
 ## 4. Scope
 
-- Build only what the current task and phase ask for. Check `skein-v2-plan.md` §9 for the phase.
+- Build only what the current task and phase ask for. Check `history/plan-v2.md` §9 for the phase.
 - If a feature is not in `docs/features.md` or the plan, propose it; do not build it.
 - Do not add dependencies without a reason recorded in `docs/stack.md` §8.
 
@@ -75,7 +75,7 @@ The MCP server has at most twelve tools. A new capability extends or replaces an
 - Every bug fix starts with the smallest fixture that reproduces it.
 - **Never edit or regenerate a golden expected graph to make a failing test pass.** Decide whether the code or the expectation is wrong, and say which.
 - Before regenerating goldens, copy them aside and review the diff line by line.
-- An edge case is handled when behaviour matches `files (7)/verification.md`, not when the code merely does not crash.
+- An edge case is handled when behaviour matches `verification.md`, not when the code merely does not crash.
 
 ---
 

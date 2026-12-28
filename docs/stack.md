@@ -127,7 +127,7 @@ Adding a runtime dependency needs a reason written in this table. No AI, ML or t
 
 ## 9. Languages
 
-| Language | Adapter | Phase (skein-v2-plan.md §9) |
+| Language | Adapter | Phase (history/plan-v2.md §9) |
 |---|---|---|
 | Python | `src/adapters/python/` | 1 (built) |
 | C | `src/adapters/c/` | 5 (built) |
