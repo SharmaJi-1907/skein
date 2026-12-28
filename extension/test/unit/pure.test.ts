@@ -74,6 +74,7 @@ describe("webview protocol", () => {
   });
   it("maps viewer API calls onto MCP tools exactly", () => {
     expect(planApi("/r", "guide", { ask: "map", ref: "f:a.ts", extra: "x" }, undefined)).toEqual({ kind: "tool", tool: "get_view", args: { root: "/r", guide: { ask: "map", ref: "f:a.ts" } } });
+    expect(planApi("/r", "guide", { ask: "inside", ref: "n:x" }, undefined)).toEqual({ kind: "tool", tool: "get_view", args: { root: "/r", guide: { ask: "inside", ref: "n:x" } } });
     expect(planApi("/r", "guide", { ask: "rm" }, undefined)).toMatchObject({ kind: "error", code: "bad_request" });
     expect(planApi("/r", "guide.reviewed", {}, {})).toEqual({ kind: "tool", tool: "get_view", args: { root: "/r", personReviewed: true } });
     expect(planApi("/r", "guide.reviewed", {}, { seen: "abc", x: 1 })).toEqual({ kind: "tool", tool: "get_view", args: { root: "/r", personReviewed: true, seen: "abc" } });

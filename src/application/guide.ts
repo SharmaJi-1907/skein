@@ -3,6 +3,10 @@ import type { GraphNode } from "../domain/kinds.js";
 import { fmtInt } from "../domain/format.js";
 import { changesSinceReview, reviewVersion, setReviewed, type FileChange, type UnitChange } from "./changes.js";
 import { codeCard, fileLinks, isTestFile, libraryCards, projectOverview, SIDE_FOLDER, splitParts, startPoints, type LibraryCard, type Ref as CodeRef } from "./explain.js";
+import { insideOf, type Inside, type InsideCall } from "./inside.js";
+import { level3Slice, readWorkspaceFile } from "./query.js";
+import { contentHash } from "../domain/ids.js";
+import { isSecretFile } from "../domain/classify.js";
 import { documentSays, librarySays, nameSays, roleOf } from "./words.js";
 
 /**
@@ -36,6 +40,9 @@ export interface GuideCard {
 export interface GuideChanges { since: string | null; /** Send it back with "I have looked at this", so that later edits are not approved unseen. */ version: string; summary: string; files: { path: string; ref: string | null; change: FileChange["change"]; linesAdded: number; linesRemoved: number; approximate: boolean; size: string; units: GuideChangeUnit[] }[]; moreFiles: number; reaches: GuideItem[]; moreReaches: number; ai: string }
 export interface GuideChangeUnit { ref: string | null; name: string; kind: string; change: UnitChange["change"]; line: number | null; text: string; warning: string | null; reach: number }
 export interface GuideTourStep { at: string; select: string | null; title: string; text: string }
+
+/** What happens inside one function, step by step (inside.ts). */
+export interface GuideInside extends Inside { ref: string; title: string; label: string; say: Say; path: string; line: number; /** Why it is not complete, in simple words. */ notes: string[] }
 
 type SetName = "main" | "test" | "side" | "other";
 interface File { path: string; language: string; lines: number; doc: string | null; set: SetName }
@@ -225,7 +232,7 @@ class Guide {
     const kids = this.store.children(n.id).filter((c) => c.kind === "method" || c.kind === "function" || c.kind === "class");
     const owner = place !== "inner" && n.parentId ? this.store.getNode(n.parentId) : null;
     return { ref: `n:${n.id}`, kind: n.kind === "class" ? "class" : n.kind === "module_code" ? "code" : "function", name: n.kind === "module_code" ? (place === "inner" ? "Loose code" : base(n.anchor?.path ?? "code")) : owner?.kind === "class" ? `${owner.name}.${n.name}` : n.name, say: this.saysNode(n),
-      size: (n.anchor?.endLine ?? 0) - (n.anchor?.startLine ?? 0) + 1, place, start: false, canOpen: n.kind !== "module_code" || place !== "inner", changed: this.changedFor(`n:${n.id}`, null), affected: 0, layer: 0, quiet: false, files: 0,
+      size: (n.anchor?.endLine ?? 0) - (n.anchor?.startLine ?? 0) + 1, place, start: false, canOpen: true, changed: this.changedFor(`n:${n.id}`, null), affected: 0, layer: 0, quiet: false, files: 0,
       tiles: kids.slice(0, MAX_TILES).map((k) => ({ ref: `n:${k.id}`, name: k.name, size: (k.anchor?.endLine ?? 0) - (k.anchor?.startLine ?? 0) + 1 })) };
   }
   private libNode(l: LibraryCard): GuideNode {
@@ -385,10 +392,32 @@ class Guide {
     if (isFile) { const why = this.unread(file), part = this.failures(file.path)[0]; if (why !== null) unsure.unshift(`Skein could not read this file: ${why}.`); else if (part) unsure.unshift(`Parts of this file could not be read${part.line ? `, first near line ${part.line}` : ""}: ${part.reason}. Something may be missing here.`); }
     return finish({ ref, kind: isFile ? "file" : n.kind === "class" ? "class" : "function", title: isFile ? base(file.path) : n.kind === "module_code" ? "Loose code" : n.name, label: isFile ? "File" : (CODE_KIND[n.kind] ?? "Code") + (n.kind === "method" ? ` of ${this.store.getNode(n.parentId ?? "")?.name ?? "a class"}` : ""), say, points,
       sections: [...section("What is inside", inside.map((x) => this.item(x)), 20), ...section("What it uses", c.uses.filter((r) => !r.path || file.set === "test" || !isTestFile(r.path)).map(via)), ...section("Libraries it uses", libs, 10), ...section("Who uses it", c.usedBy.map(via))],
-      risk: this.risk(ref), changed, unsure, source, canOpen: isFile ? inside.length > 0 : n.kind !== "module_code", steps: ["function", "method", "module_code"].includes(n.kind) ? n.id : null });
+      risk: this.risk(ref), changed, unsure, source, canOpen: isFile ? inside.length > 0 : true, steps: ["function", "method", "module_code"].includes(n.kind) ? n.id : null });
   }
 
   // ---- what changed
+  /** What happens inside one function, step by step. */
+  async inside(root: string, ref: string): Promise<GuideInside | null> {
+    const n = ref.startsWith("n:") ? this.store.getNode(ref.slice(2)) : null; if (!n?.anchor || !["function", "method", "module_code"].includes(n.kind)) return null; const file = this.byPath.get(n.anchor.path); if (!file) return null;
+    const v = await level3Slice(this.store, root, n.id); if (!v) return null; const path = n.anchor.path; const notes: string[] = [];
+    let text = isSecretFile(path) ? null : await readWorkspaceFile(root, path); if (text !== null) text = text.replace(/^\uFEFF/, ""); const stale = text !== null && contentHash(text) !== this.store.getFileHash(path); if (stale) text = null;
+    const fc = this.changes.files.find((c) => c.path === path);
+    const here = this.libraries.flatMap((l) => l.places.filter((p) => p.path === path).map((p) => ({ l, uses: p.uses })));
+    const inside = insideOf(v, { lines: text === null ? null : text.split(/\r?\n/), changedLines: new Set(fc?.lines ?? []), node: (id) => this.store.getNode(id),
+      own: (t, sure): InsideCall => { const i = this.item(t, sure); return { ref: t.kind === "file" || t.kind === "module_code" ? i.ref : i.ref && `n:${t.id}`, name: i.name, note: i.note, sure }; },
+      mentions: (word, inClass): InsideCall[] => {
+        const lines = text?.split(/\r?\n/); if (!lines) return []; const holder = inClass ? n.parentId : null; const w = new RegExp(`(^|[^\\w$.>@])${word.replace(/[$.@]/g, "\\$&")}(?![\\w$])`);
+        return this.store.nodesInFile(path).filter((x) => (x.kind === "function" || x.kind === "method") && x.id !== n.id && x.anchor && (holder ? x.parentId === holder : true) && lines.slice(x.anchor.startLine - 1, x.anchor.endLine).some((l) => l.length < 2000 && w.test(l.replace(/^\s*(#|\/\/|\*).*$/, "")))).slice(0, 12).map((x) => ({ ...this.item(x, false), ref: `n:${x.id}`, note: null })).map(({ ref, name, note, sure }) => ({ ref, name, note, sure }));
+      },
+      libraries: (from, to): InsideCall[] => here.flatMap(({ l, uses }) => { const names = uses.filter((u) => u.lines.some((x) => x >= from && x <= to)).map((u) => u.name); return names.length ? [{ ref: `${l.standard ? "std" : "lib"}:${l.name}`, name: l.name, note: `Uses ${and(names)}`, sure: true }] : []; }) });
+    if (stale) notes.push("This file changed after Skein read it. Choose “Read the code again” in the menu to see its steps."); else if (isSecretFile(path)) notes.push("This file looks like it holds keys or passwords, so its code is not shown.");
+    else if (!inside.steps.length) notes.push(v.coverage.status === "complete" ? "There are no steps in here." : `Skein cannot show the steps of ${langName(n.language)} code yet, or this part could not be read.`);
+    else { if (v.coverage.limitations.some((x) => /syntax|could not be (parsed|read)/i.test(x))) notes.push("Parts of this code could not be read, so steps may be missing."); if (v.coverage.limitations.some((x) => /^the unit has/.test(x))) notes.push("This is very long. Only the first part is shown."); if (Number(n.meta?.overloads ?? 0) > 1) notes.push("Several functions here share this name. Only one of them is shown."); }
+    const c = v.focus.meta?.recursive; if (c) notes.push(c === "direct" ? "It runs itself again from inside." : "It runs other code that runs it again.");
+    const isCode = n.kind === "module_code";
+    return { ref, title: isCode ? "Loose code" : n.name, label: isCode ? "Code outside every function" : "Function", say: this.saysNode(n), path, line: n.anchor.startLine, ...inside, notes };
+  }
+
   /** Names in the code that lead nowhere in this project now, by their last part. */
   private dangling(name: string) {
     if (!this.loose) {
@@ -515,6 +544,8 @@ export function guide(store: GraphStore, codeLanguages: ReadonlySet<string>, q: 
     case "tour": return { steps: g.tour() };
   }
 }
+/** guide "inside": the steps of one function. Apart from `guide` because it reads the file again. */
+export async function guideInside(store: GraphStore, codeLanguages: ReadonlySet<string>, root: string, ref: string): Promise<GuideInside | null> { return new Guide(store, codeLanguages).inside(root, ref); }
 export { setReviewed };
 
 /** `skein changes`: the same answer as text. */

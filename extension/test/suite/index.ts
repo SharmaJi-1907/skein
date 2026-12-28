@@ -180,6 +180,7 @@ test("webview: every api path answers through the host, with errors coded", asyn
   const save = await ask("layout.save", {}, { level: 1, positions: [[id, 1, 2, 3]] }); assert(save.ok && typeof save.data.saved === "number", `layout.save ${JSON.stringify(save)}`);
   const badSave = await ask("layout.save", {}, { level: 1, positions: [["x", "y"]] }); assert(!badSave.ok && badSave.code === "bad_request", "bad layout accepted");
   const card = await ask("guide", { ask: "card", ref: `n:${id}` }); assert(card.ok && card.data.title === "clamp" && card.data.risk.items.length > 0, `guide card ${JSON.stringify(card).slice(0, 200)}`);
+  const steps = await ask("guide", { ask: "inside", ref: `n:${id}` }); assert(steps.ok && steps.data.steps.length > 0 && steps.data.steps[0].say.length > 0, `guide inside ${JSON.stringify(steps).slice(0, 200)}`);
   const badAsk = await ask("guide", { ask: "nope" }); assert(!badAsk.ok && badAsk.code === "bad_request", "unknown guide question accepted");
   const bad = await ask("node", { id: "n_doesnotexist" }); assert(!bad.ok && bad.error, "missing node did not fail");
   const before = api.trace.length;

@@ -56,6 +56,7 @@ the user did not ask you to analyse.
    `warning` and tell the user in simple words. Never send `personReviewed`: only the person clears that list.
 7. To explain code to someone who did not write it: `get_view { root, guide: { ask: "card", ref } }` with
    `f:<path>`, `n:<node id>` or `lib:<name>`. `from: "name"` means the sentence is a guess from a name: say so.
+   `ask: "inside"` with `n:<node id>` gives the steps of one function in order, what each needs and what relies on it.
 
 Every result carries `coverage { status, limitations }`. Errors carry `error { code, message,
 remediation }`: `no_index` (call `index_workspace`), `index_busy` (an index run is still

@@ -105,7 +105,7 @@ export function planApi(root: string, p: ApiPath, q: Record<string, string>, bod
       return { kind: "tool", tool: "get_view", args };
     }
     case "guide": {
-      const ask = q.ask ?? "map"; if (!["map", "card", "changes", "tour", "find"].includes(ask)) return { kind: "error", message: "unknown question", code: "bad_request" };
+      const ask = q.ask ?? "map"; if (!["map", "card", "inside", "changes", "tour", "find"].includes(ask)) return { kind: "error", message: "unknown question", code: "bad_request" };
       const guide: Record<string, string> = { ask }; for (const k of ["ref", "show", "impactOf"] as const) if (q[k]) guide[k] = q[k].slice(0, 4096);
       return { kind: "tool", tool: "get_view", args: { root, guide } };
     }
