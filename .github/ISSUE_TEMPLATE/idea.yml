@@ -1,0 +1,11 @@
+name: An idea
+description: Something Skein could do or explain better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes: { label: What are you trying to understand or do? }
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes: { label: What would help? }

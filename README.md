@@ -1,104 +1,131 @@
-# Skein
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/banner-dark.png">
+    <img src="images/banner-light.png" alt="Skein: see how your code is connected, and what breaks if you change it" width="100%">
+  </picture>
+</p>
 
-**See how your code is connected.**
+<p align="center">
+  <a href="https://github.com/SharmaJi-1907/skein/actions/workflows/ci.yml"><img src="https://github.com/SharmaJi-1907/skein/actions/workflows/ci.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/SharmaJi-1907/skein/releases/latest"><img src="https://img.shields.io/github/v/release/SharmaJi-1907/skein?label=release&color=1f6b4c" alt="Latest release"></a>
+  <a href="https://github.com/SharmaJi-1907/skein/releases"><img src="https://img.shields.io/github/downloads/SharmaJi-1907/skein/total?label=downloads&color=0f62a6" alt="Downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4b5d62" alt="MIT license"></a>
+</p>
 
-Skein reads a workspace of source code and builds one graph of how it fits together: folders, files, classes, functions, and the edges between them. On top of that graph sits the question the tool exists for: *if I change this, what breaks?*
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#first-five-minutes">First five minutes</a> ·
+  <a href="#what-it-reads">What it reads</a> ·
+  <a href="#for-coding-agents">For coding agents</a> ·
+  <a href="docs/README.md">Documents</a>
+</p>
 
-It runs on your machine. Nothing is uploaded. It contains no AI. Every edge is marked `certain`, `probable` or `unknown`, and those never look the same.
+Skein draws a map of a project inside your editor and explains every part of it in plain words. It is made for code you did not write yourself: a project you inherited, a robot with a dozen packages, or an app an AI built for you.
 
-## Four front doors
+- **See the shape.** Folders, files, functions and libraries, a few at a time, with what uses what.
+- **Know what a change can break** before you make it, across files and across languages.
+- **Check what an AI changed** since you last looked, and what that can affect.
 
-| Door | For | How |
-|---|---|---|
-| **MCP server** | Coding agents (Claude Code, Cursor, VS Code, Codex, …) | `skein setup --yes` registers it and installs a skill that tells the agent to call `impact_of` before editing |
-| **CLI** | You, in a terminal | `skein index .` then `skein impact <function>` |
-| **Viewer** | Anyone, also people who did not write the code | `skein view .` opens a simple 3D map on 127.0.0.1, with every block explained in plain words |
-| **VS Code extension** | You, in the editor (also Cursor, Antigravity) | install `extension/skein-vscode.vsix`: the same 3D map beside your code, **What Changed** after an AI edits it, dependent counts above functions, no setup |
+It runs on your computer only. No account, no upload, no AI inside. What Skein is not sure about, it says.
 
-![The simple view: a project as labelled blocks, with an explanation beside them](images/screenshots/guide-map.png)
+![The town map: one part is chosen, with streets to what it uses and from what uses it](images/screenshots/guide-town.png)
 
-![The same view as a town map: one part chosen, with streets to what it uses and from what uses it](images/screenshots/guide-town.png)
+## Install
 
-## Install in your editor (easiest)
+Works in **Antigravity**, **Cursor** and **VS Code**.
 
-1. Download [`skein-vscode.vsix`](https://github.com/SharmaJi-1907/skein/releases/latest/download/skein-vscode.vsix). It is not in the editor marketplaces yet. To build it yourself: `npm install && npm run build && cd extension && npm install && npm run package`.
-2. In VS Code, Cursor or Antigravity open **Extensions**, press the **…** menu, choose **Install from VSIX…** and pick the file.
-3. Open your project. Skein reads it by itself and offers to show the map. Nothing else to install or set.
+1. Download [**skein-vscode.vsix**](https://github.com/SharmaJi-1907/skein/releases/latest/download/skein-vscode.vsix).
+2. In the editor press `Ctrl+Shift+P`, choose **Extensions: Install from VSIX…** and pick the file.
+3. Open your project folder and say that you trust it.
 
-## Install for the terminal
+Nothing else to install or set. Tested on Linux; Windows and macOS are not tested yet.
 
-Requires Node.js 22.5+ (it uses the built-in SQLite module). Nothing else: no Python, no compiler, no database.
+## First five minutes
 
-```bash
-npm pack && npm install -g ./skein-code-0.6.0.tgz   # from a checkout of this repository; not on npm yet
-skein index path/to/project     # writes path/to/project/.skein/index.db (set SKEIN_INDEX_DIR to keep it elsewhere)
-skein explain path/to/project   # the project in plain words: parts, libraries, how it starts, what to read first
-skein explain some_name path/to/project   # one file, class, function or library in plain words
-skein changes path/to/project   # what changed since you last looked, and what that can break
-skein impact some_function path/to/project
-skein find some_name path/to/project      # node ids, when a name matches several symbols
-skein facts path/to/project
-skein view path/to/project      # the 3D viewer on 127.0.0.1
-skein setup                     # shows what it would register in your coding agents; --yes applies it
-skein impact --help             # every command explains itself
-```
+1. Press `Ctrl+Shift+P` and run **Skein: Understand This Project (3D Map)**, or click **Skein** in the status bar.
+2. Click a block to read what it does. Double-click to go inside. **Back** comes out.
+3. Press **What could break?** to colour everything that relies on that block.
+4. After you or an AI edit the code, press **What changed**.
 
-The folder defaults to the current one. A `.zip` works wherever a folder does.
+| On the map | What it is for |
+|---|---|
+| **Blocks / Town map** | Two looks of the same map: a 3D model you can turn, or a flat town with your code and other people's code in separate districts |
+| **Libraries** | Hides or shows the code made by others |
+| **Tour** | Walks through the project from where it starts |
+| **Copy for my AI** | Copies the facts about a part, ready to paste in any AI chat |
+| **… → Expert view** | The full graph with every link |
 
-## Quick start (development checkout)
-
-```bash
-npm install
-npm run build
-node scripts/skein.mjs index path/to/project
-node scripts/skein.mjs impact some_function path/to/project
-node scripts/skein.mjs facts path/to/project
-node scripts/skein.mjs view path/to/project
-node scripts/skein.mjs setup --dry-run      # shows what would be written
-node scripts/skein.mjs setup --yes          # registers the MCP server in your agents
-```
-
-## Understand code you did not write
-
-The first screen of the viewer (and of the editor extension) is made for people who did not write the code:
-
-- **A 3D map, a few blocks at a time.** The project's parts, then the files in a part, the functions in a file, and what surrounds one function. Taller means more code, an arrow means "uses", a flag marks where the program starts. Double-click goes inside, **Back** comes out.
-- **Two looks of the same map.** The buttons at the top left switch between **Blocks**, a 3D model you can turn, and **Town map**, a flat map where your code is one district, code made by others is another, and links are streets. Skein remembers your choice.
-- **Only your code.** Folders written by a build or an install (`node_modules`, `venv`, `target`, ROS `build`, `install` and `log`, and many more) are left out by themselves. The **Libraries** button hides or shows the code made by others.
-- **Links that no import shows.** A launch file, `package.json`, `pyproject.toml`, Dockerfile, web page, Makefile or CI file leads to the program it starts. ROS programs are joined by their topics and services.
-- **Every block explained** in the side panel: what it is, what goes in and comes out, what it uses, who uses it. A sentence is a comment from the code, a fact from the graph, or a guess from the name that says "judging by its name".
-- **What could break?** colours everything that relies on the chosen block, on any level of the map.
-- **What changed** lists what is different since you last pressed *I have looked at this*: new, changed and removed functions, changed inputs, code that still uses something removed, and untouched code that uses what changed. It works whoever made the edit, you or an AI.
-- **Tour** walks through the project from where it starts. **Copy for my AI** copies the facts with a question, for any AI chat.
-
-The full graph with every link is still there: **… → Expert view**.
+In the code itself, a line above each function says how many places depend on it.
 
 ![What changed: the changed parts stand out, with what to check first](images/screenshots/guide-changes.png)
 
-`skein explain` is for a codebase you inherited or that an AI wrote for you. It says what the project is, how it starts, what its main parts are and how they rely on each other, which libraries it uses and for what, and which files to read first. `skein explain <name>` does the same for one file, class, function or library. The words come from the code and the comments in it; what could not be followed is said.
+## What it reads
 
-## Status
+**16 languages:** Python, C, C++ and Arduino, JavaScript, TypeScript, Java, Kotlin, Scala, C#, Go, Rust, Zig, Ruby, PHP, Lua and shell. In an editor, other languages are read through their language server.
 
-As of 2026-11-29 (see `PROJECT_STATE.md` for detail):
+**Links that no import shows:**
 
-- **Languages (16):** Python and C (hand-written), plus C++/Arduino, JavaScript, TypeScript/TSX, Java, Kotlin, Scala, C#, Go, Rust, Zig, Ruby, PHP, Lua and shell through one spec-driven generic tier. Calls through an interface or base class reach the implementations that override it (`probable`). Inside an editor, any other language is covered through its language server.
-- **Cross-service links:** HTTP routes (with router and blueprint prefixes) in Python, JavaScript/TypeScript, JVM, .NET, Go, Rust, Ruby and PHP frameworks; ROS topics, services and launch files; MQTT, Kafka, AMQP, Redis, NATS and Socket.IO; configuration keys and database tables. Matched on literal identifiers, so always `probable`.
-- **Viewer:** the whole project in 3D, with a shape and colour per kind of code element, impact highlight, entry-point tracing and filters; a right-click menu to pin, hide, focus or expand any node; class fields with linked types; and **Level 3**, the inside of one function drawn as a flowchart.
-- **Speed:** unchanged files are never re-parsed; re-indexing an unchanged 500k-line project takes about a second.
-- **VS Code extension:** no setup, CodeLens with dependent counts, impact tree, graph synced with the cursor, MCP registration for agent mode. Tested inside VS Code, Cursor and Antigravity.
-- **Tests:** 460 passing (`npm test`), plus extension unit and in-editor suites, with golden graphs and a tripwire fixture per language that fails if anything is ever wrongly marked `certain`.
+| | |
+|---|---|
+| Robotics | ROS 1 and 2 launch files, topics, services, actions and parameters; MQTT |
+| Web | HTTP calls matched to the routes that answer them, across languages |
+| Starting points | `package.json`, `pyproject.toml`, Dockerfile, compose, Makefile, CI files, web pages, shell scripts |
+| Data | Database tables, configuration keys, Kafka, AMQP, Redis, NATS and Socket.IO |
 
-## Documents
+Folders written by a build or an install are left out: `node_modules`, `venv`, `target`, ROS `build`, `install` and `log`, and many more. Skein recognises them by what is in them, also when they have another name.
 
-- `skein-v2-plan.md` — the current plan and architecture
-- `OPERATION_MANUAL.md` — how to install, run, test and extend
-- `PROJECT_STATE.md` — where the project stands
-- `skein-problem-statement.md`, `skein-solution-design.md` — the problem and the graph model
-- `decisions.md`, `roadmap.md`, `docs/` — decisions, phases, requirements, features, stack
+### How sure is it?
+
+Every link is marked, and the marks never look the same:
+
+| Mark | Meaning |
+|---|---|
+| **certain** | read directly from the code |
+| **probable** | very likely, for example two programs that use the same topic name |
+| **unknown** | could not be followed; listed, never hidden |
+
+Skein finds most links, not all. Code that decides at run time what to call cannot be followed completely by reading it.
+
+## For coding agents
+
+Skein is also an MCP server with twelve tools, so an agent can ask *what breaks if I change this?* before it edits. The extension registers it in the editor. For other agents:
+
+```bash
+skein setup          # shows what it would register
+skein setup --yes    # does it
+```
+
+## In the terminal
+
+<details>
+<summary>Install and commands (needs Node.js 22.5 or newer)</summary>
+
+```bash
+git clone https://github.com/SharmaJi-1907/skein.git && cd skein
+npm install && npm run build
+npm install -g .
+
+skein explain path/to/project            # the project in plain words
+skein explain some_name path/to/project  # one file, class, function or library
+skein impact some_function path/to/project   # what breaks if this changes
+skein changes path/to/project            # what changed since you last looked
+skein view path/to/project               # the map, in your browser, on this computer only
+skein --help                             # everything else
+```
+
+The index is one file, `.skein/index.db`, in the project. Set `SKEIN_INDEX_DIR` to keep it elsewhere.
+
+</details>
 
 ## Principles
 
-**Local only.** No server, no account, no telemetry, no network calls. Works offline.
-**No AI.** A parser gives the same answer every time. Skein never guesses an edge.
-**Honest about uncertainty.** Most links, clearly marked. Never "all".
-**No setup.** Point it at a folder.
+- **Local only.** No server, no telemetry, no network calls.
+- **No AI.** A parser gives the same answer every time.
+- **Honest.** A sentence on the map is a comment from the code, a fact from the graph, or a guess that says it is one.
+- **Read only.** Skein never runs or changes your code.
+
+## More
+
+[What is new](extension/CHANGELOG.md) · [All documents](docs/README.md) · [How to help](CONTRIBUTING.md) · [Report a security problem](SECURITY.md)
+
+[MIT license](LICENSE). The parts made by others are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

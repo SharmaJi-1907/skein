@@ -25,8 +25,6 @@ Right-click any code and choose **Explain This Code** to jump to it on the map.
 - **Any language, through your language servers.** Skein parses 16 languages itself: Python, C, C++ (and Arduino), JavaScript, TypeScript/TSX, Java, Kotlin, Scala, C#, Go, Rust, Zig, Ruby, PHP, Lua and shell. After indexing it also asks the editor's language servers, in the background and within a time budget, for the calls of every function (stored as certain edges marked *language server*) and, for languages Skein cannot parse, for classes and functions. Only what a server returns is stored; results are dropped as soon as their file changes.
 - **Agents.** The same engine is an MCP server with twelve tools. The extension registers it for VS Code agent mode and, in Cursor, through Cursor's MCP extension API. **Skein: Set Up Coding Agents** shows the entry for Antigravity and other agents.
 
-![A large project in the overview](images/screenshots/syn1000-overview.png)
-
 ## Setup
 
 None. Skein runs its engine with the editor's own JavaScript runtime when it is new enough (VS Code, Cursor and Antigravity all are). Otherwise it looks for Node.js 22.5 or newer on PATH and in nvm, fnm, volta, asdf, mise, n and Homebrew; set `skein.nodePath` to choose one yourself.
