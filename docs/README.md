@@ -24,6 +24,7 @@ Start with the manual to run Skein, and with the decisions to understand why it 
 | [`verification.md`](verification.md) | Invariants, edge cases, phase gates, release checks. Tests cite its IDs. |
 | [`level3.md`](level3.md) | The inside of one function: how it is read and stored. |
 | [`adding-a-language.md`](adding-a-language.md) | How to teach Skein another language. |
+| [`publishing.md`](publishing.md) | How a new version reaches the editors' stores. |
 | [`AGENTS.md`](AGENTS.md) | **Rules for AI agents. Read before writing any code.** |
 
 The adapter contract is `src/adapters/contract.ts`, the graph schema is `src/graph/schema.ts`.
