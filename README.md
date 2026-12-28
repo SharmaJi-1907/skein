@@ -21,7 +21,7 @@ It runs on your machine. Nothing is uploaded. It contains no AI. Every edge is m
 
 ## Install in your editor (easiest)
 
-1. Get `skein-vscode.vsix`. It is not in the editor marketplaces yet: build it with `npm install && npm run build && cd extension && npm install && npm run package`.
+1. Download [`skein-vscode.vsix`](https://github.com/SharmaJi-1907/skein/releases/latest/download/skein-vscode.vsix). It is not in the editor marketplaces yet. To build it yourself: `npm install && npm run build && cd extension && npm install && npm run package`.
 2. In VS Code, Cursor or Antigravity open **Extensions**, press the **…** menu, choose **Install from VSIX…** and pick the file.
 3. Open your project. Skein reads it by itself and offers to show the map. Nothing else to install or set.
 
