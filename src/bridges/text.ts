@@ -572,17 +572,40 @@ export function launchNodes(path: string, text: string): LaunchNode[] {
  * Source files of a ROS executable: the package folder is the one whose package.xml names `pkg`; inside it, CMake
  * `add_executable(exec a.cpp ...)` lists C++ sources, setup.py/setup.cfg `exec = module.path:main` names a Python module.
  */
-export function executableSources(pkg: string, exec: string, texts: Map<string, string>): string[] {
-  const dirs = [...texts.entries()].filter(([p, t]) => /(^|\/)package\.xml$/.test(p) && new RegExp(`<name>\\s*${pkg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*</name>`).test(t)).map(([p]) => p.split("/").slice(0, -1).join("/"));
-  if (dirs.length !== 1) return [];
-  const dir = dirs[0]!; const pre = dir ? dir + "/" : "";
-  const out: string[] = [];
-  const cm = texts.get(pre + "CMakeLists.txt");
-  if (cm) for (const [name, srcs] of cmakeExecutables(cm)) if (name === exec) for (const src of srcs.split(/\s+/)) if (src && !src.startsWith("$") && texts.has(pre + src)) out.push(pre + src);
+export function executableSources(pkg: string, exec: string, texts: Map<string, string>, packages = rosPackages(texts)): string[] {
+  return executableEntries(pkg, exec, texts, packages).map((e) => e.file);
+}
+
+/** ROS packages: the name in each package.xml → the folders (with a final "/", "" for the top) that hold one of that name. */
+export function rosPackages(texts: Map<string, string>): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const [p, t] of texts) {
+    if (!/(^|\/)package\.xml$/.test(p)) continue; const name = /<name>\s*([^<\s]+)\s*<\/name>/.exec(t)?.[1]; if (!name) continue;
+    const dir = p.slice(0, -"package.xml".length); const l = out.get(name); if (l) l.push(dir); else out.set(name, [dir]);
+  }
+  return out;
+}
+
+/** The source files of an executable, with the function it starts in when setup.py names one. */
+export function executableEntries(pkg: string, exec: string, texts: Map<string, string>, packages = rosPackages(texts)): { file: string; func: string | null }[] {
+  const dirs = packages.get(pkg) ?? []; if (dirs.length !== 1) return [];
+  const pre = dirs[0]!; const out: { file: string; func: string | null }[] = [];
+  let cm = texts.get(pre + "CMakeLists.txt");
+  if (cm) {
+    const project = /\bproject\s*\(\s*([\w.-]+)/i.exec(cm)?.[1]; if (project) cm = cm.replaceAll("${PROJECT_NAME}", project).replaceAll("${CMAKE_PROJECT_NAME}", project);
+    for (const [name, srcs] of cmakeExecutables(cm)) if (name === exec) for (const src of srcs.split(/\s+/)) if (src && !src.startsWith("$") && texts.has(pre + src)) out.push({ file: pre + src, func: null });
+  }
+  // a script installed under another name: `install(PROGRAMS pkg/x.py RENAME x DESTINATION ...)`
+  if (cm && !out.length) for (let a = cm.indexOf("install("); a >= 0; a = cm.indexOf("install(", a + 8)) {
+    const e = cm.indexOf(")", a); if (e < 0) break; const w = cm.slice(a + 8, e).trim().split(/\s+/); const r = w.indexOf("RENAME");
+    if (w[0] === "PROGRAMS" && r > 0 && w[r + 1] === exec && texts.has(pre + w[1]!)) { out.push({ file: pre + w[1]!, func: null }); break; }
+  }
   for (const setup of ["setup.py", "setup.cfg"]) {
     const t = texts.get(pre + setup); if (!t) continue;
-    for (const [name, mod] of setupEntryPoints(t)) if (name === exec) { const f = pre + mod.replace(/\./g, "/") + ".py"; if (texts.has(f)) out.push(f); }
+    for (const [name, mod, func] of setupEntryPoints(t)) if (name === exec) { const f = pre + mod.replace(/\./g, "/") + ".py"; if (texts.has(f)) out.push({ file: f, func }); }
   }
+  // a script installed as it is (`install(PROGRAMS scripts/x.py)`, ROS 1 `type="x.py"`) carries its file name
+  if (!out.length && /\.py$/.test(exec)) { const hits = [...texts.keys()].filter((p) => p.startsWith(pre) && p.endsWith("/" + exec)); if (hits.length === 1) out.push({ file: hits[0]!, func: null }); }
   return out;
 }
 
@@ -599,17 +622,17 @@ function* cmakeExecutables(cm: string): Generator<[string, string]> {
 }
 
 /**
- * setup.py / setup.cfg `name = pkg.module:func`, as `/["']?([\w.-]+)\s*=\s*([\w.]+):\w+/g`: [name, module]. The name is a
+ * setup.py / setup.cfg `name = pkg.module:func`, as `/["']?([\w.-]+)\s*=\s*([\w.]+):(\w+)/g`: [name, module, function]. The name is a
  * whole run of `[\w.-]` (a shorter one is followed by a name character, not by "=" or space), so each run is tried once
  * instead of once per character of it.
  */
-function* setupEntryPoints(t: string): Generator<[string, string]> {
-  const run = /[\w.-]+/g, tail = /\s*=\s*([\w.]+):\w+/y;
+export function* setupEntryPoints(t: string): Generator<[string, string, string]> {
+  const run = /[\w.-]+/g, tail = /\s*=\s*([\w.]+):(\w+)/y;
   for (let pos = 0; ;) {
     run.lastIndex = pos; const r = run.exec(t); if (!r) return;
     tail.lastIndex = r.index + r[0].length; const m = tail.exec(t);
     if (!m) { pos = r.index + r[0].length; continue; }
-    yield [r[0], m[1]!];
+    yield [r[0], m[1]!, m[2]!];
     pos = tail.lastIndex;
   }
 }

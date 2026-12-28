@@ -18,7 +18,7 @@ export function isTestFile(p: string): boolean {
 }
 
 interface FileInfo { path: string; language: string; lines: number; doc: string | null; test: boolean; side: boolean }
-interface Link { from: string; to: string; count: number }
+interface Link { from: string; to: string; count: number; /** At least one of the links behind it is certain (D9). */ sure: boolean }
 export interface LibraryPlace { path: string; line: number | null; uses: LibraryUsage["uses"] }
 export interface LibraryCard { name: string; standard: boolean; files: number; testsOnly: boolean; uses: { name: string; count: number }[]; places: LibraryPlace[] }
 export interface PartCard { name: string; files: number; lines: number; doc: string | null; docFrom: string | null; main: { name: string; kind: string; path: string; line: number | null; doc: string | null; usedBy: number }[]; libraries: string[]; uses: { part: string; links: number }[] }
@@ -40,8 +40,8 @@ function codeFiles(store: GraphStore, codeLanguages: ReadonlySet<string>): FileI
 }
 
 export function fileLinks(store: GraphStore): Link[] {
-  return store.db.prepare(`SELECT s.path "from", t.path "to", count(*) count FROM edges e JOIN nodes s ON s.id = e.source_id JOIN nodes t ON t.id = e.target_id
-    WHERE e.kind IN ${DEPENDS} AND e.confidence <> 'unknown' AND t.is_wall = 0 AND s.path <> t.path GROUP BY 1, 2 ORDER BY 1, 2`).all() as unknown as Link[];
+  return (store.db.prepare(`SELECT s.path "from", t.path "to", count(*) count, max(e.confidence = 'certain') sure FROM edges e JOIN nodes s ON s.id = e.source_id JOIN nodes t ON t.id = e.target_id
+    WHERE e.kind IN ${DEPENDS} AND e.confidence <> 'unknown' AND t.is_wall = 0 AND s.path <> t.path GROUP BY 1, 2 ORDER BY 1, 2`).all() as unknown as (Omit<Link, "sure"> & { sure: number })[]).map((l) => ({ ...l, sure: l.sure === 1 }));
 }
 
 export function libraryCards(store: GraphStore): LibraryCard[] {
@@ -246,7 +246,7 @@ export function codeCard(store: GraphStore, id: string): CodeCard | null {
 }
 
 function howOf(kind: string, raw: string | null, meta?: Record<string, unknown>): string {
-  if (kind === "bridges_to") { const b = String(meta?.bridge ?? ""); return b === "db" ? `database table ${raw ?? ""}` : b === "http" ? `web request to ${raw ?? ""}` : b === "config" ? `setting ${raw ?? ""}` : `message on ${raw ?? ""}`; }
+  if (kind === "bridges_to") { const b = String(meta?.bridge ?? ""); return b === "db" ? `database table ${raw ?? ""}` : b === "http" ? `web request to ${raw ?? ""}` : b === "config" ? `setting ${raw ?? ""}` : b === "launch" ? (meta?.how === "uses" ? `names the file ${raw ?? ""}` : `starts the program ${raw ?? ""}`) : `message on ${raw ?? ""}`; }
   return { calls: "calls", imports: "imports", inherits: "is based on", reads_global: "reads", writes_global: "changes" }[kind] ?? kind;
 }
 

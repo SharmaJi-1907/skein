@@ -42,7 +42,7 @@ export const ImpactInput = IndexRefInput.extend({
   limit: z.number().int().min(1).max(100000).optional().describe("Max hops, frontier edges and byFile rows (default 100, nearest first); totals count all"),
 });
 export const ListBridgesInput = IndexRefInput.extend({
-  kind: z.enum(["http", "ros", "queue", "config", "db"]).optional().describe("Only links of this kind"),
+  kind: z.enum(["http", "ros", "queue", "config", "db", "launch"]).optional().describe("Only links of this kind"),
   framework: z.string().optional().describe("Substring of the framework that declared the provider side (flask, fastapi, django, express, nestjs, rclpy, paho, esp_mqtt, ...)"),
   unmatchedOnly: z.boolean().optional().describe("Instead of links, list the sides with no partner in the project: routes nobody calls, calls to nothing in the project, topics with one side, routes whose prefix is unknown"),
   dynamic: z.boolean().optional().describe("Also list identifiers built at runtime (f-strings, template literals, variables) that could not be checked, with file:line"),

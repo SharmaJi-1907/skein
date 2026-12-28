@@ -61,11 +61,13 @@ const tail = (raw: string) => raw.replace(/\(.*$/s, "").split(/\.|::|->|#/).pop(
 
 class Guide {
   readonly files: File[]; readonly byPath = new Map<string, File>();
-  readonly links: { from: string; to: string; count: number }[];
+  readonly links: { from: string; to: string; count: number; sure: boolean }[];
   private kids = new Map<string, Child[]>(); private libs: LibraryCard[] | null = null; private starts: Set<string> | null = null; private diff: ReturnType<typeof changesSinceReview> | null = null; private failed: Map<string, { severity: string; reason: string; line: number | null }[]> | null = null; private loose: Map<string, { id: string; path: string; line: number }[]> | null = null;
   constructor(readonly store: GraphStore, codeLanguages: ReadonlySet<string>) {
     const rows = store.db.prepare("SELECT f.path, f.language, f.line_count lines, json_extract(n.meta,'$.doc') doc FROM files f JOIN nodes n ON n.path = f.path AND n.kind = 'file' ORDER BY f.path").all() as unknown as Omit<File, "set">[];
-    const set = (r: Omit<File, "set">): SetName => (!codeLanguages.has(r.language) ? "other" : isTestFile(r.path) ? "test" : SIDE_FOLDER.test(r.path) ? "side" : "main");
+    // in a ROS package `scripts/` holds the programs themselves, not helpers
+    const ros = rows.filter((r) => /(^|\/)package\.xml$/.test(r.path)).map((r) => r.path.slice(0, -"package.xml".length)); const inRos = (p: string) => { const d = ros.find((x) => p.startsWith(x + "scripts/")); return d === undefined ? p : d + p.slice(d.length + "scripts/".length); };
+    const set = (r: Omit<File, "set">): SetName => (!codeLanguages.has(r.language) ? "other" : isTestFile(r.path) ? "test" : SIDE_FOLDER.test(inRos(r.path)) ? "side" : "main");
     this.files = rows.map((r) => ({ ...r, set: set(r) }));
     // a project that is all examples or scripts: those are its main code
     if (!this.files.some((f) => f.set === "main")) for (const f of this.files) if (f.set === "side") f.set = "main";
@@ -259,10 +261,10 @@ class Guide {
       const farOf = new Map<string, Child | null>();
       for (const l of this.links) {
         const a = owner.get(l.from), b = owner.get(l.to);
-        if (a && b) { link(a, b, l.count, true); if (a !== b) { add(a, 1); add(b, 1); } continue; }
+        if (a && b) { link(a, b, l.count, l.sure); if (a !== b) { add(a, 1); add(b, 1); } continue; }
         if (!a && !b) continue; const p = a ? l.to : l.from; const set = this.byPath.get(p)!.set; if (set === "test" || set === "side") continue;
         if (!farOf.has(p)) farOf.set(p, far(p)); const o = farOf.get(p); if (!o) continue;
-        outside.set(o.ref, o); add(o.ref, l.count); if (a) { link(a, o.ref, l.count, true); if (!side.has(o.ref)) side.set(o.ref, "after"); } else { link(o.ref, b!, l.count, true); side.set(o.ref, side.get(o.ref) ?? "before"); }
+        outside.set(o.ref, o); add(o.ref, l.count); if (a) { link(a, o.ref, l.count, l.sure); if (!side.has(o.ref)) side.set(o.ref, "after"); } else { link(o.ref, b!, l.count, l.sure); side.set(o.ref, side.get(o.ref) ?? "before"); }
       }
       const special = kids.filter((c) => at === "" && /^g:(test|side|other):d:$/.test(c.ref));
       const inner = kids.filter((c) => !special.includes(c));
@@ -376,7 +378,7 @@ class Guide {
     if (isFile && this.startPaths.has(file.path)) points.push("The program starts here");
     for (const s of c.startsFrom.filter((x) => !/^conventional/.test(x)).slice(0, 3)) points.push(/^http route/.test(s) ? `Runs when the web address ${s.replace(/^http route ?(\w*): /, "$1 ").replace(/\s*\(.*$/, "").trim()} is opened` : `Started from outside: ${s}`);
     if (c.takes) points.push(c.takes.length ? `You give it: ${c.takes.map((t) => t.name + (t.type ? ` (${t.type})` : "")).join(", ")}` : "You give it: nothing"); if (c.returns) points.push(`You get back: ${c.returns}`); if (c.basedOn.length) points.push(`Built on top of ${and(c.basedOn)}`);
-    const via = (r: CodeRef): GuideItem => { const x = r.kind === "file" && r.path ? this.store.fileNode(r.path) : r.path ? this.store.nodesInFile(r.path).find((y) => y.qualifiedName === r.name && y.kind === r.kind) : undefined; const extra = /^(database|setting|web|message)/.test(r.how) ? r.how[0]!.toUpperCase() + r.how.slice(1) : null; return x ? this.item(x, r.sure, extra) : { ref: null, name: r.name, note: extra ?? (r.doc ? brief(r.doc) : null), sure: r.sure, path: r.path, line: r.line }; };
+    const via = (r: CodeRef): GuideItem => { const x = r.kind === "file" && r.path ? this.store.fileNode(r.path) : r.path ? this.store.nodesInFile(r.path).find((y) => y.qualifiedName === r.name && y.kind === r.kind) : undefined; const extra = /^(database|setting|web|message|starts the program|names the file)/.test(r.how) ? r.how[0]!.toUpperCase() + r.how.slice(1) : null; return x ? this.item(x, r.sure, extra) : { ref: null, name: r.name, note: extra ?? (r.doc ? brief(r.doc) : null), sure: r.sure, path: r.path, line: r.line }; };
     const inside = this.store.children(n.id).filter((x) => ["class", "function", "method"].includes(x.kind)).sort((a, b) => (a.anchor?.startLine ?? 0) - (b.anchor?.startLine ?? 0));
     const libs = c.libraries.map((l) => { const s = librarySays(l.name, l.standard); return { ref: `${l.standard ? "std" : "lib"}:${l.name}`, name: l.name, note: s ? s[0]!.toUpperCase() + s.slice(1) : l.uses.length ? `Uses ${and(l.uses, 4)}` : null, sure: true, path: null, line: null }; });
     const unsure = c.unclearTotal ? [`${plural(c.unclearTotal, "call")} could not be followed${c.unclear.length ? `, for example ${and(c.unclear.slice(0, 3).map((u) => `${u.what}${u.line ? ` (line ${u.line})` : ""}`))}` : ""}.`] : [];
