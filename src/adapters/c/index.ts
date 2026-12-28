@@ -3,6 +3,7 @@ import { Parser, loadGrammar, type Language, type SyntaxNode } from "../grammar.
 import { emptyResult, type Adapter, type AdapterResult, type UnitBody, type LocalNode, type RawReference } from "../contract.js";
 import { buildUnitBody, findUnitNode } from "../generic/body.js";
 import { C_BODY } from "./body.js";
+import { tidyDefines } from "../../domain/defines.js";
 
 /**
  * C adapter. One file in, facts out (D17). Works for .c and .h.
@@ -29,7 +30,7 @@ export class CAdapter implements Adapter {
   /** Level 3 (docs/level3.md): the inside of one function (or "<module>"), from the c body tables. */
   parseUnit(relPath: string, text: string, startLine: number, endLine: number, qualifiedName: string): UnitBody | null {
     if (!this.parser) throw new Error("adapter init() not awaited");
-    const tree = this.parser.parse(text);
+    const tree = this.parser.parse(tidyDefines(text));
     if (!tree) return null;
     try {
       const root = tree.rootNode;
@@ -48,7 +49,7 @@ export class CAdapter implements Adapter {
     const lineCount = countLines(text);
     const result = emptyResult("c", lineCount);
     if (text.trim().length === 0) return result;
-    const tree = this.parser.parse(text);
+    const tree = this.parser.parse(tidyDefines(text));
     if (!tree) { result.failures.push({ severity: "failed", reason: "tree-sitter returned no tree", line: null }); return result; }
     const root = tree.rootNode;
     const ctx = new CFile(relPath, result);
