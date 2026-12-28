@@ -903,13 +903,15 @@ export class GraphStore {
     const prevRaw = this.getMeta(key);
     if (prevRaw) {
       try {
-        const prev = JSON.parse(prevRaw) as { hash: string; supported: boolean; limitations: string[] };
-        if (prev.hash === hash) return { cached: true, supported: prev.supported, limitations: prev.limitations };
+        const prev = JSON.parse(prevRaw) as { hash: string; supported: boolean; limitations: string[]; rows?: number };
+        // a file that was read again with the same content (after an update of Skein) lost its rows, but not this record
+        const kept = !prev.supported || prev.rows === 0 || !!this.db.prepare(`SELECT 1 FROM nodes WHERE parent_id = ? AND kind IN (${LEVEL3_NODE_KINDS_SQL}) LIMIT 1`).get(unit.id);
+        if (prev.hash === hash && kept) return { cached: true, supported: prev.supported, limitations: prev.limitations };
       } catch { /* recompute */ }
     }
     if (!compute) return { cached: false, supported: false, limitations: [] };
     const body = compute();
-    const state = { hash, supported: body !== null, limitations: body?.limitations ?? [] };
+    const state = { hash, supported: body !== null, limitations: body?.limitations ?? [], rows: body ? body.vars.length + body.steps.length : 0 };
     this.transaction(() => {
       this.db.prepare(`DELETE FROM edges WHERE kind IN (${LEVEL3_EDGE_KINDS_SQL}) AND (source_id = ? OR source_id IN (SELECT id FROM nodes WHERE parent_id = ? AND kind IN (${LEVEL3_NODE_KINDS_SQL})))`).run(unit.id, unit.id);
       this.db.prepare(`DELETE FROM nodes WHERE parent_id = ? AND kind IN (${LEVEL3_NODE_KINDS_SQL})`).run(unit.id);
