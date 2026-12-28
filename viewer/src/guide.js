@@ -8,12 +8,16 @@ import { applyThemeClass, readTheme } from "./theme.js";
 import { told, GuideScene } from "./guide-scene.js";
 import { TownScene } from "./town-scene.js";
 import { withoutLibraries } from "./town-plan.js";
+import { InsideView, bits, flatten, relations, words } from "./inside.js";
 
-const G = { map: null, full: null, libraries: true, card: null, view: "card", history: [], tour: null, step: 0, impact: null, changes: null, seq: 0, active: true, look: "blocks" };
+const G = { map: null, full: null, libraries: true, card: null, view: "card", history: [], tour: null, step: 0, impact: null, changes: null, seq: 0, active: true, look: "blocks", side: "inside", inside: null };
+/** A function has two sides: its steps, and what is around it. */
+const isCode = (m) => !!m && m.at.startsWith("n:") && (m.kind === "function" || m.kind === "module_code");
+const onSteps = () => G.side === "inside" && !G.impact && isCode(G.map) && !!G.inside;
 /** The two looks of the same map. The person chooses; everything they say is the same. */
 const LOOKS = [["blocks", "cube", "Blocks", "Blocks: a 3D model you can turn"], ["town", "map", "Town map", "Town map: a flat map with streets"]];
 const town = () => G.look === "town";
-let scene = null; let root, el = {}; let toExpert = () => {};
+let scene = null; let steps = null; let root, el = {}; let toExpert = () => {};
 const KIND_WORD = { folder: "Folder", file: "File", document: "Not code", class: "Class", function: "Function", code: "Loose code", library: "Library", more: "More" };
 const say = (s) => (s.from === "name" ? `Judging by its name: ${s.text[0].toLowerCase()}${s.text.slice(1)}` : s.text);
 const stop = (t) => (/[.!?…]$/.test(t) ? t : t + ".");
@@ -26,7 +30,7 @@ export function startGuide(o) {
   onHost("impact", async (m) => { if (typeof m.nodeId === "string" && await find(`n:${m.nodeId}`)) showImpact(); });
   onHost("reload", () => refresh());
   onHost("reveal", (m) => { if (typeof m.path === "string") follow(m.path, Number(m.line) || 1); });
-  window.__guide = { G, get scene() { return scene; }, setLook, setLibraries, find, open, select, showImpact, showChanges, startTour };
+  window.__guide = { G, get steps() { return steps; }, setSide, get scene() { return scene; }, setLook, setLibraries, find, open, select, showImpact, showChanges, startTour };
 }
 export async function openGuide(first) {
   G.active = true; if (G.map) { scene?.resize(); return; }
@@ -41,7 +45,7 @@ function draw() {
   try { if (!document.createElement("canvas").getContext("webgl2")) throw new Error("no WebGL 2"); scene = new (town() ? TownScene : GuideScene)(el.canvas, el.labels, { select, open }); scene.setTheme(readTheme()); }
   catch { scene = null; el.stage.classList.add("flat"); }
 }
-function dress() { root.classList.toggle("town", town()); for (const b of el.look.children) b.setAttribute("aria-pressed", String(b.dataset.look === G.look)); el.libs.setAttribute("aria-pressed", String(G.libraries)); el.libs.title = G.libraries ? "Hide the libraries: show only this project's own code" : "Show the libraries this project uses"; el.libs.setAttribute("aria-label", "Libraries"); }
+function dress() { root.classList.toggle("town", town()); root.classList.toggle("nolibs", !G.libraries); for (const b of el.look.children) b.setAttribute("aria-pressed", String(b.dataset.look === G.look)); el.libs.setAttribute("aria-pressed", String(G.libraries)); el.libs.title = G.libraries ? "Hide the libraries: show only this project's own code" : "Show the libraries this project uses"; el.libs.setAttribute("aria-label", "Libraries"); }
 /** Libraries are code made by others: with them hidden, the picture holds this project's own code only. */
 function setLibraries(on) {
   if (on === G.libraries) return; G.libraries = on; saveLibraries(on); dress(); if (!G.full) return; const chosen = scene?.selected ?? null; const before = G.map; G.map = on ? G.full : withoutLibraries(G.full); const kept = chosen && G.map.nodes.some((n) => n.ref === chosen) ? chosen : null;
@@ -66,8 +70,10 @@ function build() {
   el.input = h("input.g-search", { type: "search", placeholder: "Find a file, function or library", "aria-label": "Find a file, function or library", autocomplete: "off", spellcheck: "false" }); el.results = h("div.g-results", { hidden: true });
   el.changed = b(".g-changed", "refresh", "What changed", () => showChanges(), "What is different since you last looked"); el.count = h("span.g-count", { hidden: true }); el.changed.append(el.count);
   el.canvas = h("canvas", { "aria-hidden": "true" }); el.labels = h("div.g-labels"); el.note = h("div.g-note", { hidden: true, role: "status" }); el.tour = h("div.g-tour", { hidden: true }); el.follow = h("div.g-follow", { hidden: true }); el.menu = h("div.g-menu", { hidden: true }); el.over = h("div.g-over", { hidden: true });
+  el.inside = h("div.g-inside", { hidden: true, tabindex: "-1", "aria-label": "The steps, in order" }); steps = new InsideView(el.inside, { step: stepCard, input: inputNote, dive: (ref) => { const at = steps.chosen; load(ref, { how: "in", step: at }); } });
+  el.side = h("div.g-side", { role: "group", "aria-label": "What to show", hidden: true }, ...[["inside", "What happens inside"], ["around", "What is around it"]].map(([k, t]) => { const x = b("", null, t, () => setSide(k)); x.dataset.side = k; return x; }));
   el.legend = h("div.g-legend");
-  el.stage = h("div.g-stage", null, h("div.g-view", null, el.canvas, el.labels), el.note, el.legend, h("div.g-zoom", null, b("", null, "+", () => scene?.zoom(0.75), "Closer"), b("", null, "−", () => scene?.zoom(1.33), "Further away"), b(".fit", "fit", "", () => scene?.fit(), "Show everything (Z)")), el.follow, el.tour, el.over);
+  el.stage = h("div.g-stage", null, h("div.g-view", null, el.canvas, el.labels), el.inside, el.side, el.note, el.legend, h("div.g-zoom", null, b("", null, "+", () => scene?.zoom(0.75), "Closer"), b("", null, "−", () => scene?.zoom(1.33), "Further away"), b(".fit", "fit", "", () => scene?.fit(), "Show everything (Z)")), el.follow, el.tour, el.over);
   el.panel = h("aside.g-panel", { "aria-label": "Explanation", tabindex: "-1" });
   el.look = h("div.g-look", { role: "group", "aria-label": "How the map looks" }, ...LOOKS.map(([k, ic, t, title]) => { const x = b("", ic, t, () => setLook(k), title); x.dataset.look = k; return x; }));
   el.libs = b(".g-libs", "library", "Libraries", () => setLibraries(!G.libraries));
@@ -83,7 +89,7 @@ function menu(on) {
 }
 function keys(e) {
   if (!G.active || e.target.closest?.("input, textarea, select") || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); if (G.tour) endTour(); else if (G.impact) endImpact(); else back(); }
+  if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); if (G.tour) endTour(); else if (G.impact) endImpact(); else if (onSteps() && steps.chosen !== null) steps.choose(null); else back(); }
   else if (e.key === "/") { e.preventDefault(); el.input.focus(); } else if (e.key === "z") scene?.fit(); else if (e.key === "ArrowRight" && G.tour) step(1); else if (e.key === "ArrowLeft" && G.tour) step(-1);
 }
 
@@ -103,15 +109,17 @@ async function reread() {
   try { await api("reindex", {}, {}); el.over.hidden = true; if (G.map) await refresh(); else await openGuide(); } catch (e) { fail(e); }
 }
 /** Open a map. show: the block to select there. */
-async function load(at, { show = null, push = true, how = null, impactOf = null, viaFind = false } = {}) {
+async function load(at, { show = null, push = true, how = null, impactOf = null, viaFind = false, step = null, side = null, tour = false } = {}) {
+  if (G.tour && !tour) endTour();
   const n = ++G.seq; let m = await ask(viaFind ? { ask: "find", show, impactOf } : { ask: "map", ref: at, show, impactOf }); if (!m || n !== G.seq) return false;
-  const before = G.map; if (push && before && before.at !== m.at) G.history.push({ at: before.at, show: scene?.selected ?? null }); G.full = m; if (!G.libraries) m = withoutLibraries(m); G.map = m; el.over.hidden = true; const same = before?.at === m.at;
+  const before = G.map; if (push && before && before.at !== m.at) G.history.push({ at: before.at, show: scene?.selected ?? null, side: G.side, step: step ?? (onSteps() ? steps.chosen : null) }); G.full = m; if (!G.libraries) m = withoutLibraries(m); G.map = m; el.over.hidden = true; const same = before?.at === m.at; if (side) G.side = side; else if (!same) G.side = "inside";
+  const kept = same ? steps.chosen : null; G.inside = isCode(m) ? await ask({ ask: "inside", ref: m.at }) : null; if (n !== G.seq) return false; if (G.inside) { steps.show(G.inside); if (!G.inside.steps.length && !same) G.side = "around"; }
   if (scene) { scene.origin = impactOf; scene.show(m, { keep: same, from: how }); scene.setMode(impactOf ? "impact" : G.view === "changes" ? "changes" : null); } else flat(m);
-  crumbs(); legend(m); count(m.changedTotal); if (m.select) await select(m.select, { keepImpact: true }); else if (G.view !== "changes") await card(viaFind && show ? show : m.at);
-  for (const t of m.notes) if (!impactOf) note(t, null, 5000); return true;
+  showSide(); crumbs(); legend(m); count(m.changedTotal); if (m.select) await select(m.select, { keepImpact: true }); else if (G.view !== "changes") await card(viaFind && show ? show : m.at);
+  if (kept && onSteps()) steps.choose(kept); for (const t of m.notes) if (!impactOf && !onSteps()) note(t, null, 5000); return true;
 }
 /** Go to wherever a reference is shown, and select it. */
-export async function find(ref) { G.impact = null; note(null); if (G.map?.nodes.some((n) => n.ref === ref)) { scene?.setMode(null); await select(ref); return true; } return load("", { show: ref, viaFind: true }); }
+export async function find(ref) { const inside = onSteps(); G.impact = null; note(null); if (inside && ref === G.map.at) { steps.choose(null, true); await card(ref); return true; } if (!inside && G.map?.nodes.some((n) => n.ref === ref)) { scene?.setMode(null); await select(ref); return true; } return load("", { show: ref, viaFind: true }); }
 export async function select(ref, { keepImpact = false } = {}) {
   if (!ref) { scene?.select(null); legend(G.map); if (!G.impact && G.map && G.view === "card") await card(G.map.at); return; }
   const n = G.map?.nodes.find((x) => x.ref === ref); if (G.impact && !keepImpact) endImpact(false); scene?.select(ref); if (n) scene?.look(ref); legend(G.map); G.view = "card"; if (n?.kind === "more") more(n); else await card(ref);
@@ -121,11 +129,17 @@ async function open(ref) {
   if (!n.canOpen || ref === G.map.at) { if (n.kind === "document" || n.kind === "code") return; note(n.kind === "library" ? "Libraries are made by others, so Skein does not go inside them." : "There is nothing smaller inside this one.", null, 3000); return; }
   const keyboard = el.stage.contains(document.activeElement); G.impact = null; note(null); await scene?.dive(ref); await load(ref, { how: "in" }); if (keyboard) el.panel.focus({ preventScroll: true });
 }
-function back() { G.impact = null; note(null); const p = G.history.pop(); if (p) load(p.at, { show: p.show, push: false, how: "out" }); else if (G.map?.at) load("", { push: false, how: "out" }); }
+function back() { G.impact = null; note(null); const p = G.history.pop(); if (p) load(p.at, { show: p.show, push: false, how: "out", side: p.side }).then((ok) => { if (ok && p.step && onSteps()) steps.choose(p.step); }); else if (G.map?.at) load("", { push: false, how: "out" }); }
 async function refresh() { if (!G.map) { await openGuide({ quiet: true }); return; } const sel = scene?.selected; if (!(await load(G.map.at, { show: sel, push: false, impactOf: G.impact }))) await load("", { push: false }); if (G.view === "changes") showChanges(true); }
 function crumbs() { clear(el.crumbs); G.map.crumbs.forEach((c, i, a) => el.crumbs.append(i ? h("span.sep", { "aria-hidden": "true" }, "›") : null, i === a.length - 1 ? h("b", null, c.name) : h("button.link", { type: "button", onclick: () => load(c.ref, { how: "out" }) }, c.name))); el.back.disabled = !G.history.length && !G.map.at; el.crumbs.scrollLeft = el.crumbs.scrollWidth; }
+/** Steps or surroundings: which of the two is on the stage. */
+function showSide() {
+  const on = onSteps(); el.side.hidden = !isCode(G.map) || !G.inside; el.inside.hidden = !on; el.stage.classList.toggle("steps", on); for (const b of el.side.children) b.setAttribute("aria-pressed", String((b.dataset.side === "inside") === on));
+}
+function setSide(k) { if (!isCode(G.map)) return; if (G.impact) endImpact(false); G.side = k; if (k === "around") steps.choose(null, true); showSide(); legend(G.map); if (k === "around") { scene?.resize(); scene?.fit?.(false); } if (G.view === "card") card(G.map.at); }
 /** One line under the picture: only the colours that are in it. */
 function legend(m) {
+  if (onSteps()) { clear(el.legend).append(h("span", null, h("b", null, "Click a step"), " to see what it needs and what relies on it"), h("span", null, h("i.sw.uses"), "gives it a value"), h("span", null, h("i.sw.usedby"), "relies on it")); return; }
   if (town()) { clear(el.legend).append(...(scene?.selected && !G.impact ? [h("span", null, h("i.sw.uses"), "what it uses"), h("span", null, h("i.sw.usedby"), "what uses it")] : [h("span", null, h("b", null, "Taller"), " = more code"), h("span", null, h("b", null, "Arrow"), " = uses"), h("span", null, h("b", null, "Double-click"), " = go inside")]), m.links.some((l) => !l.sure) ? h("span", null, h("i.sw.broken"), "probably") : null); return; }
   const has = new Set(m.nodes.map((n) => n.kind)); const L = { folder: "Folder", file: "File", class: "Class: functions kept together", function: "Function: does one job", library: "Library: made by others" }; clear(el.legend).append(...Object.entries(L).filter(([k]) => has.has(k)).map(([k, t]) => h("span", null, h("i.sw.k-" + k), t)), ...(scene?.selected ? [h("span", null, h("i.sw.uses"), "what it uses"), h("span", null, h("i.sw.usedby"), "what uses it")] : []), h("span", null, h("b", null, "Arrow"), " = uses", m.links.some((l) => !l.sure) ? " (broken = probably)" : ""), h("span", null, h("b", null, "Taller"), " = more code"), h("span", null, h("b", null, "Double-click"), " = go inside")); }
 function count(k) { el.count.hidden = !k; el.count.textContent = fmtInt(k); el.changed.classList.toggle("has", k > 0); }
@@ -161,8 +175,22 @@ function renderCard(c) {
     town() ? null : risk,
     ...c.sections.map((s, i) => section(s.title, s.items, s.more, i < 2 || s.items.length <= 5)),
     c.unsure.length ? h("section.g-unsure", null, h("h2", null, "What Skein could not tell"), ...c.unsure.map((u) => h("p", null, u))) : null,
-    c.steps ? h("p.muted", null, h("button.link", { type: "button", onclick: () => toExpert({ unit: { id: c.steps, name: c.title, path: c.source?.path } }) }, "See it step by step"), " (for experts)") : null);
+    c.steps ? h("p.muted", null, h("button.link", { type: "button", onclick: () => toExpert({ unit: { id: c.steps, name: c.title, path: c.source?.path } }) }, "See it as a flowchart"), " (for experts)") : null);
 }
+/** One step of a function, explained. */
+function stepCard(n) {
+  if (n === null) { if (G.map) card(G.map.at); return; } const d = G.inside, all = flatten(d.steps), s = all.find((x) => x.s.n === n)?.s; if (!s) return; G.view = "card"; G.cardSeq = (G.cardSeq ?? 0) + 1; const rel = relations(d, n); const P = clear(el.panel); P.scrollTop = 0;
+  const jump = (k, note) => { const t = all.find((x) => x.s.n === k)?.s; return h("li.g-item", null, h("button.link", { type: "button", onclick: () => steps.choose(k) }, `Step ${k}`), h("span", null, ...(note ? [note, ". "] : []), ...bits(t.say))); };
+  const later = [...rel.to.keys()].sort((a, b) => a - b); const gives = [...rel.from].filter(([k]) => k).sort((a, b) => a[0] - b[0]); const given = rel.from.get(0) ?? []; const uses = (xs) => `Uses ${xs.join(", ")}`; const end = s.kind === "end";
+  const risk = h("section.g-risk." + (later.length > 5 ? "many" : later.length ? "some" : "none"), null, h("h2", null, "If you change this"), h("p", null, later.length ? `${fmtInt(later.length)} other ${later.length === 1 ? "step" : "steps"} in here ${later.length === 1 ? "relies" : "rely"} on it.` : end ? "This is where the function stops. Whoever called it gets something else." : "No other step in here takes a value from this one."), !later.length && !end && s.kept?.usedBy.length ? h("p", null, `But ${s.kept.name} is kept after this function ends, and ${fmtInt(s.kept.usedBy.length)} other ${s.kept.usedBy.length === 1 ? "function uses" : "functions use"} it.`) : !later.length && !end ? h("p", null, "It can still matter outside, for example when it writes a file, sends a message or changes something that is kept.") : null, later.length ? h("details", later.length <= 6 ? { open: true } : null, h("summary", null, "Show the list"), h("ul", null, ...later.slice(0, 30).map((k) => jump(k, rel.to.get(k).length ? uses(rel.to.get(k)) : null)), later.length > 30 ? h("li.muted", null, `and ${fmtInt(later.length - 30)} more`) : null)) : null);
+  const ai = [`I am reading the function ${d.title} in ${d.path}. This is step ${n} of ${d.total}, line ${s.line}:`, "", s.code, "", `Skein, which reads the code without AI, says: ${words(s.say)}.`, s.comment ? `The author's comment: ${s.comment}` : "", given.length || gives.length ? `It needs: ${[...given.map((x) => `${x} (given to the function)`), ...gives.map(([k, v]) => `${v.join(", ")} from step ${k}`)].join("; ")}.` : "", later.length ? `Steps that rely on it: ${later.slice(0, 20).map((k) => `${k} (${words(all.find((x) => x.s.n === k).s.say)})`).join("; ")}.` : "", "", "Explain in simple words what this step does, why it is needed here, and what could go wrong if I change it."].filter((x, i, a) => x || a[i - 1]).join("\n");
+  P.append(h("small.g-kind", null, `Step ${n} of ${d.total} in ${d.title}`), h("h1.g-step", null, ...bits(s.say)), s.comment ? h("p.g-say", null, s.comment) : null, s.comment ? h("small.g-from", null, "Written in the code by its author") : null, h("div.g-code", null, h("pre", null, ...s.code.split("\n").map((t, i) => h("div" + (s.changed ? ".new" : ""), null, h("i", null, String(s.line + i)), t || " ")))),
+    h("div.g-actions", null, inWebview ? act("", "open", "Open the code", () => postOpen(d.path, s.line)) : null, act("", "download", "Copy for my AI", (e) => copy(ai, e.currentTarget), "Copies these facts and a question to paste into any AI chat"), act("", "inside", `All of ${d.title}`, () => steps.choose(null))), risk,
+    s.calls.length ? section("It runs", s.calls, 0, true) : null, given.length || gives.length ? h("details.g-sec", { open: true }, h("summary", null, "Where its values come from"), h("ul", null, ...given.map((x) => h("li.g-item", null, h("b", null, x), h("span", null, `Given to ${d.title} by whoever runs it`))), ...gives.map(([k, v]) => jump(k, `Sets ${v.join(", ")}`)))) : null,
+    s.kept?.usedBy.length ? section(`${s.kept.name} is kept. Also used in`, s.kept.usedBy, 0, true) : null, s.libraries.length && G.libraries ? section("Libraries it uses", s.libraries, 0, true) : null, s.unclear.length ? h("section.g-unsure", null, h("h2", null, "What Skein could not tell"), h("p", null, `Where ${s.unclear.slice(0, 4).join(", ")} ${s.unclear.length === 1 ? "leads" : "lead"} is decided while the program runs, or outside this project.`)) : null);
+}
+/** What the function is given: which steps use it. */
+function inputNote(name) { if (!name) { card(G.map.at); return; } card(G.map.at); }
 async function source(c, box, btn) {
   if (!box.hidden) { box.hidden = true; btn.lastChild.textContent = "Show the code"; return; } let d; try { d = await api("node", { id: c.source.id, source: 1 }); } catch (e) { fail(e); return; }
   const s = d.source; clear(box).append(s ? h("pre", null, ...s.text.split("\n").slice(0, 600).map((t, i) => h("div" + (c.source.changedLines.includes(s.startLine + i) ? ".new" : ""), null, h("i", null, String(s.startLine + i)), t || " "))) : h("p.muted", null, d.sourceNote ?? "The code could not be read.")); box.hidden = false; btn.lastChild.textContent = "Hide the code";
@@ -175,12 +203,13 @@ async function showImpact() {
   G.impact = ref; G.impactName = c.title; impactNote();
 }
 function impactNote() {
+  showSide(); legend(G.map);
   const ref = G.impact, k = G.map.nodes.filter((n) => n.affected).length;
   note(k ? `Red ${town() ? "parts" : "blocks"} could break if you change ${G.impactName}.` : `Nothing in this picture relies on ${G.impactName}.`, h("span.g-note-acts", null, G.map.at ? h("button", { type: "button", onclick: async () => { G.impact = ref; await load("", { impactOf: ref, how: "out" }); G.impact = ref; impactNote(); } }, "See the whole project") : null, h("button", { type: "button", onclick: () => endImpact() }, "Done")), 0, k ? "break" : "");
 }
 /** In the town map the changed parts are striped, which has to be said once. */
 function changesNote() { if (town() && scene && G.map.nodes.some((n) => n.changed)) note("Striped parts changed since you last looked.", null, 0, "change"); else if (el.note.classList.contains("change")) note(null); }
-function endImpact(redraw = true) { G.impact = null; note(null); if (scene) { scene.origin = null; for (const b of scene.blocks.values()) { b.n.affected = 0; b.label.querySelector(".affected")?.remove(); } scene.setMode(null); } if (redraw && G.map && !scene?.selected) card(G.map.at); }
+function endImpact(redraw = true) { if (G.impact && isCode(G.map)) G.side = "around"; G.impact = null; note(null); if (scene) { scene.origin = null; for (const b of scene.blocks.values()) { b.n.affected = 0; b.label.querySelector(".affected")?.remove(); } scene.setMode(null); } if (redraw && G.map && !scene?.selected) card(G.map.at); }
 
 // ---------- what changed
 async function showChanges(fresh = false) {
@@ -208,6 +237,6 @@ async function startTour() { const t = await ask({ ask: "tour" }); if (!t?.steps
 function step(d) { if (!G.tour) return; const n = G.step + d; if (n < 0) return; if (n >= G.tour.length) { endTour(); return; } G.step = n; showStep(); }
 async function showStep() {
   const s = G.tour[G.step]; const last = G.step === G.tour.length - 1; clear(el.tour).append(h("small", null, `${G.step + 1} of ${G.tour.length}`), h("h2", null, s.title), h("p", null, s.text), h("div", null, h("button.quiet", { type: "button", onclick: endTour }, "Close"), h("span.fill"), h("button", { type: "button", disabled: G.step === 0, onclick: () => step(-1) }, "Back"), h("button.primary", { type: "button", onclick: () => step(1) }, last ? "Done" : "Next"))); el.tour.hidden = false;
-  if (G.map?.at !== s.at) await load(s.at, { show: s.select }); else await select(s.select); if (!s.select) scene?.fit();
+  if (G.map?.at !== s.at) await load(s.at, { show: s.select, tour: true }); else await select(s.select); if (!s.select) scene?.fit();
 }
 function endTour() { G.tour = null; el.tour.hidden = true; el.stage.classList.remove("touring"); prefs.set("tourSeen", true); }

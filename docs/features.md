@@ -121,6 +121,7 @@ For someone who did not write the code (often because an AI did). Templates fill
 | H6 | What could break | Colours everything that relies on the chosen block, on every level of the map | done |
 | H7 | What changed | Files and functions that differ since the person last looked, changed inputs, uses of removed code, untouched code that is affected; also `skein changes` and the editor's status bar | done |
 | H9 | Hide libraries | A button at the top left leaves only the project's own code on the map, in both looks; remembered (D32) | done |
+| H10 | Inside a function | Its steps in simple sentences, with checks, loops and failures; what each step needs and what relies on it; into the functions it runs; in both looks (D33) | done |
 | H8 | Two looks | The same map as 3D blocks or as a flat town map with districts and streets; a switch at the top left, remembered (D31) | done |
 
 ---

@@ -359,7 +359,7 @@ export const LEVEL3_MAX_NODES = 2000;
 export interface StepCall { edgeId: string; rawTarget: string | null; targetId: string | null; confidence: Confidence }
 
 /** Read one source file of the workspace, refusing anything that resolves outside it (the index may be crafted). */
-async function readWorkspaceFile(root: string, relPath: string): Promise<string | null> {
+export async function readWorkspaceFile(root: string, relPath: string): Promise<string | null> {
   try {
     const base = await fs.realpath(root);
     const file = await fs.realpath(path.resolve(base, relPath));

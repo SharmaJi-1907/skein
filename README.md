@@ -43,13 +43,14 @@ Nothing else to install or set. Tested on Linux; Windows and macOS are not teste
 ## First five minutes
 
 1. Press `Ctrl+Shift+P` and run **Skein: Understand This Project (3D Map)**, or click **Skein** in the status bar.
-2. Click a block to read what it does. Double-click to go inside. **Back** comes out.
+2. Click a block to read what it does. Double-click to go inside: a folder, then a file, then a function. **Back** comes out.
 3. Press **What could break?** to colour everything that relies on that block.
 4. After you or an AI edit the code, press **What changed**.
 
 | On the map | What it is for |
 |---|---|
 | **Blocks / Town map** | Two looks of the same map: a 3D model you can turn, or a flat town with your code and other people's code in separate districts |
+| **What happens inside** | The steps of a function in plain sentences, what each one needs, and what relies on it |
 | **Libraries** | Hides or shows the code made by others |
 | **Tour** | Walks through the project from where it starts |
 | **Copy for my AI** | Copies the facts about a part, ready to paste in any AI chat |
@@ -58,6 +59,8 @@ Nothing else to install or set. Tested on Linux; Windows and macOS are not teste
 In the code itself, a line above each function says how many places depend on it.
 
 ![What changed: the changed parts stand out, with what to check first](images/screenshots/guide-changes.png)
+
+![Inside a function: its steps in plain words. One step is chosen; the steps that rely on it are marked](images/screenshots/guide-inside.png)
 
 ## What it reads
 

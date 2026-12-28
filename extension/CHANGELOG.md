@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- **What happens inside a function.** Double-click a function to read its steps in simple sentences, in order, with the line of code under each. "If", "otherwise", loops and failures are shown as ways to go. Click a step to see where its values come from and which later steps rely on it. A step that runs another of your functions leads inside that one.
+- Robot code is told in its own words: sending on a topic, listening to one, timers, services.
+- A switch at the top goes between **What happens inside** and **What is around it**.
+- A new icon.
+- Functions opened before an update of Skein no longer show up empty in the expert view.
+- The tour closes when you go somewhere else.
+
 ## 0.6.0
 
 - Only your code: folders written by a build are left out whatever they are called. ROS `install/` and `devel/`, CMake build folders, renamed Python environments, and the output folders of many other tools no longer hide the real code.

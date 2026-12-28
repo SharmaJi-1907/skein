@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { openIndex, viewSlice, impactReport, nodeDetail, findSymbol, groupedFacts, factsMarkdown, graphSlice, saveViewLayout, level3Slice, sourceRoot, type ViewScope } from "../application/query.js";
 import { CODE_LANGUAGES, indexWorkspace } from "../application/index.js";
-import { guide, setReviewed, type GuideQuery } from "../application/guide.js";
+import { guide, guideInside, setReviewed, type GuideQuery } from "../application/guide.js";
 
 /**
  * Local viewer server. Binds 127.0.0.1 only (INV-4). Serves viewer/dist and a small JSON API that mirrors the MCP tools.
@@ -48,9 +48,11 @@ export async function viewerApi(abs: string, p: string, q: (k: string) => string
         return viewSlice(store, level, focus, (q("expand") ?? "").split(",").filter(Boolean));
       }
       case "guide": {
-        const ask = q("ask") ?? "map"; if (!["map", "card", "changes", "tour", "find"].includes(ask)) throw new ApiError("bad_request", "ask must be map, card, changes, tour or find");
+        const ask = q("ask") ?? "map"; const gone = () => new ApiError("not_found", "that part of the project is not in the index any more", 404);
+        if (ask === "inside") { const r = await guideInside(store, CODE_LANGUAGES, await sourceRoot(store, abs), q("ref") ?? ""); if (!r) throw gone(); return r; }
+        if (!["map", "card", "changes", "tour", "find"].includes(ask)) throw new ApiError("bad_request", "ask must be map, card, inside, changes, tour or find");
         const r = guide(store, CODE_LANGUAGES, { ask: ask as GuideQuery["ask"], ref: q("ref"), show: q("show"), impactOf: q("impactOf") });
-        if (!r) throw new ApiError("not_found", "that part of the project is not in the index any more", 404);
+        if (!r) throw gone();
         return r;
       }
       case "guide.reviewed": { const seen = (body as { seen?: unknown } | null)?.seen; return setReviewed(store, typeof seen === "string" ? seen : undefined); }

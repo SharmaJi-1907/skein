@@ -274,3 +274,10 @@ Not yet decided. Do not assume an answer.
 **Libraries on the map:** one button for both looks hides them; shown by default. A hidden library can still be found and explained.
 **Why:** the owner opened a ROS workspace and found their code buried under a second copy of it, with no links between the programs. Skein stays general: robotics is the owner's main use, not its limit.
 **Limit stated to the user:** a library whose source was copied into the project's own folders under an ordinary name looks like own code.
+
+### D33 — The inside of a function is told in sentences, as steps (added 2026-12-28)
+**Decision:** opening a function on the simple map shows what happens inside it, step by step, with a switch to what is around it (the map until now). Each step is a sentence made by a template from its syntax, with its line of code under it and the author's comment when there is one. Choosing a step marks where its values come from and every later step that relies on it. The data is Level 3 (D26); nothing new is stored. The same view serves both looks (D31).
+**Rules:** no AI (D4, D29). A step that fits no template says "Does this" and shows the code. A condition is worded by what the language does: an empty list counts as "no" in Python, not in JavaScript. A value that is changed in place (`t.x = 1`, `out.push(v)`) counts as set by that step. Other functions that mention a value kept on the object are found by its name, so they are marked "probably" (D20).
+**Known calls:** a short list of calls that mean the same in every project gets its own sentence, robots (ROS) first. Add one only when its name and shape leave no doubt.
+**Why:** the owner found the upper levels clear and asked to go deeper. The flowchart of Level 3 needs somebody who reads code; this does not.
+**Not this:** no code is run. Stepping an example input through the code stays a later update (I2, O5).

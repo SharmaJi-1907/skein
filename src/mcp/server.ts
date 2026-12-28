@@ -5,7 +5,7 @@ import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
 import { CODE_LANGUAGES, indexWorkspace } from "../application/index.js";
-import { guide, setReviewed } from "../application/guide.js";
+import { guide, guideInside, setReviewed } from "../application/guide.js";
 import { openIndex, sourceRoot, impactReport, nodeDetail, explainEdge, findSymbol, groupedFacts, factsMarkdown, listBridges, bridgeSides, viewSlice, graphSlice, saveViewLayout, level3Slice, resolveNodeRef } from "../application/query.js";
 import { ExplainEdgeInput, FindSymbolInput, GetNodeInput, GetViewInput, ImpactInput, IndexRefInput, IndexWorkspaceInput, ListBridgesInput, MergeLspEdgesInput, TraceEntryInput, toolError } from "../contracts/index.js";
 import { NODE_KINDS } from "../domain/kinds.js";
@@ -21,7 +21,7 @@ function isParsedLanguage(language: string): boolean {
  * No network, no telemetry, nothing leaves the machine. stdout is the protocol channel; logs go to stderr.
  */
 
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 
 /** Folders under the home folder that hold credentials, not code. */
 const SECRET_FOLDERS = [".ssh", ".aws", ".gnupg", path.join(".config", "gcloud"), ".kube", ".docker", ".azure", path.join(".config", "gh")];
@@ -234,7 +234,7 @@ export function createServer(): McpServer {
   }, async (args) => withIndex(args.root, async (store) => {
     if (args.personReviewed) return { ...setReviewed(store, args.seen), coverage: { status: "complete", limitations: [] } };
     if (args.guide) {
-      const r = guide(store, CODE_LANGUAGES, args.guide); if (!r) throw new ToolFailure("not_found", `${args.guide.ref ?? args.guide.show ?? "that"} is not in the index`, "use f:<path>, or n:<node id> from find_symbol");
+      const { ask, ...rest } = args.guide; const r = ask === "inside" ? await guideInside(store, CODE_LANGUAGES, await sourceRoot(store, args.root), rest.ref ?? "") : guide(store, CODE_LANGUAGES, { ask, ...rest }); if (!r) throw new ToolFailure("not_found", `${args.guide.ref ?? args.guide.show ?? "that"} is not in the index`, "use f:<path>, or n:<node id> from find_symbol");
       return { ...r, coverage: { status: "complete", limitations: ["calls that could not be followed are not in this view; get_project_facts category coverage has the totals"] } };
     }
     if (args.saveLayout) return { ...saveViewLayout(store, args.saveLayout.level, args.saveLayout.positions), coverage: { status: "complete", limitations: [] } };

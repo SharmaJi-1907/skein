@@ -4,8 +4,10 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch: # by hand, on a tag: sends a released version to a store that was set up later
 permissions:
   contents: write
+  id-token: write # the VS Code Marketplace trusts this workflow, so no password is stored for it
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -36,4 +38,16 @@ jobs:
 
           It works on your computer only: nothing is sent anywhere, and there is no AI in it. Tested on Linux; Windows and macOS are not tested yet.
           EOF
-          gh release create "$GITHUB_REF_NAME" extension/skein-vscode.vsix --verify-tag --latest --title "Skein ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" extension/skein-vscode.vsix --verify-tag --latest --title "Skein ${GITHUB_REF_NAME#v}" --notes-file notes.md
+      # The two stores the editors search. Each step runs only after the owner has set that store up (docs/publishing.md).
+      - name: VS Code Marketplace
+        if: vars.PUBLISH_VSCODE == 'yes'
+        working-directory: extension
+        run: npx --yes @vscode/vsce@4 publish --oidc --skip-duplicate --packagePath skein-vscode.vsix
+      - name: Open VSX (Antigravity, Cursor)
+        if: ${{ !cancelled() && vars.PUBLISH_OPENVSX == 'yes' }}
+        working-directory: extension
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx --yes ovsx@1 publish skein-vscode.vsix --skip-duplicate

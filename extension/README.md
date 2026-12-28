@@ -10,7 +10,7 @@ Everything runs on your machine. Nothing is uploaded, nothing is downloaded at r
 
 1. Open your project. Skein reads it by itself.
 2. Click **Skein** in the status bar (or run **Skein: Understand This Project**). A short tour starts.
-3. Click a block to read what it does. Double-click to go inside.
+3. Click a block to read what it does. Double-click to go inside: a folder, a file, then a function and its steps in plain sentences.
 4. After an AI edits your code, the status bar says how many files changed. Click it to see what is different and what it can break.
 
 Right-click any code and choose **Explain This Code** to jump to it on the map.
