@@ -4,13 +4,13 @@
   "title": "Skein",
   "description": "See how your code is connected. One graph of a multi-language project with an impact query. Local, offline, no AI, every edge marked certain, probable or unknown.",
   "repository": { "url": "https://github.com/SharmaJi-1907/skein", "source": "github" },
-  "version": "0.5.0",
+  "version": "0.6.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "skein-code",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "runtimeHint": "npx",
       "transport": { "type": "stdio" },
       "packageArguments": [{ "type": "positional", "value": "mcp" }]

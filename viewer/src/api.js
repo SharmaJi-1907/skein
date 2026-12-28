@@ -51,6 +51,9 @@ export function postOpen(path, line) { vscode?.postMessage({ type: "open", path,
 /** How the guide looks, "blocks" or "town". The browser keeps it itself; the editor keeps it for all its panels. */
 export const savedLook = () => { const q = new URLSearchParams(location.search).get("look"); const v = q ?? (vscode ? document.body.dataset.look : prefs.get("look", null)); return v === "town" ? "town" : "blocks"; };
 export function saveLook(look) { if (vscode) { document.body.dataset.look = look; vscode.postMessage({ type: "look", look }); } else prefs.set("look", look); }
+/** Whether the guide draws libraries. Kept like the look. */
+export const savedLibraries = () => { const q = new URLSearchParams(location.search).get("libraries"); return q !== null ? q !== "0" : vscode ? document.body.dataset.libraries !== "off" : prefs.get("libraries", true) !== false; };
+export function saveLibraries(on) { if (vscode) { document.body.dataset.libraries = on ? "on" : "off"; vscode.postMessage({ type: "libraries", on }); } else prefs.set("libraries", on); }
 /** `extra` is `{ error, message }` when the viewer cannot start (for example no WebGL), so the host can explain it. */
 export function postReady(extra) { vscode?.postMessage(extra ? { type: "ready", ...extra } : { type: "ready" }); }
 

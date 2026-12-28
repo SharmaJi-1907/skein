@@ -198,6 +198,12 @@
  ],
  "edges": [
   {
+   "kind": "bridges_to",
+   "source": "Dockerfile",
+   "target": "main",
+   "confidence": "probable"
+  },
+  {
    "kind": "calls",
    "source": "<module>",
    "target": ".venv",

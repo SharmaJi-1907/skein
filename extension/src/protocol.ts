@@ -16,6 +16,7 @@ export type ViewerMessage =
   | { type: "ready"; error?: string; message?: string }
   | { type: "open"; path: string; line: number }
   | { type: "look"; look: Look }
+  | { type: "libraries"; on: boolean }
   | { type: "api"; id: number; path: ApiPath; params: Record<string, string>; body?: unknown };
 
 const MAX_PARAM = 100_000; // `expand` can list many folders
@@ -38,6 +39,7 @@ export function parseViewerMessage(m: unknown): ViewerMessage | null {
       return { type: "open", path: o.path, line: Math.max(1, Math.min(10_000_000, Math.floor(line))) };
     }
     case "look": return o.look === "town" || o.look === "blocks" ? { type: "look", look: o.look } : null;
+    case "libraries": return typeof o.on === "boolean" ? { type: "libraries", on: o.on } : null;
     case "api": {
       if (typeof o.id !== "number" || !Number.isSafeInteger(o.id)) return null;
       if (typeof o.path !== "string" || !API_PATHS.includes(o.path as ApiPath)) return null;
@@ -149,8 +151,8 @@ export function webviewCsp(cspSource: string): string {
 }
 
 /** Inject CSP and webview resource URIs into the viewer's index.html. All injected values are escaped. */
-export function buildWebviewHtml(template: string, o: { csp: string; styleUri: string; scriptUri: string; look?: Look }): string {
+export function buildWebviewHtml(template: string, o: { csp: string; styleUri: string; scriptUri: string; look?: Look; hideLibraries?: boolean }): string {
   let html = template.replace(/<meta charset="utf-8">/i, `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${escapeAttr(o.csp)}">`);
   html = html.replace(/href="style\.css"/, `href="${escapeAttr(o.styleUri)}"`).replace(/src="app\.js"/, `src="${escapeAttr(o.scriptUri)}"`);
-  return o.look ? html.replace(/<body>/, `<body data-look="${o.look}">`) : html;
+  return o.look ? html.replace(/<body>/, `<body data-look="${o.look}"${o.hideLibraries ? ' data-libraries="off"' : ""}>`) : html;
 }

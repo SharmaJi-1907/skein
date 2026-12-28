@@ -8,7 +8,8 @@
  * constructors (RawReference.recvInit), or, where `fileImport` is allowed, an import of the library anywhere in the file.
  */
 
-export type BridgeKind = "http" | "ros" | "queue" | "config" | "db";
+/** launch: a file that starts or loads another by its path or command name (ros.ts, names.ts; no catalogue rows). */
+export type BridgeKind = "http" | "ros" | "queue" | "config" | "db" | "launch";
 export type Role = "provider" | "consumer";
 
 /** Where the identifier (path, topic) sits: a positional index, a keyword, or "first literal" for adapters without `args`. */

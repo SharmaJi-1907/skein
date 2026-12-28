@@ -266,3 +266,11 @@ Not yet decided. Do not assume an answer.
 **Rules of the town map:** green is the project's code, blue-grey is code made by others; strong colours appear only as an answer (blue: it uses, plum: uses it, red: could break, striped amber: changed). What steps back goes pale, never see-through, so names stay readable. A broken street means "probably" (D9). Streets never cross a plot (`viewer/src/town-plan.js`, tested).
 **Fonts:** Overpass and Atkinson Hyperlegible Next, both OFL 1.1, are shipped in `viewer/dist/fonts` (about 72 KB) and never downloaded.
 **Limit stated to the user:** streets share lanes, so with nothing chosen you see that parts are connected; choose a part to see exactly which.
+
+### D32 — Built folders are recognised by what is in them, and files that start other files are links (added 2026-12-28)
+**Decision:** a folder that a build tool wrote is left out by the marker the tool leaves inside it (`.colcon_install_layout`, `CMakeCache.txt` without a `CMakeLists.txt`, `CACHEDIR.TAG`, and so on), not only by its name; the list of known output folders covers more stacks. `COLCON_IGNORE` alone is not proof, because people put it in packages of their own. A file under a folder that becomes left out is not reported as removed code.
+**Links without an import:** launch files, manifests, container files, web pages, Makefiles, shell and CI files lead to the project files they name (`bridges_to`, bridge `launch`). Only an exact file, or a ROS package with an executable name, counts; when several files fit, the link is `unknown` and names them. They are matched by name, so they are never `certain` (D20).
+**ROS names:** a relative and an absolute topic name are matched, with the note that this holds unless a program is started in a namespace. A name taken from a parameter uses the default declared in the same file, only when there is exactly one.
+**Libraries on the map:** one button for both looks hides them; shown by default. A hidden library can still be found and explained.
+**Why:** the owner opened a ROS workspace and found their code buried under a second copy of it, with no links between the programs. Skein stays general: robotics is the owner's main use, not its limit.
+**Limit stated to the user:** a library whose source was copied into the project's own folders under an ordinary name looks like own code.

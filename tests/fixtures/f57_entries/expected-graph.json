@@ -128,6 +128,18 @@
  ],
  "edges": [
   {
+   "kind": "bridges_to",
+   "source": "Procfile",
+   "target": "tool/cli.py",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "pyproject.toml",
+   "target": "main",
+   "confidence": "probable"
+  },
+  {
    "kind": "calls",
    "source": "blink",
    "target": "?gpio_set_level",

@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "../../grammar.js";
+import { tidyDefines } from "../../../domain/defines.js";
 import { ifRule, stmtsAfter, caseLabel } from "../body.js";
 import type { Declared, Heritage, HookResult, LanguageSpec, SpecHelpers } from "../spec.js";
 
@@ -440,7 +441,7 @@ export const cpp: LanguageSpec = {
     template_declaration: (n) => ({ visit: n.namedChildren.filter((c) => c.type !== "template_parameter_list" && c.type !== "requires_clause") }),
   },
   exportsMode: "all-top-level",
-  prepareText: maskExportMacros,
+  prepareText: (text) => maskExportMacros(tidyDefines(text)),
   namespaces: {
     namespace_definition: { name: (n) => n.childForFieldName("name")?.text.replace(/::/g, ".") ?? null, body: "body", qualify: true },
     linkage_specification: { name: () => null, body: "body" },

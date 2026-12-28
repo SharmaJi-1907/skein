@@ -86,7 +86,7 @@ test("auto-index: every trusted folder is indexed at startup (multi-root, empty 
   if (names.includes("empty")) { const e = folder("empty").report!; assert(e.counts.files === 0, `empty folder has ${e.counts.files} files`); }
 }, true);
 
-test("CodeLens: clamp has 7 dependents, with probable and unknown shown apart", async () => {
+test("CodeLens: clamp has 8 dependents (the Dockerfile that starts it is one), with probable and unknown shown apart", async () => {
   const line = await lineOf("py", "robot/util.py", /def clamp/);
   const t0 = Date.now();
   const ls = await lenses("py", "robot/util.py");
@@ -95,12 +95,12 @@ test("CodeLens: clamp has 7 dependents, with probable and unknown shown apart", 
   const l = lensAt(ls, line);
   assert(l, `no lens on line ${line}; got ${ls.map((x) => `${x.range.start.line + 1}:${x.command?.title}`).join(", ")}`);
   metrics.clampLens = l.command!.title;
-  assert(/^7 dependents\b/.test(l.command!.title), `clamp lens says "${l.command!.title}"`);
+  assert(/^8 dependents\b/.test(l.command!.title), `clamp lens says "${l.command!.title}"`);
   // The lens must say exactly what the engine says: probable and unknown counts shown apart.
   const clampId = (await find("py", "clamp")).find((m) => m.kind === "function")!.id;
   const imp = await api.engine.call<{ hops: { pathConfidence: string }[]; frontier: unknown[] }>("impact_of", { root: root("py"), nodeId: clampId });
   const probable = imp.hops.filter((h) => h.pathConfidence === "probable").length;
-  assert(imp.hops.length === 7, `engine says ${imp.hops.length} dependents`);
+  assert(imp.hops.length === 8, `engine says ${imp.hops.length} dependents`);
   assert((probable > 0) === /probable/.test(l.command!.title), `probable count not reflected: ${probable} vs "${l.command!.title}"`);
   assert((imp.frontier.length > 0) === /unresolved call/.test(l.command!.title), `frontier ${imp.frontier.length} not reflected in "${l.command!.title}"`);
   assert(new RegExp(`Probable: ${probable}`).test(String(l.command!.tooltip)) && new RegExp(`Unknown frontier: ${imp.frontier.length}`).test(String(l.command!.tooltip)), `tooltip: ${l.command!.tooltip}`);
@@ -125,7 +125,7 @@ test("impact command: resolves the symbol by file + line and fills the impact tr
   const nf = last.result.frontier.length;
   assert(fr && fr.label === `Unknown frontier (${nf})` && fr.children.length === nf, `frontier: ${JSON.stringify(fr)}`);
   const hops = snap.flatMap((s) => s.children).filter((c) => /depth/.test(c.description ?? ""));
-  assert(hops.length === 7, `${hops.length} hops in the tree`);
+  assert(hops.length === 8, `${hops.length} hops in the tree`);
   for (const h of last.result.hops) assert(hops.some((c) => c.label === h.node.qualifiedName && c.description!.startsWith(h.pathConfidence)), `hop ${h.node.qualifiedName} not shown as ${h.pathConfidence}`);
   // Same name, different line: SafeDriver.set_speed vs MotorDriver.set_speed.
   const sl = await lineOf("py", "robot/control/driver.py", /super\(\)\.set_speed/);
@@ -171,7 +171,7 @@ test("webview: every api path answers through the host, with errors coded", asyn
   const fnd = await ask("find", { q: "clamp", limit: "5" }); assert(fnd.ok && Array.isArray(fnd.data) && fnd.data[0].name === "clamp", `find ${JSON.stringify(fnd).slice(0, 200)}`);
   const id = fnd.data[0].id as string;
   const nd = await ask("node", { id, source: "1" }); assert(nd.ok && nd.data.node.id === id, "node");
-  const imp = await ask("impact", { node: id }); assert(imp.ok && imp.data.hops.length === 7, `impact hops ${imp.data?.hops?.length}`);
+  const imp = await ask("impact", { node: id }); assert(imp.ok && imp.data.hops.length === 8, `impact hops ${imp.data?.hops?.length}`);
   const fw = await ask("impact", { node: id, direction: "forward" }); assert(fw.ok && fw.data.direction === "forward", "forward");
   const facts = await ask("facts"); assert(facts.ok && facts.data.facts, "facts");
   const md = await ask("facts.md"); assert(md.ok && /# Skein project facts/.test(md.data.markdown), "facts.md");
@@ -196,6 +196,12 @@ test("webview: the chosen look is kept for the next panel, and the town map star
     await waitFor(`the map in the ${look} look`, () => api.trace.slice(from).find((t) => t.dir === "in" && t.root === r && (t.m as { type: string; path?: string }).path === "guide"), 60_000); assert(p.failed === null, `the viewer failed: ${p.failed}`);
   };
   await reopen("town"); await reopen("blocks");
+  const libraries = async (on: boolean) => {
+    await api.panels.get(r)!.receive({ type: "libraries", on }); api.panels.get(r)!.panel.dispose(); await waitFor("the panel closed", () => !api.panels.get(r), 10_000); const from = api.trace.length;
+    await vscode.commands.executeCommand("skein.openGraph"); const p = await waitFor("a new panel", () => api.panels.get(r), 10_000); assert(p.panel.webview.html.includes(' data-libraries="off"') === !on, `libraries ${on ? "on" : "off"} was not kept`);
+    await waitFor(`the map with libraries ${on ? "on" : "off"}`, () => api.trace.slice(from).find((t) => t.dir === "in" && t.root === r && (t.m as { type: string; path?: string }).path === "guide"), 60_000); assert(p.failed === null, `the viewer failed: ${p.failed}`);
+  };
+  await libraries(false); await libraries(true);
 }, true);
 
 test("webview: open goes to the file and line; paths outside the folder are refused", async () => {
@@ -277,7 +283,7 @@ test("a file written on disk by another program is noticed and listed as changed
   await waitFor("the file gone from the index", async () => (await find("py", "made_by_agent")).length === 0, 30_000);
 }, true);
 
-test("save → incremental re-index: CodeLens updates to 8 dependents", async () => {
+test("save → incremental re-index: CodeLens updates to 9 dependents", async () => {
   const f = folder("py");
   const uri = vscode.Uri.file(path.join(root("py"), "robot/util.py"));
   const doc = await vscode.workspace.openTextDocument(uri);
@@ -293,7 +299,7 @@ test("save → incremental re-index: CodeLens updates to 8 dependents", async ()
   metrics.saveToReindexMs = Date.now() - t0;
   assert(f.report!.counts.parsed >= 1 && f.report!.counts.reused >= 1, `not incremental: ${JSON.stringify(f.report!.counts)}`);
   const line = await lineOf("py", "robot/util.py", /def clamp/);
-  const l = await waitFor("lens 8", async () => { const x = lensAt(await lenses("py", "robot/util.py"), line); return x && /^8 dependents/.test(x.command!.title) ? x : null; }, 20_000, 300);
+  const l = await waitFor("lens 9", async () => { const x = lensAt(await lenses("py", "robot/util.py"), line); return x && /^9 dependents/.test(x.command!.title) ? x : null; }, 20_000, 300);
   metrics.clampLensAfterSave = l.command!.title;
 }, false);
 

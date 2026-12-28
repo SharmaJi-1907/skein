@@ -5,7 +5,9 @@ import type { RawArg, RawReference } from "../adapters/contract.js";
 import { edgeId } from "../domain/ids.js";
 import type { GraphEdge } from "../domain/kinds.js";
 import { CATALOG, CLASS_PREFIXES, MOUNTS, ROUTER_CTORS, type ArgPos, type BridgeKind, type CatalogRow } from "./catalog.js";
-import { configSides, curlSides, executableSources, launchNodes, lineIndex, nextRoute, tableSides, type TextSide } from "./text.js";
+import { configSides, curlSides, executableSources, launchNodes, lineIndex, nextRoute, rosPackages, tableSides, type TextSide } from "./text.js";
+import { namedFiles } from "./names.js";
+import { rosLinks, rosParameters, type ParamValue } from "./ros.js";
 
 export type { BridgeKind } from "./catalog.js";
 
@@ -48,6 +50,8 @@ export function detectBridges(store: GraphStore, files: Map<string, FileRecord>,
   const sides: Side[] = [];
   const dynamic: DynamicIdentifier[] = [];
   const routes = new RouteComposer(ctx);
+  const params = new Map<string, (written: string) => ParamValue | null>();
+  const parameter = (f: FileRecord, written: string) => { let p = params.get(f.relPath); if (!p) params.set(f.relPath, p = rosParameters(f.relPath, ctx.texts.get(f.relPath) ?? "")); return p(written); };
   for (const f of files.values()) {
     const imports = ctx.importMap(f);
     for (const ref of f.result.references) {
@@ -80,7 +84,8 @@ export function detectBridges(store: GraphStore, files: Map<string, FileRecord>,
         : row.identAll && ref.args ? allIdentifiers(row, ref)
         : row.method === "sibling" ? [siblingPath(ref, f)]
         : [identifierOf(row, ref, f, ctx)];
-      for (const id of ids) {
+      for (let id of ids) {
+        if (id.dyn !== undefined && row.kind === "ros") id = parameter(f, id.dyn.endsWith("(...)") ? (ctx.linesOf(f.relPath) ?? []).slice(ref.line - 1, ref.line + 3).join(" ") : id.dyn) ?? id;
         if (id.dyn !== undefined) { dynamic.push({ kind: row.kind, role: row.role, framework: row.framework, text: id.dyn, file: f.relPath, line: ref.line, unit: ref.fromQualifiedName }); continue; }
         if (id.value === undefined) continue;
         if (row.exclude?.test(id.value)) continue;
@@ -112,7 +117,29 @@ export function detectBridges(store: GraphStore, files: Map<string, FileRecord>,
   textSides(ctx, sides, dynamic);
   applyRemaps(ctx, sides);
   markOutbound(ctx, sides);
-  return link(store, sides, dynamic);
+  const stats = link(store, sides, dynamic);
+  linkLaunches(ctx, stats);
+  return stats;
+}
+
+/** Launch files, manifests, container files and web pages: the programs and files of this project that they name (ros.ts, names.ts). */
+function linkLaunches(ctx: Ctx, stats: BridgeStats): void {
+  const { store } = ctx; const unit = (file: string, func: string | null, cls?: string): string | undefined => {
+    const units = ctx.files.get(file)?.unitIds; const c = cls === undefined ? undefined : [...(units ?? [])].find(([qn]) => qn.split(/::|\./).pop() === cls)?.[1];
+    return c ?? (func ? units?.get(func) : undefined) ?? (func ? undefined : units?.get("main")) ?? store.fileNode(file)?.id;
+  };
+  const seen = new Set<string>();
+  store.transaction(() => {
+    for (const l of [...rosLinks(ctx.texts), ...namedFiles(ctx.texts)]) {
+      const source = store.unitAt(l.from, l.line)?.id ?? store.fileNode(l.from)?.id; if (!source) continue;
+      const one = l.to.length === 1 ? l.to[0]! : null; const target = one ? (l.how === "uses" ? store.fileNode(one.file)?.id : unit(one.file, one.func, one.cls)) : null; if (one && (!target || target === source)) continue;
+      const id = edgeId("bridges_to", source, target ?? null, l.raw, l.from, l.line); if (seen.has(id)) continue; seen.add(id);
+      store.insertEdge({ id, kind: "bridges_to", sourceId: source, targetId: target ?? null, rawTarget: l.raw, confidence: one ? "probable" : "unknown", authority: "identifier-match",
+        reason: one ? l.reason : `${l.reason}; ${l.to.length} files fit (${l.to.slice(0, 5).map((t) => t.file).join(", ")}) and the name alone cannot tell which one`,
+        anchor: { path: l.from, startLine: l.line, endLine: l.line }, conditional: false, meta: { bridge: "launch", how: l.how, identifier: l.raw, ...(one ? { providerFile: one.file } : { candidates: l.to.length }) } });
+      if (one) stats.edges++; else stats.ambiguous++;
+    }
+  });
 }
 
 /** JAX-RS: the HTTP method annotation's sibling `@Path` on the same method is the route ("" when none: the class path). */
@@ -143,12 +170,12 @@ function allIdentifiers(row: CatalogRow, ref: RawReference): { value?: string; d
  * file). Only literal remappings of nodes whose executable maps to source files in this project.
  */
 function applyRemaps(ctx: Ctx, sides: Side[]): void {
-  const norm = (t: string) => t.replace(/^\/+/, "");
+  const norm = (t: string) => t.replace(/^\/+/, ""); const packages = rosPackages(ctx.texts);
   for (const [file, text] of ctx.texts) {
     if (!/launch/.test(file)) continue;
     for (const n of launchNodes(file, text)) {
       if (!n.remaps.length) continue;
-      const srcs = new Set(executableSources(n.pkg, n.exec, ctx.texts)); if (!srcs.size) continue;
+      const srcs = new Set(executableSources(n.pkg, n.exec, ctx.texts, packages)); if (!srcs.size) continue;
       for (const s of [...sides]) {
         if (s.kind !== "ros" || !srcs.has(s.file)) continue;
         for (const [from, to] of n.remaps) if (norm(s.identifier) === norm(from)) {
@@ -242,7 +269,7 @@ function link(store: GraphStore, sides: Side[], dynamic: DynamicIdentifier[]): B
           : p.kind === "config" ? `configuration key '${c.identifier}' is read at ${c.file}:${c.line} and defined at ${p.file}:${p.line} (${p.framework})`
           : p.kind === "db" ? `table '${c.identifier}' is used at ${c.file}:${c.line} and defined at ${p.file}:${p.line} (${p.framework})`
           : `${what} '${c.identifier}' is ${p.method === "service" ? "served" : "published"} at ${p.file}:${p.line} and ${p.method === "service" ? "called" : "consumed"} at ${c.file}:${c.line}`;
-        const notes = [p.note, c.note, preferred ? `the literal route is preferred over ${preferred} parameterised route(s) that also match` : null].filter(Boolean);
+        const notes = [p.note, c.note, p.bus === "ros" && p.identifier !== c.identifier ? `'${p.identifier}' and '${c.identifier}' are one name unless a program is started in a namespace` : null, preferred ? `the literal route is preferred over ${preferred} parameterised route(s) that also match` : null].filter(Boolean);
         if (notes.length) reason += ` (${notes.join("; ")})`;
         // Direction: from the side that depends to the side it depends on. HTTP: caller → route handler.
         // ROS/queue: subscriber depends on publisher (data flows publisher → subscriber), so consumer → provider.
@@ -280,6 +307,8 @@ export function matches(p: Side, c: Side): boolean {
   if (p.identifier === c.identifier) return true;
   if (p.identifier.length > MAX_IDENT || c.identifier.length > MAX_IDENT) return false;
   if (c.bus === "mqtt" || c.bus === undefined) { const pat = mqttPattern(c.identifier); return pat !== null && patternMatch(pat, p.identifier, false); }
+  // ROS: `cmd_vel` is `/cmd_vel` for a program started without a namespace; `~/x` belongs to one program only
+  if (c.bus === "ros") return !/^~/.test(p.identifier) && !/^~/.test(c.identifier) && p.identifier.startsWith("/") !== c.identifier.startsWith("/") && p.identifier.replace(/^\//, "") === c.identifier.replace(/^\//, "");
   if (c.bus === "nats") return natsMatch(c.identifier, p.identifier);
   if (c.bus === "redis" && /[*?]/.test(c.identifier)) return patternMatch(globPattern(c.identifier), p.identifier, false);
   return false;

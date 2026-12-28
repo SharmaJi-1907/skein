@@ -44,7 +44,7 @@ export class GraphPanel {
       host.log("the graph view did not start within 20 s (no ready message from the viewer)");
       void vscode.window.showWarningMessage("Skein: the graph view did not start in this window. This usually means WebGL is unavailable (for example with GPU acceleration turned off). CodeLens, the Impact view and all commands still work.", "Show Log").then((p) => { if (p) void vscode.commands.executeCommand("skein.showOutput"); });
     }, 20_000);
-    wv.html = buildWebviewHtml(template, { csp: webviewCsp(wv.cspSource), styleUri: wv.asWebviewUri(vscode.Uri.joinPath(media, "style.css")).toString(), scriptUri: wv.asWebviewUri(vscode.Uri.joinPath(media, "app.js")).toString(), look: asLook(ctx.globalState.get("look")) });
+    wv.html = buildWebviewHtml(template, { csp: webviewCsp(wv.cspSource), styleUri: wv.asWebviewUri(vscode.Uri.joinPath(media, "style.css")).toString(), scriptUri: wv.asWebviewUri(vscode.Uri.joinPath(media, "app.js")).toString(), look: asLook(ctx.globalState.get("look")), hideLibraries: ctx.globalState.get("libraries") === false });
   }
 
   get visible(): boolean { return !this.disposed && this.panel.visible; }
@@ -78,6 +78,7 @@ export class GraphPanel {
       }
       case "open": return this.open(m);
       case "look": await this.ctx.globalState.update("look", m.look); return;
+      case "libraries": await this.ctx.globalState.update("libraries", m.on); return;
       case "api": return this.api(m);
     }
   }

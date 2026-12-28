@@ -246,8 +246,13 @@ describe("bridges: ROS launch remappings", () => {
     const { store } = await golden("f59_ros_launch");
     try {
       // detector (setup.py console script) subscribes "image"; robot.launch.py remaps image → /camera/image_raw; cam_node (CMake) publishes it
-      expect(bridges(store)).toEqual(["vision/vision/detector.py:Detector.on_image -> camera/src/cam.cpp:Cam.Cam [/camera/image_raw] probable"]);
-      expect(listBridges(store)[0]!.edge.reason).toMatch(/remapped from 'image' by bringup\/launch\/robot\.launch\.py:8/);
+      expect(bridges(store)).toEqual([
+        "bringup/launch/robot.launch.py:generate_launch_description -> camera/src/cam.cpp:camera/src/cam.cpp [camera/cam_node] probable", // the launch file starts both programs
+        "bringup/launch/robot.launch.py:generate_launch_description -> vision/vision/detector.py:main [vision/detector] probable",
+        "vision/setup.py:<module> -> vision/vision/detector.py:main [detector] probable",
+        "vision/vision/detector.py:Detector.on_image -> camera/src/cam.cpp:Cam.Cam [/camera/image_raw] probable",
+      ]);
+      expect(listBridges(store, "ros")[0]!.edge.reason).toMatch(/remapped from 'image' by bringup\/launch\/robot\.launch\.py:8/);
       expect(factsOf(store, "exit_points")).toEqual(["ros topic | vision/vision/detector.py:8"]); // the unremapped name, if started without the launch file
     } finally { store.close(); }
   });

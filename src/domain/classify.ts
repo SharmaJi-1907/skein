@@ -10,14 +10,16 @@ const WALL_DIRS = new Set([
   "node_modules", "site-packages", "dist-packages", "venv", ".venv", ".env",
   "vendor", "third_party", "third-party", "thirdparty", "3rdparty", "_vendor", "vendored", "bower_components", ".tox", ".nox",
   "Pods", ".gradle", "build/_deps", "_deps", "target/debug/deps", "target/release/deps",
-  ".cargo/registry", "go/pkg/mod", "__pypackages__",
+  ".cargo/registry", "go/pkg/mod", "__pypackages__", "managed_components", "libdeps",
 ]);
 
 const NOISE_DIRS = new Set([
   ".git", ".hg", ".svn", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache",
   ".idea", ".vscode", ".vs", ".DS_Store", "build", "dist", "out", "bin", "obj", "target",
   ".next", ".nuxt", ".cache", "coverage", "htmlcov", ".eggs", "logs", "log", ".skein",
-  "cmake-build-debug", "cmake-build-release", ".turbo", ".parcel-cache",
+  "cmake-build-debug", "cmake-build-release", ".turbo", ".parcel-cache", ".pio", ".dart_tool", ".svelte-kit", ".angular",
+  "_build", ".elixir_ls", "dist-newstyle", ".stack-work", "zig-cache", ".zig-cache", "zig-out", "elm-stuff", ".bundle", ".serverless", ".aws-sam", ".docusaurus", ".astro",
+  ".output", ".vercel", ".expo", ".terraform", ".ipynb_checkpoints", ".yarn", "DerivedData", "__MACOSX",
 ]);
 
 const NOISE_EXT = new Set([
@@ -37,8 +39,23 @@ const NOISE_FILES = new Set([
   "Cargo.lock", "go.sum", "composer.lock", "Gemfile.lock", "uv.lock", "bun.lockb",
 ]);
 
-/** A venv is a wall even when not named like one: it has pyvenv.cfg at its root. Callers pass dir markers. */
-export const WALL_MARKER_FILES = new Set(["pyvenv.cfg"]);
+/** A venv is a wall even when not named like one: it has one of these inside. Callers pass dir markers. */
+export const WALL_MARKER_FILES = new Set(["pyvenv.cfg", "conda-meta", "bin/activate_this.py", "Scripts/activate_this.py"]);
+
+/**
+ * A folder that a build tool wrote, whatever its name: copies of the project's code and generated scripts, never the
+ * project itself. ROS puts a whole second copy of the workspace in `install/` (`devel/` in ROS 1). Returns the reason, or
+ * null. `has` says whether the folder holds an entry. `COLCON_IGNORE` alone proves nothing: people put it in packages of
+ * their own to leave them out of a build, so it counts only in folders named like colcon's.
+ */
+export function builtFolder(name: string, has: (entry: string) => boolean): string | null {
+  if (has(".colcon_install_layout") || has("_local_setup_util_sh.py") || has("_setup_util.py")) return "built by ROS (a copy of the project's code)";
+  if (/^(build|install|log)/i.test(name) && has("COLCON_IGNORE")) return "built by ROS (a copy of the project's code)";
+  if ((has("CMakeCache.txt") || has("build.ninja")) && !has("CMakeLists.txt") && !has("package.json")) return "built by CMake";
+  if (has("CACHEDIR.TAG")) return "a cache";
+  if (name === "Library" && (has("ArtifactDB") || has("ScriptAssemblies"))) return "built by Unity";
+  return null;
+}
 
 export interface Classification {
   pathClass: PathClass;
@@ -60,7 +77,7 @@ export function classifyPath(relPath: string, isDir: boolean, extraWallRoots: Re
     if (WALL_DIRS.has(seg) && (!isLast || isDir)) {
       return { pathClass: "library_wall", wallRoot: prefix, reason: `inside library folder ${seg}` };
     }
-    if (NOISE_DIRS.has(seg) && (!isLast || isDir)) {
+    if ((NOISE_DIRS.has(seg) || /.\.egg-info$/.test(seg)) && (!isLast || isDir)) {
       return { pathClass: "noise", wallRoot: null, reason: `inside ignored folder ${seg}` };
     }
   }

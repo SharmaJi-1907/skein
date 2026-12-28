@@ -31,6 +31,9 @@ export function noteFile(store: GraphStore, path: string, hash: string, text: st
 /** Called at the end of an index run: files that are gone, and the first point of comparison. */
 export function finishReview(store: GraphStore, walk: WalkResult): void {
   const here = new Set(walk.files.map((f) => f.relPath));
+  // a folder that is left out now (a build, an environment) was not removed by anybody: its files are no longer followed
+  const out = new Set([...walk.noise, ...walk.walls].map((x) => x.relPath)); const drop = store.db.prepare("DELETE FROM review WHERE path = ?");
+  for (const r of store.db.prepare("SELECT path FROM review").all() as { path: string }[]) if (!here.has(r.path)) for (let i = r.path.indexOf("/"); i >= 0; i = r.path.indexOf("/", i + 1)) if (out.has(r.path.slice(0, i))) { drop.run(r.path); break; }
   for (const r of store.db.prepare("SELECT path FROM review WHERE hash IS NOT NULL").all() as { path: string }[]) if (!here.has(r.path)) store.db.prepare("UPDATE review SET hash = NULL, lines = NULL WHERE path = ?").run(r.path);
   if (!store.getMeta("reviewed_at")) { setReviewed(store); store.setMeta("review_first", "1"); }
 }

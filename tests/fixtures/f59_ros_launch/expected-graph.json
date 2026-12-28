@@ -89,8 +89,26 @@
  "edges": [
   {
    "kind": "bridges_to",
+   "source": "<module>",
+   "target": "main",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
    "source": "Detector.on_image",
    "target": "Cam.Cam",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "generate_launch_description",
+   "target": "camera/src/cam.cpp",
+   "confidence": "probable"
+  },
+  {
+   "kind": "bridges_to",
+   "source": "generate_launch_description",
+   "target": "main",
    "confidence": "probable"
   },
   {

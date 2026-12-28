@@ -20,7 +20,7 @@ Usage:
   skein find <name> [<folder>] [--kind k] [--limit n] [--json]   find symbols (node ids for the other commands)
   skein impact <name|nodeId> [<folder>] [--depth n] [--limit n] [--min certain] [--json]   what breaks if this changes
   skein deps <name|nodeId> [<folder>] [--depth n] [--limit n] [--min certain] [--json]   what this depends on
-  skein bridges [<folder>] [--kind http|ros|queue|config|db] [--framework f] [--unmatched] [--dynamic] [--json]   HTTP, ROS, queue, config and table links found by literal identifiers
+  skein bridges [<folder>] [--kind http|ros|queue|config|db|launch] [--framework f] [--unmatched] [--dynamic] [--json]   HTTP, ROS, queue, config and table links found by literal identifiers
   skein show <name|nodeId> [<folder>] [--source] [--json]   one node with its edges
   skein view [<folder>] [--port n] [--no-open]      open the graph viewer on 127.0.0.1
   skein setup [--client id] [--dry-run] [--yes]     register the MCP server and skill in your agents
@@ -59,7 +59,7 @@ export async function runCli(argv: string[]): Promise<number> {
   const { cmd, positional, flags } = parse(argv);
   const out = (s: string) => process.stdout.write(s + "\n");
   const err = (s: string) => process.stderr.write(s + "\n");
-  if ((cmd === undefined && flags.version) || cmd === "-v") { out("skein 0.5.0"); return 0; }
+  if ((cmd === undefined && flags.version) || cmd === "-v") { out("skein 0.6.0"); return 0; }
   if (cmd === "-h") { out(HELP); return 0; }
   if (cmd === "help" && positional[0] && commandHelp(positional[0])) { out(commandHelp(positional[0])!); return 0; }
   if (cmd !== undefined && cmd !== "help" && (flags.help || positional.includes("-h"))) {
@@ -70,7 +70,7 @@ export async function runCli(argv: string[]): Promise<number> {
   try {
     switch (cmd) {
       case undefined: case "help": out(HELP); return 0;
-      case "version": out("skein 0.5.0"); return 0;
+      case "version": out("skein 0.6.0"); return 0;
       case "index": {
         const target = positional[0] ?? ".";
         const rep = await indexWorkspace(target, flags.json ? { reset: !!flags.reset } : { reset: !!flags.reset, onProgress: (m) => { err(`  ${m}`); } });
@@ -176,7 +176,7 @@ export async function runCli(argv: string[]): Promise<number> {
         return 0;
       }
       case "bridges": {
-        if (flags.kind !== undefined && !["http", "ros", "queue", "config", "db"].includes(String(flags.kind))) { err(`--kind must be one of http, ros, queue, config, db (got '${flags.kind}')`); return 2; }
+        if (flags.kind !== undefined && !["http", "ros", "queue", "config", "db", "launch"].includes(String(flags.kind))) { err(`--kind must be one of http, ros, queue, config, db, launch (got '${flags.kind}')`); return 2; }
         const store = await openIndex(positional[0] ?? ".");
         try {
           const kind = flags.kind as string | undefined;
