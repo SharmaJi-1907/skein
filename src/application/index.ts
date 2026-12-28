@@ -60,7 +60,7 @@ export function adapterFor(language: string): Adapter | null { const make = adap
  */
 export async function indexWorkspace(input: string, opts: IndexOptions = {}): Promise<IndexReport> {
   // A zip is extracted into a private temp folder for the run and removed when the run ends, whether it succeeded or
-  // not; the index stays. Source views re-extract on demand (sourceRoot in query.ts). See OPERATION_MANUAL.md "Zip input".
+  // not; the index stays. Source views re-extract on demand (sourceRoot in query.ts). See docs/manual.md "Zip input".
   const extracted: { cleanup?: () => Promise<void> } = {};
   try { return await indexWorkspaceRun(input, opts, extracted); } finally { await extracted.cleanup?.().catch(() => {}); }
 }

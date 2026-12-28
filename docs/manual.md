@@ -1,6 +1,6 @@
 # Skein — Operation Manual
 
-How to install, run, test, build and maintain Skein as it exists today. For what Skein is and why, read `README.md` and `skein-v2-plan.md`. For where the project stands, read `PROJECT_STATE.md`.
+How to install, run, test, build and maintain Skein as it exists today. For what Skein is and why, read `../README.md` and `history/plan-v2.md`. For where the project stands, read `project-state.md`.
 
 ---
 
@@ -15,9 +15,9 @@ How to install, run, test, build and maintain Skein as it exists today. For what
 
 Nothing else. No Python, no compiler, no database server, no network at runtime.
 
-### This machine
+### When the default Node is older
 
-The system default Node here is 20, which is too old. Put Node 22 first on the path in every shell before working on Skein:
+Put Node 22 first on the path in every shell before working on Skein, for example with nvm:
 
 ```bash
 export PATH=$HOME/.nvm/versions/node/v22.23.2/bin:$PATH

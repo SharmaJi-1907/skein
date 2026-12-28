@@ -2,7 +2,7 @@
 
 **As of:** 2026-12-28 — version 0.6.0 (engine, extension and `server.json` share one number), being tested by the owner.
 **Repository:** https://github.com/SharmaJi-1907/skein
-**Read with:** `README.md` (what it is, install), `OPERATION_MANUAL.md` (run, test, extend), `decisions.md` (D1–D31), `docs/level3.md`, `docs/adding-a-language.md`.
+**Read with:** `../README.md` (what it is, install), `manual.md` (run, test, extend), `decisions.md` (D1–D32), `level3.md`, `adding-a-language.md`.
 
 ---
 

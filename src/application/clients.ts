@@ -3,7 +3,7 @@ import * as os from "node:os";
 
 /**
  * Client registry (D21). One row per agent or IDE. Setup, doctor and uninstall read this table.
- * Adding a client is adding a row; see skein-v2-plan.md §5.5.
+ * Adding a client is adding a row; see docs/history/plan-v2.md §5.5.
  */
 
 export type ConfigFormat = "json-mcpServers" | "json-servers" | "toml-codex" | "json-opencode";

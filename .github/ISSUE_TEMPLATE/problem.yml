@@ -1,0 +1,22 @@
+name: Something is wrong
+description: The map is wrong, something is missing, or Skein stopped working
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, and what did you expect?, description: Please leave out private code. }
+    validations: { required: true }
+  - type: textarea
+    id: sample
+    attributes: { label: A few lines of code that show it, description: For a wrong or missing link this helps the most., render: text }
+  - type: input
+    id: version
+    attributes: { label: Skein version, placeholder: "0.6.0" }
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes: { label: Where, options: [Antigravity, Cursor, VS Code, Terminal or browser, A coding agent] }
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes: { label: Computer, placeholder: "Ubuntu 24.04, Windows 11, macOS 15" }

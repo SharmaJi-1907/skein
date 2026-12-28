@@ -2,6 +2,20 @@
   "name": "skein-code",
   "version": "0.6.0",
   "description": "See how your code is connected. Local, offline, no AI. One graph of a multi-language project, with an impact query, served to agents over MCP and to humans in a 3D viewer.",
+  "keywords": [
+    "code-map",
+    "code-visualization",
+    "call-graph",
+    "dependency-graph",
+    "impact-analysis",
+    "static-analysis",
+    "mcp",
+    "mcp-server",
+    "ros",
+    "ros2",
+    "vscode-extension",
+    "offline"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
