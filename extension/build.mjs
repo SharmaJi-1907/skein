@@ -42,7 +42,7 @@ cpSync(join(root, "THIRD_PARTY_NOTICES.md"), join(stage, "engine", "THIRD_PARTY_
 
 cpSync(join(root, "viewer", "dist"), join(stage, "media"), { recursive: true });
 // Brand files live in the repo's images/ folder (source of truth); the package needs its own copy.
-cpSync(join(root, "images"), join(stage, "images"), { recursive: true, filter: (s) => !/screenshot-src/.test(s) });
+cpSync(join(root, "images"), join(stage, "images"), { recursive: true, filter: (s) => !/banner-|social-|screenshots\/(?!guide-(map|changes))/.test(s) });
 for (const d of ["dist", "engine", "media", "images"]) { rmSync(join(here, d), { recursive: true, force: true }); renameSync(join(stage, d), join(here, d)); }
 rmSync(stage, { recursive: true, force: true });
 
