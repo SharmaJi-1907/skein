@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0
+
+- Only your code: folders written by a build are left out whatever they are called. ROS `install/` and `devel/`, CMake build folders, renamed Python environments, and the output folders of many other tools no longer hide the real code.
+- A **Libraries** button at the top left hides or shows the code made by others, in both looks. Skein remembers it.
+- Links that no import shows: ROS launch files to the programs, settings, robot models and other launch files they name; `package.json`, `pyproject.toml` and `setup.py` commands, Dockerfiles, compose files, web pages, Makefiles, shell scripts and CI files to the files they start or load.
+- ROS topics: `cmd_vel` and `/cmd_vel` are one topic, and a topic name that comes from a parameter uses its default.
+- Links between folders that are only probable are now drawn as "probably", like links between files.
+- C and C++: a blank at the end of a `#define NAME` line no longer hides the include or function on the next line.
+- In a ROS package, the `scripts` folder is part of the main code.
+
 ## 0.5.0
 
 - A second look for the simple map: **Town map**. Your code is one district, code made by others is another one, and links are streets on the ground. Switch between **Blocks** and **Town map** at the top left; Skein remembers your choice for every panel.

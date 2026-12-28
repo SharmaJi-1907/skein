@@ -64,7 +64,8 @@ Features grouped by area, each mapped to the phase it is built in. Phases are de
 | D9 | Exit point discovery | Finds outbound calls, file writes, hardware writes, publishes | 5 |
 | D10 | Execution flow trace | From a chosen entry point, shows the path through the code step by step | 5 |
 | D11 | HTTP bridge detection | Matches URL strings against declared routes | 5 |
-| D12 | ROS bridge detection | Matches publish and subscribe topic names | 5 |
+| D12 | ROS bridge detection | Matches publish and subscribe topic names, also relative names and names from parameters; launch files lead to what they start and load (D32) | 5 |
+| D12b | Files that start or load others | Manifests, containers, web pages, Makefiles, shell and CI files lead to the files they name (D32) | done |
 | D13 | Queue bridge detection | Matches producer and consumer queue names | 5 |
 | D14 | Config bridge detection | Matches environment and config key names | 5 |
 | D15 | Database bridge detection | Matches table and collection names | 5 |
@@ -119,6 +120,7 @@ For someone who did not write the code (often because an AI did). Templates fill
 | H5 | The guide | 3D map a few blocks at a time, a plain-words card for each, tour, search; the first screen of the viewer and the editor, and `get_view` `guide` for agents (D30) | done |
 | H6 | What could break | Colours everything that relies on the chosen block, on every level of the map | done |
 | H7 | What changed | Files and functions that differ since the person last looked, changed inputs, uses of removed code, untouched code that is affected; also `skein changes` and the editor's status bar | done |
+| H9 | Hide libraries | A button at the top left leaves only the project's own code on the map, in both looks; remembered (D32) | done |
 | H8 | Two looks | The same map as 3D blocks or as a flat town map with districts and streets; a switch at the top left, remembered (D31) | done |
 
 ---
