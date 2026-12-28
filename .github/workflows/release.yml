@@ -1,0 +1,39 @@
+# A version tag builds the editor extension and offers it as a download:
+# https://github.com/SharmaJi-1907/skein/releases/latest/download/skein-vscode.vsix
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The tag is the version
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./extension/package.json').version")"
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts
+        working-directory: extension
+      - run: npm run build
+      - run: npm run package
+        working-directory: extension
+      - name: Publish the download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'EOF'
+          Skein for Antigravity, Cursor and VS Code.
+
+          1. Download `skein-vscode.vsix` below.
+          2. In the editor open **Extensions**, press **…**, choose **Install from VSIX…**, pick the file and restart the editor.
+          3. Open a project folder, say that you trust it, and press **Show me**. Or run **Skein: Understand This Project (3D Map)** from the command palette.
+
+          It works on your computer only: nothing is sent anywhere, and there is no AI in it. Tested on Linux; Windows and macOS are not tested yet.
+          EOF
+          gh release create "$GITHUB_REF_NAME" extension/skein-vscode.vsix --verify-tag --latest --title "Skein ${GITHUB_REF_NAME#v}" --notes-file notes.md
