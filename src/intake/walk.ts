@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
-import { classifyPath, detectLanguage, headerLanguage, shebangLanguage, WALL_MARKER_FILES, type Classification } from "../domain/classify.js";
+import { builtFolder, classifyPath, detectLanguage, headerLanguage, shebangLanguage, WALL_MARKER_FILES, type Classification } from "../domain/classify.js";
 import type { Language } from "../domain/kinds.js";
 
 /**
@@ -80,6 +80,13 @@ export async function walkWorkspace(root: string, opts: WalkOptions = {}): Promi
         }
       }
     }
+    // Built folders with a name of their own (ROS `install/`, `build_arm/`): their entries say what made them.
+    const built = new Map<string, string>();
+    for (const ent of entries) {
+      if (!ent.isDirectory() || classifyPath(join(relDir, ent.name), true, extraWallRoots).pathClass !== "own_code") continue;
+      try { const inside = new Set(await fs.readdir(path.join(absDir, ent.name))); const why = builtFolder(ent.name, (x) => inside.has(x)); if (why) built.set(ent.name, why); }
+      catch { /* unreadable: reported when it is visited */ }
+    }
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)); // determinism
     for (const ent of entries) {
       const rel = join(relDir, ent.name);
@@ -89,6 +96,11 @@ export async function walkWorkspace(root: string, opts: WalkOptions = {}): Promi
         continue;
       }
       const isDir = ent.isDirectory();
+      if (isDir && built.has(ent.name)) {
+        result.noise.push({ relPath: rel, reason: built.get(ent.name)! });
+        result.stats.noise++;
+        continue;
+      }
       const cls = classifyPath(rel, isDir, extraWallRoots);
       if (cls.pathClass === "library_wall") {
         if (cls.wallRoot === rel) {
